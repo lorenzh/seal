@@ -65,7 +65,9 @@ Each one is useful by itself.
 2. **MCP.** Upload, `slice`, `get_job` and the profile tools.
    Done when Claude Code and Codex slice from two computers with the same profile, and a profile
    change shows up as a commit.
-   **Done** on one computer, with both agents. Open: the same from a second computer.
+   **Done.** Both agents sliced on the server's own computer. Instead of a second computer, a separate
+   container uploaded, sliced and downloaded over the LAN address, and a phone on the home network
+   downloaded the G-code.
 3. **Spools and printing.** Spool tools, printer state and `start_print`.
    Done when a confirmed test print starts and the used filament is subtracted.
    **Built** and tested against a simulated printer. Reading the state works on the real one. Open: the

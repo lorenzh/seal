@@ -2,8 +2,8 @@
 FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09 AS base
 
 FROM base AS orca
-ARG ORCA_VERSION=2.5.4
-ARG ORCA_SHA256=aea86c5739040cec064a9e39b60ed3ac2eaa9e8955d2f5a72a2dc021cb91f594
+ARG ORCA_VERSION=2.5.5
+ARG ORCA_SHA256=9b54233d2d9bea7f670a5a80db4b4c27c8368e9f07950832caf476ea811586d6
 ADD --checksum=sha256:${ORCA_SHA256} --chmod=755 \
   https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v${ORCA_VERSION}/OrcaSlicer_Linux_AppImage_Ubuntu2404_V${ORCA_VERSION}.AppImage \
   /tmp/orca.AppImage

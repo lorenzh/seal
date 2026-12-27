@@ -80,7 +80,7 @@ describe.skipIf(!ORCA_HOME)('calibration', () => {
     const { id: neighbor } = await server.call('start_calibration', start);
     expect(before).toBe(220);
     const job = await server.call('get_job', { id: jobId });
-    expect(job).toMatchObject({ status: 'done', modelName: 'temperature Mine.stl' });
+    expect(job).toMatchObject({ status: 'done', modelName: 'Temperature Mine.stl' });
 
     expect((await addPhoto(id, new Uint8Array([1, 2, 3, 4]))).status).toBe(400);
     expect((await addPhoto(id, JPEG, 'text/plain')).status).toBe(400);

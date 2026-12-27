@@ -46,6 +46,8 @@ export type SliceChoice = {
 
 export type Job = {
   id: string;
+  /** Only calibration prints have one. */
+  setup?: object;
   createdAt: string;
   modelName: string;
   request: SliceChoice;
@@ -92,3 +94,29 @@ export type Commit = { revision: string; date: string; reason: string };
 
 export type PrintRequest = { jobId: string; printer: string; spoolId: string };
 export type PrintPlan = { started: false; question: string; confirmationCode: string };
+
+export const CALIBRATION_TESTS = ['temperature', 'pressure_advance', 'flow'] as const;
+export type CalibrationTest = (typeof CALIBRATION_TESTS)[number];
+
+export type Scale =
+  | { kind: 'samples'; samples: { label: string; value: number }[] }
+  | { kind: 'height'; start: number; perMillimeter: number; millimeters: number };
+
+export type CalibrationRequest = {
+  filament: string;
+  test: CalibrationTest;
+  printer: string;
+  process: string;
+};
+
+export type Calibration = CalibrationRequest & {
+  id: string;
+  createdAt: string;
+  jobId: string;
+  before: number;
+  scale: Scale;
+  howToRead: string;
+  photos: string[];
+  suggestion?: { value: number; reason: string; at: string };
+  result?: { value: number; revision: string | null; at: string };
+};

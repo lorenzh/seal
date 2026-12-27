@@ -8,7 +8,7 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideUndo2 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
@@ -28,13 +28,16 @@ type Edits = Record<string, string | null>;
 @Component({
   selector: 'app-profile-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BackLink, HlmButton, HlmInput, HlmLabel, NgIcon],
+  imports: [BackLink, HlmButton, HlmInput, HlmLabel, NgIcon, RouterLink],
   providers: [provideIcons({ lucideUndo2 })],
   host: { class: 'flex min-h-0 flex-1 flex-col' },
   template: `
     <div class="pane-bar">
       <app-back-link to="/profiles" label="All profiles" />
       <h1 class="pane-title">{{ short(name()) }}</h1>
+      @if (kind() === 'filament' && profile()?.source === 'user') {
+        <a hlmBtn [routerLink]="['/profiles', 'filament', name(), 'calibration']">Calibrate</a>
+      }
     </div>
 
     @if (profile(); as profile) {

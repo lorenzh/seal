@@ -10,6 +10,8 @@ import {
 import { toast } from '@spartan-ng/brain/sonner';
 import { firstValueFrom } from 'rxjs';
 import type {
+  Calibration,
+  CalibrationRequest,
   Job,
   Plate,
   Printer,
@@ -107,6 +109,22 @@ export class Slicer {
 
   startPrint(request: PrintRequest, confirmationCode: string): Promise<unknown> {
     return this.change(this.http.post('/api/prints', { ...request, confirmationCode }));
+  }
+
+  startCalibration(request: CalibrationRequest): Promise<Calibration> {
+    return this.change(this.http.post<Calibration>('/api/calibrations', request));
+  }
+
+  addPhoto(id: string, photo: Blob): Promise<Calibration> {
+    return this.change(this.http.post<Calibration>(`/api/calibrations/${id}/photos`, photo));
+  }
+
+  removePhoto(id: string, name: string): Promise<Calibration> {
+    return this.change(this.http.delete<Calibration>(`/api/calibrations/${id}/photos/${name}`));
+  }
+
+  acceptCalibration(id: string, value: number): Promise<Calibration> {
+    return this.change(this.http.post<Calibration>(`/api/calibrations/${id}/result`, { value }));
   }
 
   private async change<T>(call: ReturnType<typeof this.http.post<T>>): Promise<T> {

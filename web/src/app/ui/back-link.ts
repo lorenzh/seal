@@ -18,6 +18,6 @@ import { HlmButton } from '@spartan-ng/helm/button';
   `,
 })
 export class BackLink {
-  readonly to = input.required<string>();
+  readonly to = input.required<string | string[]>();
   readonly label = input.required<string>();
 }

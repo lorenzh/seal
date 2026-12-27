@@ -9,7 +9,7 @@ import {
   type Signal,
   signal,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideDownload } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -41,6 +41,7 @@ const DEFAULT_PROCESS = /^0\.20mm Standard/;
     HlmToggleGroupItem,
     NgIcon,
     PartViewer,
+    RouterLink,
   ],
   providers: [provideIcons({ lucideDownload })],
   host: { class: 'flex min-h-0 flex-1 flex-col' },
@@ -100,6 +101,7 @@ const DEFAULT_PROCESS = /^0\.20mm Standard/;
               </hlm-native-select>
             </div>
 
+            @if (!job()?.setup) {
             <div class="grid gap-1.5">
               @if (layerHeights(); as heights) {
                 <span hlmLabel id="height">Layer height in mm</span>
@@ -153,6 +155,12 @@ const DEFAULT_PROCESS = /^0\.20mm Standard/;
                 }
               </hlm-native-select>
             </div>
+            } @else {
+              <p class="text-muted-foreground">
+                A calibration print. Its settings are part of the test.
+                <a class="text-blue underline underline-offset-3" [routerLink]="['/profiles', 'filament', job()!.request.filament, 'calibration']">Back to the calibration</a>
+              </p>
+            }
           </div>
 
           @if (done(); as job) {
@@ -303,7 +311,8 @@ export class JobPage {
   });
   protected readonly changed = computed(() => {
     const [job, choice] = [this.job(), this.choice()];
-    if (!job || !choice) return false;
+    // Another choice would slice the test without what makes it a test.
+    if (!job || !choice || job.setup) return false;
     const { request } = job;
     return (['printer', 'process', 'filament', 'plate'] as const).some(
       (key) => request[key] !== choice[key],
@@ -316,6 +325,9 @@ export class JobPage {
     if (!job) return 'Not sliced yet';
     if (!printer) return 'No printer for this job';
     if (!spool) return `Add a spool with ${shortName(job.request.filament)} first`;
+    if (job.request.filament !== spool.filamentProfile) {
+      return `This print is for ${shortName(job.request.filament)}`;
+    }
     if (job.request.plate !== printer.plate) return `The printer has the ${printer.plate}`;
     if (spool.remainingGrams < job.result.filamentGrams) return 'Not enough filament on this spool';
     if (!printer.online) return 'The printer is not reachable';

@@ -3,8 +3,8 @@
 One OrcaSlicer for every computer at home. The server runs in a single container, keeps all
 printer, process and filament profiles in one place. Coding agents use it over MCP, people in the browser.
 
-**Status:** milestone 4 of [the plan](docs/plan.md). Upload an STL, slice it, look at its layers, manage
-profiles and spools, and print, over MCP or in the web interface. Printing is tested against a simulated printer only, not yet on a real one.
+**Status:** milestone 5 of [the plan](docs/plan.md). Upload an STL, slice it, look at its layers, manage
+profiles and spools, calibrate a filament, and print, over MCP or in the web interface. Printing is tested against a simulated printer only, not yet on a real one.
 
 - Agents (Claude Code, Codex) do everything through MCP, people in the web interface.
 - Profiles change only through the server. Every change is a Git commit in the data volume.
@@ -75,6 +75,13 @@ filament profile, and when the spool does not hold enough. It subtracts the fila
 reports the print. A print that fails later still counts as fully used: correct the spool with
 `save_spool`. See [printing](docs/printing.md) for how it talks to the printer.
 
+## Calibrate a filament
+
+Open one of your filament profiles in the web interface and choose "Calibrate". It leads through three
+test prints: temperature, pressure advance and flow. Print each one, add a photo, and choose the best
+part. You can also ask an agent to look at the photo: its suggestion appears on the page. Only you save
+the value to the profile. See [calibration](docs/calibration.md).
+
 ## Data
 
 Everything lives in `data/`. Back up this folder.
@@ -85,6 +92,7 @@ Everything lives in `data/`. Back up this folder.
 | `data/models/` | Uploaded STL files |
 | `data/jobs/` | One folder per job, with its record and G-code |
 | `data/printers.json` | Printers and their addresses. You write this file, the server only changes `plate` |
+| `data/calibrations/` | One folder per calibration, with its record and photos |
 | `data/spools.json` | Spools with their remaining weight and prints |
 
 To bring profiles from desktop Orca, copy the JSON files from `user/default/` in its configuration

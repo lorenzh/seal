@@ -6,7 +6,7 @@ Orca profiles are copied between computers by hand today. The server becomes the
 agents slice through it from any computer on the home network.
 
 In scope first: profiles, slicing, printers, filament spools and an MCP interface.
-Since milestone 4 also a web interface. Later: guided calibration, then a second printer. Out of scope: WebMCP, access from outside the home
+Since milestone 4 also a web interface. Since milestone 5 also guided calibration. Later: a second printer. Out of scope: WebMCP, access from outside the home
 network, and a slicer of our own.
 
 ## Design
@@ -53,6 +53,10 @@ an agent and the web interface always get the same answer.
 | `slice` | Slice a model with chosen profiles |
 | `get_job` | Read status, result or error |
 | `start_print` | Send a finished job to the printer and start it |
+| `start_calibration` | Slice a calibration print for a filament profile |
+| `list_calibrations` | Show the calibrations of a filament profile |
+| `get_calibration` | Read one calibration with its photos |
+| `suggest_calibration` | Suggest a value for the user to confirm |
 
 ## Milestones
 
@@ -79,8 +83,11 @@ Each one is useful by itself.
 5. **Guided calibration.** For each filament profile, the web interface leads through the calibration
    prints. The user uploads a photo of each result, and the value found is saved to the profile with a
    reason.
-   To decide first: which tests and in which order, who reads the photo (the user, an agent over MCP or
-   the server), and how photos and results are kept with the profile.
+   Decided: temperature, pressure advance and flow, in this order. An agent reads the photo over MCP and
+   suggests a value, the user confirms it in the web interface. The server itself uses no AI.
+   Done when one filament went through all three on the real printer.
+   **Built** and tested against real slicing and a simulated printer. Open: the real prints. Retraction
+   and the maximum flow come later. See [calibration](calibration.md).
 
 ## Risks
 

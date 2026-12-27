@@ -31,6 +31,11 @@ export const routes: Routes = [
     loadComponent: () => import('./profiles/profiles-page').then((m) => m.ProfilesPage),
     children: [
       {
+        path: 'filament/:name/calibration',
+        loadComponent: () =>
+          import('./calibration/calibration-page').then((m) => m.CalibrationPage),
+      },
+      {
         path: ':kind/:name',
         loadComponent: () => import('./profiles/profile-editor').then((m) => m.ProfileEditor),
       },

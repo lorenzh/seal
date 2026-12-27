@@ -72,7 +72,8 @@ export class Calibrations {
     }
     const plan = await planTest(test, this.testModels, machine.settings, profile.settings);
 
-    const name = `${test.replace('_', ' ')} ${filament.split(' @')[0]}.stl`;
+    const title = `${test[0]?.toUpperCase()}${test.slice(1)}`.replace('_', ' ');
+    const name = `${title} ${filament.split(' @')[0]}.stl`;
     const model = await this.models.add(name, plan.model.write());
     const choice = { modelId: model.id, printer: printer.profile, process, filament };
     const job = await this.jobs.start({ ...choice, plate: printer.plate }, plan.setup);

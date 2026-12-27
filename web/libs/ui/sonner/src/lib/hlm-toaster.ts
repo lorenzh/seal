@@ -33,10 +33,10 @@ import type { ClassValue } from 'cn';
 				<ng-icon name="lucideLoader2" class="overflow-visible! text-base [&>svg]:motion-safe:animate-spin" />
 			</ng-template>
 			<ng-template #successIcon>
-				<ng-icon name="lucideCircleCheck" class="overflow-visible! text-base" />
+				<ng-icon name="lucideCircleCheck" class="overflow-visible! text-[16px]" />
 			</ng-template>
 			<ng-template #errorIcon>
-				<ng-icon name="lucideOctagonX" class="overflow-visible! text-base" />
+				<ng-icon name="lucideOctagonX" class="overflow-visible! text-[16px]" />
 			</ng-template>
 			<ng-template #infoIcon>
 				<ng-icon name="lucideInfo" class="overflow-visible! text-base" />

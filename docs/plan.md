@@ -18,7 +18,7 @@ Claude Code, Codex ──MCP over HTTP──┐
                                     ├─> core ──> Orca CLI
 later: web interface ──HTTP API─────┘     ├────> profiles (Git, data volume)
                                           ├────> jobs and spools (data volume)
-                                          └────> printer (Moonraker)
+                                          └────> printer (stock Creality interface)
 ```
 
 The core owns every rule. MCP tools, and later the web interface, only translate requests into core
@@ -73,12 +73,11 @@ Each one is useful by itself.
   [2.5.0 alpha notes](https://www.orcaslicer.com/wiki/releases/release_2_5_0_alpha) say older
   versions silently used defaults for the rest when slicing headless. Pin 2.5 or later and prove it
   in milestone 1.
-- **Printer access.** The Ender-3 V3 KE does
-  [not ship with Moonraker](https://simplyprint.io/setup-guide/creality/ender-3-v3-ke.md). It needs
-  root access. Milestones 1 and 2 do not depend on it.
+- **Printer access.** Use the stock interface of the Ender-3 V3 KE, the one its web page uses: upload
+  G-code over HTTP and start the print over the WebSocket on port 9999. Orca does this for the KE
+  [since 2.5.1](https://github.com/orcaslicer/orcaslicer/wiki/releases/release_2_5_1); its
+  [source](https://github.com/SoftFever/OrcaSlicer/blob/main/src/slic3r/Utils/CrealityPrint.cpp)
+  shows the requests. It is not a documented API, so a firmware update can break it. Prove it in
+  milestone 3. Rooting the printer and installing Moonraker is only the fallback.
 - **No preview at first.** Until milestone 4, check critical parts by opening the G-code in desktop
   Orca.
-
-## Open questions
-
-- Does the printer already run Moonraker? If not, should it be rooted?

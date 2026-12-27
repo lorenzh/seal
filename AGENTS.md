@@ -20,7 +20,7 @@ Create a folder with its first file, not before.
 | --- | --- |
 | `src/core/` | Rules for profiles, jobs, spools and printers. Knows nothing about MCP or HTTP |
 | `src/orca/` | The only code that starts the Orca CLI |
-| `src/moonraker/` | The only code that talks to a printer |
+| `src/printer/` | The only code that talks to a printer. Starts with the stock Creality interface |
 | `src/mcp/` | MCP tools. Each one checks its input and calls the core |
 | `src/web/` | Later: the web interface, on the same core |
 | `test/fixtures/` | Small STL files and example profiles |

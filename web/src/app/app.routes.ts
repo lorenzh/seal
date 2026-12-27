@@ -1,0 +1,40 @@
+import type { Routes } from '@angular/router';
+
+export const routes: Routes = [
+  { path: '', pathMatch: 'full', redirectTo: 'jobs' },
+  {
+    path: 'jobs',
+    title: 'Jobs · slicer',
+    loadComponent: () => import('./jobs/jobs-page').then((m) => m.JobsPage),
+    children: [
+      { path: 'new', loadComponent: () => import('./jobs/job-page').then((m) => m.JobPage) },
+      { path: ':id', loadComponent: () => import('./jobs/job-page').then((m) => m.JobPage) },
+    ],
+  },
+  {
+    path: 'printer',
+    title: 'Printer · slicer',
+    loadComponent: () => import('./printer/printer-page').then((m) => m.PrinterPage),
+  },
+  {
+    path: 'spools',
+    title: 'Spools · slicer',
+    loadComponent: () => import('./spools/spools-page').then((m) => m.SpoolsPage),
+    children: [
+      { path: 'new', loadComponent: () => import('./spools/spool-form').then((m) => m.SpoolForm) },
+      { path: ':id', loadComponent: () => import('./spools/spool-form').then((m) => m.SpoolForm) },
+    ],
+  },
+  {
+    path: 'profiles',
+    title: 'Profiles · slicer',
+    loadComponent: () => import('./profiles/profiles-page').then((m) => m.ProfilesPage),
+    children: [
+      {
+        path: ':kind/:name',
+        loadComponent: () => import('./profiles/profile-editor').then((m) => m.ProfileEditor),
+      },
+    ],
+  },
+  { path: '**', redirectTo: 'jobs' },
+];

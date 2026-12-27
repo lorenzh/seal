@@ -1,0 +1,152 @@
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css';
+@import '@spartan-ng/brain/hlm-tailwind-preset.css';
+@import '@fontsource-variable/onest';
+@import '@fontsource-variable/jetbrains-mono';
+
+/*
+ * The colours of losoft.dev ("Himmel") under the names Spartan uses. `.dark` follows the sun, see
+ * app/sky/daylight.ts. Use these names in templates, never a colour of your own.
+ */
+:root {
+  color-scheme: light;
+  --font-sans: 'Onest Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --radius: 0.875rem;
+
+  --background: #ffffff;
+  --foreground: #1b2340;
+  --card: #ffffff;
+  --card-foreground: #1b2340;
+  --popover: #ffffff;
+  --popover-foreground: #1b2340;
+  --primary: #1b2340;
+  --primary-foreground: #ffffff;
+  --secondary: #dfe9ff;
+  --secondary-foreground: #1b2340;
+  --muted: #eef3ff;
+  --muted-foreground: #525b78;
+  --accent: #dfe9ff;
+  --accent-foreground: #1b2340;
+  --destructive: #b3261e;
+  --border: #e0e5f1;
+  --input: #7a84a8;
+  --ring: #2456d6;
+
+  --blue: #2456d6;
+  --line-strong: #b9c2dc;
+  --grid: #b9cdfb;
+  --haze: #dfeaff;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --background: #11152e;
+  --foreground: #eceffc;
+  --card: #171c3c;
+  --card-foreground: #eceffc;
+  --popover: #11152e;
+  --popover-foreground: #eceffc;
+  --primary: #ffffff;
+  --primary-foreground: #1b2340;
+  --secondary: #28306a;
+  --secondary-foreground: #eceffc;
+  --muted: #1b2147;
+  --muted-foreground: #b0b7d6;
+  --accent: #28306a;
+  --accent-foreground: #eceffc;
+  --destructive: #ffb4ab;
+  --border: #2c3260;
+  --input: #7680b8;
+  --ring: #a9c1ff;
+
+  --blue: #a9c1ff;
+  --line-strong: #4a5290;
+  --grid: #3e4890;
+  --haze: #1d2559;
+}
+
+@theme inline {
+  --color-blue: var(--blue);
+  --color-line-strong: var(--line-strong);
+  --color-haze: var(--haze);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  body {
+    @apply bg-muted font-sans text-base text-foreground lg:text-sm;
+  }
+
+  h1,
+  h2 {
+    @apply font-medium;
+  }
+}
+
+/* A list on the left, what is selected on the right. On small screens only one of them shows. */
+@utility pane {
+  @apply flex min-h-0 min-w-0 flex-col overflow-hidden;
+}
+
+@utility pane-bar {
+  @apply flex min-h-14 flex-none flex-wrap items-center gap-2 border-b px-4 py-1.5;
+}
+
+@utility pane-title {
+  @apply mr-auto min-w-0 flex-1 basis-16 truncate text-lg tracking-tight lg:text-base;
+}
+
+@utility scroll-area {
+  @apply @container min-h-0 flex-1 overflow-y-auto overscroll-contain;
+}
+
+@utility row {
+  @apply grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[10px] px-3 py-2 outline-none focus-visible:ring-3 lg:min-h-12;
+
+  &:hover {
+    background: var(--muted);
+  }
+
+  &[aria-current='page'] {
+    background: var(--secondary);
+  }
+
+  /* Very large text on a small phone. */
+  @container (max-width: 15rem) {
+    grid-template-columns: auto minmax(0, 1fr);
+
+    & > :not(:first-child) {
+      grid-column: 2;
+      text-align: left;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::view-transition-group(*) {
+    /* biome-ignore-start lint/complexity/noImportantStyles: nothing may win over this setting */
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    /* biome-ignore-end lint/complexity/noImportantStyles: see above */
+  }
+}
+
+/* Sonner brings its own font otherwise. */
+[data-sonner-toaster][data-sonner-toaster] {
+  font-family: inherit;
+}

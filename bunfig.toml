@@ -1,0 +1,3 @@
+[test]
+# The tests in web/ run with "bun run test:web".
+root = "test"

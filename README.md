@@ -1,14 +1,14 @@
 # slicer-server
 
 One OrcaSlicer for every computer at home. The server runs in a single container, keeps all
-printer, process and filament profiles in one place, and lets coding agents slice over MCP.
+printer, process and filament profiles in one place. Coding agents use it over MCP, people in the browser.
 
-**Status:** milestone 3 of [the plan](docs/plan.md). Agents upload an STL, slice it, manage profiles
-and spools, and print over MCP. Printing is tested against a simulated printer only, not yet on a real one.
+**Status:** milestone 4 of [the plan](docs/plan.md). Upload an STL, slice it, look at its layers, manage
+profiles and spools, and print, over MCP or in the web interface. Printing is tested against a simulated printer only, not yet on a real one.
 
-- Agents (Claude Code, Codex) do everything through MCP.
+- Agents (Claude Code, Codex) do everything through MCP, people in the web interface.
 - Profiles change only through the server. Every change is a Git commit in the data volume.
-- A web interface comes later, on top of the same core.
+- Both use the same core, so the same rules apply.
 
 ## Run it
 
@@ -27,6 +27,12 @@ SLICER_URL=http://192.0.2.10:8765
 
 There is no login: everyone in the home network can then upload models, change profiles and print. The server
 refuses requests that use another host name than the one in `SLICER_URL`, and requests from websites.
+
+## Web interface
+
+Open the address in `SLICER_URL`. It is made for the phone first and works on larger screens too: add
+an STL, choose a spool and a layer height, slice, look at the layers, print. Light and dark follow the
+sun. "Print…" opens the question that an agent would ask you in the chat.
 
 ## Connect an agent
 
@@ -55,7 +61,7 @@ list it in `data/printers.json`. Changes work without a restart.
 ```
 
 `plate` is the build plate that is on the printer now. Slicing uses it by default, and a job for another
-plate does not print. Change it here when you change the plate.
+plate does not print. Change it here or on the printer page when you change the plate.
 
 ## Print
 
@@ -78,7 +84,7 @@ Everything lives in `data/`. Back up this folder.
 | `data/profiles/` | User profiles as a Git repository. `git log` shows every change and its reason |
 | `data/models/` | Uploaded STL files |
 | `data/jobs/` | One folder per job, with its record and G-code |
-| `data/printers.json` | Printers and their addresses. You write this file |
+| `data/printers.json` | Printers and their addresses. You write this file, the server only changes `plate` |
 | `data/spools.json` | Spools with their remaining weight and prints |
 
 To bring profiles from desktop Orca, copy the JSON files from `user/default/` in its configuration

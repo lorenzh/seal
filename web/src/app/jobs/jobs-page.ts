@@ -1,0 +1,127 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { HlmButton } from '@spartan-ng/helm/button';
+import { Slicer, showError } from '../api/slicer';
+import type { Job, Spool } from '../api/types';
+import { ColorDot } from '../ui/color-dot';
+import { day, duration, grams, modelTitle, shortName } from '../ui/format';
+
+type Row = {
+  id: string;
+  title: string;
+  time: string;
+  detail: string;
+  failed: boolean;
+  color?: string;
+};
+
+@Component({
+  selector: 'app-jobs-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ColorDot, HlmButton, RouterLink, RouterLinkActive, RouterOutlet],
+  host: { class: 'flex min-h-0 flex-1' },
+  template: `
+    <section class="pane w-full lg:w-68 lg:flex-none lg:border-r" [class.max-lg:hidden]="open()">
+      <div class="pane-bar">
+        <h1 class="pane-title">Jobs</h1>
+        <input #file type="file" accept=".stl" class="hidden" (change)="add(file)" />
+        <button hlmBtn [disabled]="uploading()" (click)="file.click()">
+          {{ uploading() ? 'Uploading' : 'Add STL' }}
+        </button>
+      </div>
+      <div class="scroll-area p-2">
+        @for (group of groups(); track group.title) {
+          @if (group.title) {
+            <h2 class="px-3 pt-4 pb-1 text-sm font-normal text-muted-foreground">{{ group.title }}</h2>
+          }
+          <ul>
+            @for (row of group.rows; track row.id) {
+              <li>
+                <a
+                  class="row"
+                  [routerLink]="['/jobs', row.id]"
+                  routerLinkActive
+                  ariaCurrentWhenActive="page"
+                >
+                  <app-color-dot [color]="row.color" />
+                  <span class="truncate font-medium">{{ row.title }}</span>
+                  <span class="text-muted-foreground tabular-nums">{{ row.time }}</span>
+                  <span
+                    class="col-span-2 col-start-2 truncate text-sm text-muted-foreground"
+                    [class.text-destructive]="row.failed"
+                    >{{ row.detail }}</span
+                  >
+                </a>
+              </li>
+            }
+          </ul>
+        } @empty {
+          <p class="px-3 py-8 text-center text-muted-foreground">
+            {{ slicer.loaded() ? 'Add an STL to slice your first part.' : 'Loading' }}
+          </p>
+        }
+      </div>
+    </section>
+    <section class="pane flex-1" [class.max-lg:hidden]="!open()">
+      <router-outlet (activate)="open.set(true)" (deactivate)="open.set(false)" />
+      @if (!open()) {
+        <p class="m-auto text-muted-foreground">Choose a job, or add an STL.</p>
+      }
+    </section>
+  `,
+})
+export class JobsPage {
+  protected readonly slicer = inject(Slicer);
+  private readonly router = inject(Router);
+  protected readonly open = signal(false);
+  protected readonly uploading = signal(false);
+
+  protected readonly groups = computed(() => {
+    const prints = new Map(
+      this.slicer.spools().flatMap((spool) => spool.prints.map((p) => [p.jobId, p.startedAt])),
+    );
+    const rows = this.slicer.jobs().map((job) => ({
+      printed: prints.has(job.id),
+      row: describe(job, this.slicer.spools(), prints.get(job.id)),
+    }));
+    return [
+      { title: '', rows: rows.filter((r) => !r.printed).map((r) => r.row) },
+      { title: 'Printed', rows: rows.filter((r) => r.printed).map((r) => r.row) },
+    ].filter((group) => group.rows.length > 0);
+  });
+
+  protected async add(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.uploading.set(true);
+    try {
+      const { id, name } = await this.slicer.upload(file);
+      await this.router.navigate(['/jobs/new'], { queryParams: { model: id, name } });
+    } catch (error) {
+      showError(error);
+    } finally {
+      this.uploading.set(false);
+    }
+  }
+}
+
+function describe(job: Job, spools: Spool[], printedAt: string | undefined): Row {
+  const used = spools.find((spool) => spool.prints.some((print) => print.jobId === job.id));
+  const fitting = spools.filter((spool) => spool.filamentProfile === job.request.filament);
+  // Two spools of the same filament can have different colours, so none is shown then.
+  const spool = used ?? (fitting.length === 1 ? fitting[0] : undefined);
+  const base = {
+    id: job.id,
+    title: modelTitle(job.modelName),
+    color: spool?.color,
+    failed: job.status === 'failed',
+  };
+  if (job.status === 'failed') return { ...base, time: '', detail: `Failed: ${job.error}` };
+  if (job.status !== 'done') {
+    return { ...base, time: '', detail: job.status === 'running' ? 'Slicing' : 'Waiting' };
+  }
+  const { printSeconds, filamentGrams } = job.result;
+  const about = printedAt ? day(printedAt) : shortName(job.request.filament);
+  return { ...base, time: duration(printSeconds), detail: `${about}, ${grams(filamentGrams)}` };
+}

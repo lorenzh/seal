@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PLATES, type Plate } from '../orca/plates.ts';
 import { type Printer, PrinterError, type PrinterStatus } from '../printer/creality.ts';
+import { writeJson } from './json-file.ts';
 import { RequestError } from './request-error.ts';
 
 const printerSchema = z.strictObject({
@@ -18,8 +19,13 @@ export type PrinterConfig = z.infer<typeof printerSchema>;
 export type PrinterOverview = Omit<PrinterConfig, 'host'> &
   ({ online: true; status: PrinterStatus } | { online: false; problem: string });
 
+/** How long a status stays good enough to show. Every reading opens a connection to the printer. */
+const STATUS_MS = 5_000;
+
 /** The printers listed in `printers.json` in the data volume. */
 export class Printers {
+  private readonly readings = new Map<string, { at: number; status: Promise<PrinterStatus> }>();
+
   constructor(
     private readonly file: string,
     private readonly open: (host: string) => Printer,
@@ -30,7 +36,7 @@ export class Printers {
     return Promise.all(
       configs.map(async ({ host, ...config }) => {
         try {
-          return { ...config, online: true as const, status: await this.open(host).status() };
+          return { ...config, online: true as const, status: await this.recentStatus(host) };
         } catch (error) {
           if (!(error instanceof PrinterError)) throw error;
           return { ...config, online: false as const, problem: error.message };
@@ -39,10 +45,29 @@ export class Printers {
     );
   }
 
+  /** Only to show. A print checks the printer itself. */
+  private recentStatus(host: string): Promise<PrinterStatus> {
+    const last = this.readings.get(host);
+    if (last && Date.now() - last.at < STATUS_MS) return last.status;
+    const status = this.open(host).status();
+    this.readings.set(host, { at: Date.now(), status });
+    return status;
+  }
+
   async get(name: string): Promise<PrinterConfig & { connection: Printer }> {
     const config = (await this.configs()).find((printer) => printer.name === name);
     if (!config) throw new RequestError(`There is no printer "${name}"`);
     return { ...config, connection: this.open(config.host) };
+  }
+
+  /** Records that another build plate is on the printer now. */
+  async changePlate(name: string, plate: Plate): Promise<void> {
+    await this.get(name);
+    const configs = await this.configs();
+    await writeJson(
+      this.file,
+      configs.map((printer) => (printer.name === name ? { ...printer, plate } : printer)),
+    );
   }
 
   /** The plate on the printer with this machine profile, if all such printers have the same one. */

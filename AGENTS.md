@@ -1,13 +1,15 @@
 # Agent Instructions
 
-slicer-server runs OrcaSlicer in a container and offers slicing and shared profiles over MCP.
+slicer-server runs OrcaSlicer in a container and offers slicing and shared profiles over MCP and in a
+web interface.
 Read [docs/plan.md](docs/plan.md) before the first change: it holds the design, milestones and risks.
 
 ## Status
 
-Milestone 3 is built: upload, slicing, profiles, spools and printing over MCP. No real print has been
-started yet. Read [docs/slicing.md](docs/slicing.md) before changing how Orca is called, and
-[docs/printing.md](docs/printing.md) before changing how the printer is called.
+Milestone 4 is built: upload, slicing, profiles, spools and printing over MCP and in the web interface.
+No real print has been started yet. Read [docs/slicing.md](docs/slicing.md) before changing how Orca is
+called, [docs/printing.md](docs/printing.md) before changing how the printer is called, and
+[docs/web.md](docs/web.md) before changing the web interface.
 
 | Command | Does |
 | --- | --- |
@@ -16,6 +18,9 @@ started yet. Read [docs/slicing.md](docs/slicing.md) before changing how Orca is
 | `bun run format` | Fix formatting and simple lint findings |
 | `bun test` | Fast tests. Skips the ones that need Orca |
 | `bun run test:orca` | All tests in the container, against the pinned Orca |
+| `bun run build:web` | Install and build the web interface |
+| `bun run test:web` | Tests of the web interface |
+| `bun run dev` | The server with real slicing, a simulated printer and throwaway data on port 8790 |
 | `bun run build` | Build the `slicer-server` image |
 | `docker compose up -d --build` | Run the server on port 8765 |
 
@@ -23,7 +28,8 @@ Run `bun run test:orca` after every change to `src/orca/`, `src/core/`, `scripts
 
 ## Stack
 
-Same as the owner's other services: Bun, strict TypeScript, `bun test`, Biome.
+Same as the owner's other services: Bun, strict TypeScript, `bun test`, Biome. The web interface has its
+own `package.json`, because Angular needs an older TypeScript: Angular, Spartan, Tailwind, Vitest.
 
 ## Where things go
 
@@ -35,9 +41,11 @@ Create a folder with its first file, not before.
 | `src/orca/` | The only code that starts the Orca CLI |
 | `src/printer/` | The only code that talks to a printer. Starts with the stock Creality interface |
 | `src/mcp/` | MCP tools. Each one checks its input and calls the core |
-| `src/http.ts` | Routes for MCP, uploads and G-code downloads |
+| `src/api.ts` | The JSON API of the web interface. Checks its input and calls the core |
+| `src/http.ts` | Routes for MCP, the API, uploads, downloads and the web interface |
 | `scripts/` | Steps of the image build |
-| `src/web/` | Later: the web interface, on the same core |
+| `web/src/app/` | The web interface |
+| `web/libs/ui/` | Spartan components, copied in and adjusted |
 | `test/fixtures/` | Small STL files and example profiles |
 
 Example: a new `duplicate_profile` tool gets its rule and test in `src/core/`, and a thin tool in
@@ -45,7 +53,7 @@ Example: a new `duplicate_profile` tool gets its rule and test in `src/core/`, a
 
 ## Rules
 
-- Keep logic out of `src/mcp/`. The web interface must be able to reuse it.
+- Keep logic out of `src/mcp/` and `src/api.ts`. Both use the core.
 - Pin the exact OrcaSlicer version. An upgrade is its own change and compares G-code before and after.
 - Record the Orca version and profile commit with every job.
 - Never start a print without the user's explicit yes for that job. Tests use `test/fake-printer.ts`.

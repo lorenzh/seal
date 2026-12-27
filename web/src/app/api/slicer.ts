@@ -1,0 +1,141 @@
+import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
+import {
+  computed,
+  DestroyRef,
+  Injectable,
+  inject,
+  linkedSignal,
+  type Resource,
+} from '@angular/core';
+import { toast } from '@spartan-ng/brain/sonner';
+import { firstValueFrom } from 'rxjs';
+import type {
+  Job,
+  Plate,
+  Printer,
+  PrintPlan,
+  PrintRequest,
+  Profile,
+  ProfileChange,
+  ProfileKind,
+  SliceChoice,
+  Spool,
+  SpoolDetails,
+} from './types';
+
+const TICK_MS = 1_500;
+/** Agents work on the same server, so everything can change without this page. */
+const REFRESH_TICKS = 6;
+
+/** What the server knows, kept fresh while the page is visible, and everything that changes it. */
+@Injectable({ providedIn: 'root' })
+export class Slicer {
+  private readonly http = inject(HttpClient);
+
+  private readonly printersResource = httpResource<Printer[]>(() => '/api/printers');
+  private readonly jobsResource = httpResource<Job[]>(() => '/api/jobs');
+  private readonly spoolsResource = httpResource<Spool[]>(() => '/api/spools');
+
+  readonly printers = lastValue(this.printersResource, []);
+  readonly jobs = lastValue(this.jobsResource, []);
+  readonly spools = lastValue(this.spoolsResource, []);
+  readonly loaded = computed(() => this.jobs.known() && this.spools.known());
+  readonly unreachable = computed(() => this.jobsResource.status() === 'error');
+
+  constructor() {
+    let ticks = 0;
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      const all = ++ticks % REFRESH_TICKS === 0;
+      const slicing = this.jobs().some(
+        (job) => job.status === 'queued' || job.status === 'running',
+      );
+      if (all || slicing) this.jobsResource.reload();
+      if (all) {
+        this.printersResource.reload();
+        this.spoolsResource.reload();
+      }
+    }, TICK_MS);
+    const refresh = () => !document.hidden && this.refresh();
+    document.addEventListener('visibilitychange', refresh);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    });
+  }
+
+  refresh(): void {
+    this.printersResource.reload();
+    this.jobsResource.reload();
+    this.spoolsResource.reload();
+  }
+
+  upload(file: File): Promise<{ id: string; name: string }> {
+    return this.change(
+      this.http.post<{ id: string; name: string }>('/models', file, {
+        params: { name: file.name },
+      }),
+    );
+  }
+
+  slice(choice: SliceChoice): Promise<Job> {
+    return this.change(this.http.post<Job>('/api/jobs', choice));
+  }
+
+  changePlate(printer: string, plate: Plate): Promise<unknown> {
+    return this.change(this.http.patch(`/api/printers/${encodeURIComponent(printer)}`, { plate }));
+  }
+
+  addSpool(details: SpoolDetails): Promise<Spool> {
+    return this.change(this.http.post<Spool>('/api/spools', details));
+  }
+
+  changeSpool(id: string, details: Partial<SpoolDetails>): Promise<Spool> {
+    return this.change(this.http.patch<Spool>(`/api/spools/${id}`, details));
+  }
+
+  saveProfile(kind: ProfileKind, name: string, change: ProfileChange): Promise<Profile> {
+    return this.change(
+      this.http.put<Profile>(`/api/profiles/${kind}/${encodeURIComponent(name)}`, change),
+    );
+  }
+
+  /** Only checks the print. The code it returns is needed to start it. */
+  preparePrint(request: PrintRequest): Promise<PrintPlan> {
+    return this.change(this.http.post<PrintPlan>('/api/prints', request));
+  }
+
+  startPrint(request: PrintRequest, confirmationCode: string): Promise<unknown> {
+    return this.change(this.http.post('/api/prints', { ...request, confirmationCode }));
+  }
+
+  private async change<T>(call: ReturnType<typeof this.http.post<T>>): Promise<T> {
+    const result = await firstValueFrom(call);
+    this.refresh();
+    return result;
+  }
+}
+
+/** Keeps the last good value while a resource loads again or fails. */
+function lastValue<T>(resource: Resource<T | undefined>, initial: T) {
+  const last = linkedSignal<T | undefined, T | undefined>({
+    source: () => (resource.hasValue() ? (resource.value() as T) : undefined),
+    computation: (value, previous) => value ?? previous?.value,
+  });
+  return Object.assign(
+    computed(() => last() ?? initial),
+    { known: computed(() => last() !== undefined) },
+  );
+}
+
+export function errorText(error: unknown): string {
+  if (error instanceof HttpErrorResponse) {
+    if (typeof error.error?.error === 'string') return error.error.error;
+    if (error.status === 0) return 'The server cannot be reached';
+  }
+  return error instanceof Error ? error.message : 'Something went wrong';
+}
+
+export function showError(error: unknown): void {
+  toast.error(errorText(error), { duration: 8_000 });
+}

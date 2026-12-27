@@ -1,0 +1,114 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { JobPage } from './job-page';
+
+const PLATE = 'Textured PEI Plate';
+const STATUS = {
+  ...{ state: 'idle', ready: true, errorCode: 0, file: '', progressPercent: 0, layer: 0 },
+  ...{ totalLayers: 0, secondsLeft: 0 },
+  nozzle: { temperature: 20, target: 0 },
+  bed: { temperature: 20, target: 0 },
+};
+const PRINTER = { name: 'Ender', profile: 'KE', plate: PLATE, online: true, status: STATUS };
+const JOB = {
+  ...{ id: 'j1', status: 'done', modelName: 'part.stl', createdAt: '2026-12-27T10:00:00Z' },
+  ...{ profileCommit: 'abcdef0123', finishedAt: '2026-12-27T10:01:00Z' },
+  request: {
+    modelId: 'm1',
+    printer: 'KE',
+    process: '0.20mm Standard',
+    filament: 'PLA',
+    plate: PLATE,
+  },
+  result: {
+    ...{ orcaVersion: '2.5.5', printSeconds: 600, filamentMillimeters: 900, filamentGrams: 30 },
+    nozzleTemperature: { firstLayer: 220, otherLayers: 210 },
+    bedTemperature: { firstLayer: 55, otherLayers: 55 },
+  },
+};
+const spool = (id: string, filamentProfile: string, remainingGrams: number) => ({
+  ...{ id, name: `Spool ${id}`, filamentProfile, remainingGrams, prints: [] },
+});
+
+async function open(
+  answers: { printer?: object; spools?: object[] } = {},
+  inputs: Record<string, string> = { id: 'j1' },
+) {
+  TestBed.configureTestingModule({
+    providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    deferBlockBehavior: DeferBlockBehavior.Manual,
+  });
+  const fixture = TestBed.createComponent(JobPage);
+  for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
+  const http = TestBed.inject(HttpTestingController);
+  const settle = async () => {
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+  };
+  fixture.detectChanges();
+  http.expectOne('/api/printers').flush([{ ...PRINTER, ...answers.printer }]);
+  http.expectOne('/api/jobs').flush([JOB]);
+  http
+    .expectOne('/api/spools')
+    .flush(answers.spools ?? [spool('petg', 'PETG', 900), spool('pla', 'PLA', 500)]);
+  await settle();
+  const names = ['0.16mm Optimal', '0.20mm Standard', '0.24mm Draft'];
+  http
+    .expectOne('/api/profiles/process?printer=KE')
+    .flush({ total: 3, profiles: names.map((name) => ({ name, source: 'system' })) });
+  await settle();
+  const page: HTMLElement = fixture.nativeElement;
+  const main = () => page.querySelector('.sticky') as HTMLElement;
+  return {
+    page,
+    main,
+    settle,
+    http,
+    button: () => main().querySelector('button') as HTMLButtonElement,
+  };
+}
+
+const pick = (page: HTMLElement, id: string, value: string) => {
+  const select = page.querySelector(`#${id}`) as HTMLSelectElement;
+  select.value = value;
+  select.dispatchEvent(new Event('change'));
+};
+
+it('offers to print a finished job with the spool that fits', async () => {
+  const { page, button } = await open();
+  expect((page.querySelector('#spool') as HTMLSelectElement).value).toBe('pla');
+  expect(button().textContent).toContain('Print…');
+  expect(button().disabled).toBe(false);
+});
+
+it('slices again when another spool needs another filament', async () => {
+  const { page, button, settle, http } = await open();
+  pick(page, 'spool', 'petg');
+  await settle();
+  expect(button().textContent).toContain('Slice again');
+  button().click();
+  const { request } = http.expectOne((r) => r.method === 'POST' && r.url === '/api/jobs');
+  expect(request.body).toEqual({ ...JOB.request, filament: 'PETG' });
+});
+
+it.each([
+  ['The printer is not reachable', { printer: { online: false, status: undefined } }],
+  ['The printer has the Cool Plate', { printer: { plate: 'Cool Plate' } }],
+  ['Not enough filament on this spool', { spools: [spool('pla', 'PLA', 20)] }],
+  ['busy until', { printer: { status: { ...STATUS, state: 'printing', ready: false } } }],
+])('does not print and says why: %s', async (reason, answers) => {
+  const { main, button } = await open(answers);
+  expect(button().disabled).toBe(true);
+  expect(main().textContent).toContain(reason);
+});
+
+it('starts a new model with the default process and the plate on the printer', async () => {
+  const { button, http } = await open({}, { model: 'm2', name: 'new.stl' });
+  button().click();
+  const { request } = http.expectOne((r) => r.method === 'POST' && r.url === '/api/jobs');
+  expect(request.body).toEqual({
+    ...{ modelId: 'm2', printer: 'KE', process: '0.20mm Standard', filament: 'PETG', plate: PLATE },
+  });
+});

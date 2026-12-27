@@ -12,8 +12,10 @@ export async function connect(
   orcaHome: string,
   dataDir: string,
   openPrinter?: (host: string) => Printer,
+  webDir?: string,
 ) {
-  const handle = createFetchHandler(await openCore(orcaHome, dataDir, openPrinter), URL_BASE);
+  const core = await openCore(orcaHome, dataDir, openPrinter);
+  const handle = createFetchHandler(core, URL_BASE, webDir);
   const request = (path: string, init: RequestInit = {}) => {
     const headers = new Headers(init.headers);
     if (!headers.has('Host')) headers.set('Host', new URL(URL_BASE).host);
@@ -44,5 +46,17 @@ export async function connect(
     return (await response.json()) as { id: string; name: string };
   };
 
-  return { client, request, call, upload };
+  /** Calls a route of the web interface and returns the status and the JSON answer. */
+  const api = async (method: string, path: string, content?: unknown) => {
+    const response = await request(`/api${path}`, {
+      method,
+      ...(content !== undefined && {
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(content),
+      }),
+    });
+    return { status: response.status, body: JSON.parse(await response.text()) };
+  };
+
+  return { client, request, call, upload, api };
 }

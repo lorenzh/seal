@@ -1,0 +1,366 @@
+import { httpResource } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  type Signal,
+  signal,
+} from '@angular/core';
+import { Router } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideDownload } from '@ng-icons/lucide';
+import { HlmButton } from '@spartan-ng/helm/button';
+import { HlmDialogService } from '@spartan-ng/helm/dialog';
+import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
+import { HlmToggleGroup, HlmToggleGroupItem } from '@spartan-ng/helm/toggle-group';
+import { Slicer, showError } from '../api/slicer';
+import { type Job, PLATES, type Plate, type ProfileList } from '../api/types';
+import { Daylight } from '../sky/daylight';
+import { BackLink } from '../ui/back-link';
+import { clock, duration, grams, modelTitle, shortName, temperatures } from '../ui/format';
+import { PartViewer } from '../viewer/part-viewer';
+import { PrintDialog, type PrintDialogContext } from './print-dialog';
+
+const DEFAULT_PROCESS = /^0\.20mm Standard/;
+
+/** One job: its preview, what it was sliced with, and the way to print it. Also a new model. */
+@Component({
+  selector: 'app-job-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    BackLink,
+    HlmButton,
+    HlmLabel,
+    HlmNativeSelect,
+    HlmNativeSelectOption,
+    HlmToggleGroup,
+    HlmToggleGroupItem,
+    NgIcon,
+    PartViewer,
+  ],
+  providers: [provideIcons({ lucideDownload })],
+  host: { class: 'flex min-h-0 flex-1 flex-col' },
+  template: `
+    <div class="pane-bar">
+      <app-back-link to="/jobs" label="All jobs" />
+      <h1 class="pane-title">{{ title() }}</h1>
+      @if (done(); as job) {
+        <a
+          hlmBtn
+          variant="outline"
+          class="max-sm:size-11 max-sm:px-0"
+          [href]="'/jobs/' + job.id + '/gcode'"
+          aria-label="Download G-code"
+        >
+          <ng-icon name="lucideDownload" />
+          <span class="max-sm:hidden">G-code</span>
+        </a>
+      }
+    </div>
+
+    @if (modelId(); as modelId) {
+      <div class="flex min-h-0 flex-1 flex-col max-xl:overflow-y-auto xl:flex-row">
+        @defer (on immediate) {
+          <app-part-viewer
+            class="min-h-[44dvh] flex-none xl:min-h-0 xl:flex-1"
+            [modelId]="modelId"
+            [jobId]="done()?.id"
+            [color]="spool()?.color"
+          />
+        } @placeholder {
+          <div class="min-h-[44dvh] flex-none bg-linear-to-b from-haze to-background xl:flex-1"></div>
+        }
+
+        <div class="flex flex-col xl:w-76 xl:flex-none xl:overflow-y-auto xl:border-l">
+          @if (failed(); as job) {
+            <p role="alert" class="border-b px-4 py-3 text-destructive">{{ job.error }}</p>
+          }
+          <div class="grid gap-4 p-4">
+            <div class="grid gap-1.5">
+              <label hlmLabel for="spool">Spool</label>
+              <hlm-native-select selectId="spool" [value]="spoolId()" (valueChange)="spoolId.set($event ?? '')">
+                @if (!spool()) {
+                  <option hlmNativeSelectOption value="">
+                    {{ job() ? 'No spool with ' + short(job()!.request.filament) : 'Add a spool first' }}
+                  </option>
+                }
+                @for (option of slicer.spools(); track option.id) {
+                  <option
+                    hlmNativeSelectOption
+                    [value]="option.id"
+                    [selected]="option.id === spoolId()"
+                  >
+                    {{ option.name }}, {{ weight(option.remainingGrams) }}
+                  </option>
+                }
+              </hlm-native-select>
+            </div>
+
+            <div class="grid gap-1.5">
+              @if (layerHeights(); as heights) {
+                <span hlmLabel id="height">Layer height in mm</span>
+                <div
+                  hlmToggleGroup
+                  type="single"
+                  [nullable]="false"
+                  [value]="process()"
+                  (valueChange)="process.set($any($event))"
+                  aria-labelledby="height"
+                  class="grid w-full grid-cols-[repeat(auto-fit,minmax(3.5rem,1fr))] rounded-[10px] border border-input bg-card p-0.5"
+                >
+                  @for (option of heights; track option.name) {
+                    <button hlmToggleGroupItem class="rounded-lg! px-0! tabular-nums" [value]="option.name">
+                      {{ option.height }}
+                    </button>
+                  }
+                </div>
+              } @else {
+                <label hlmLabel for="process">Process</label>
+                <hlm-native-select selectId="process" [value]="process()" (valueChange)="process.set($event ?? '')">
+                  @for (name of processNames(); track name) {
+                    <option hlmNativeSelectOption [value]="name" [selected]="name === process()">
+                      {{ short(name) }}
+                    </option>
+                  }
+                </hlm-native-select>
+              }
+            </div>
+
+            @if (slicer.printers().length > 1) {
+              <div class="grid gap-1.5">
+                <label hlmLabel for="printer">Printer</label>
+                <hlm-native-select selectId="printer" [value]="printer()?.name" (valueChange)="printerName.set($event ?? '')">
+                  @for (option of slicer.printers(); track option.name) {
+                    <option hlmNativeSelectOption [value]="option.name" [selected]="option.name === printer()?.name">
+                      {{ option.name }}
+                    </option>
+                  }
+                </hlm-native-select>
+              </div>
+            }
+
+            <div class="grid gap-1.5">
+              <label hlmLabel for="plate">Build plate</label>
+              <hlm-native-select selectId="plate" [value]="plate()" (valueChange)="plate.set($any($event))">
+                @for (option of plates; track option) {
+                  <option hlmNativeSelectOption [value]="option" [selected]="option === plate()">
+                    {{ option }}
+                  </option>
+                }
+              </hlm-native-select>
+            </div>
+          </div>
+
+          @if (done(); as job) {
+            @if (!changed()) {
+              <dl class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-2 px-4 pt-4 tabular-nums max-xl:order-first xl:border-t xl:pb-4 [&_dd]:text-right">
+                <dt class="text-muted-foreground">Time</dt>
+                <dd>{{ time(job.result.printSeconds) }}</dd>
+                <dt class="text-muted-foreground">Filament</dt>
+                <dd>
+                  {{ weight(job.result.filamentGrams) }},
+                  {{ (job.result.filamentMillimeters / 1000).toFixed(1) }} m
+                </dd>
+                <dt class="text-muted-foreground">Nozzle</dt>
+                <dd>{{ degrees(job.result.nozzleTemperature) }}</dd>
+                <dt class="text-muted-foreground">Bed</dt>
+                <dd>{{ degrees(job.result.bedTemperature) }}</dd>
+                <dt class="text-muted-foreground">Orca</dt>
+                <dd>{{ job.result.orcaVersion }}</dd>
+                <dt class="text-muted-foreground">Profile version</dt>
+                <dd class="font-mono text-sm">{{ job.profileCommit.slice(0, 7) }}</dd>
+              </dl>
+            }
+          }
+
+          <div class="sticky bottom-0 mt-auto grid gap-2 border-t bg-background p-3 lg:p-4">
+            @if (waiting()) {
+              <button hlmBtn disabled>Slicing</button>
+            } @else if (done() && !changed()) {
+              <button hlmBtn [disabled]="!!blocked()" (click)="print()">Print…</button>
+              @if (blocked(); as reason) {
+                <p class="text-center text-sm text-muted-foreground">{{ reason }}</p>
+              }
+            } @else {
+              <button hlmBtn [disabled]="!choice() || busy()" (click)="slice()">
+                {{ job() ? 'Slice again' : 'Slice' }}
+              </button>
+              @if (!spool()) {
+                <p class="text-center text-sm text-muted-foreground">Choose a spool first</p>
+              }
+            }
+          </div>
+        </div>
+      </div>
+    } @else {
+      <p class="m-auto p-4 text-muted-foreground">
+        {{ slicer.loaded() && !older.isLoading() ? 'This job does not exist.' : 'Loading' }}
+      </p>
+    }
+  `,
+})
+export class JobPage {
+  /** From the address: a job, or for a new one the uploaded model and its name. */
+  readonly id = input<string>();
+  readonly model = input<string>();
+  readonly name = input<string>();
+
+  protected readonly slicer = inject(Slicer);
+  private readonly daylight = inject(Daylight);
+  private readonly dialogs = inject(HlmDialogService);
+  private readonly router = inject(Router);
+
+  protected readonly plates = PLATES;
+  protected readonly short = shortName;
+  protected readonly weight = grams;
+  protected readonly time = duration;
+  protected readonly degrees = temperatures;
+  protected readonly busy = signal(false);
+
+  private readonly listed = computed(() => this.slicer.jobs().find((job) => job.id === this.id()));
+  /** The list ends after a hundred jobs. */
+  protected readonly older = httpResource<Job>(() =>
+    this.id() && this.slicer.loaded() && !this.listed() ? `/api/jobs/${this.id()}` : undefined,
+  );
+  protected readonly job = computed(
+    () => this.listed() ?? (this.older.hasValue() ? this.older.value() : undefined),
+  );
+  protected readonly done = computed(() => {
+    const job = this.job();
+    return job?.status === 'done' ? job : undefined;
+  });
+  protected readonly failed = computed(() => {
+    const job = this.job();
+    return job?.status === 'failed' ? job : undefined;
+  });
+  protected readonly waiting = computed(() =>
+    ['queued', 'running'].includes(this.job()?.status ?? ''),
+  );
+  protected readonly modelId = computed(() => this.job()?.request.modelId ?? this.model());
+  protected readonly title = computed(() =>
+    modelTitle(this.job()?.modelName ?? this.name() ?? 'New job'),
+  );
+
+  /** What the choices belong to. They start again for another job, not with every refresh. */
+  private readonly subject = computed(() => this.job()?.id ?? this.model() ?? '');
+
+  protected readonly printerName = this.choose(() => {
+    const wanted = this.job()?.request.printer;
+    const printers = this.slicer.printers();
+    return (printers.find((p) => p.profile === wanted) ?? (wanted ? undefined : printers[0]))?.name;
+  });
+  protected readonly printer = computed(() =>
+    this.slicer.printers().find((printer) => printer.name === this.printerName()),
+  );
+
+  protected readonly spoolId = this.choose(() => {
+    const spools = this.slicer.spools();
+    const job = this.job();
+    if (!job) return spools[0]?.id;
+    const used = spools.find((spool) => spool.prints.some((print) => print.jobId === job.id));
+    return (used ?? spools.find((spool) => spool.filamentProfile === job.request.filament))?.id;
+  });
+  protected readonly spool = computed(() =>
+    this.slicer.spools().find((spool) => spool.id === this.spoolId()),
+  );
+
+  private readonly processes = httpResource<ProfileList>(() => {
+    const printer = this.printer()?.profile ?? this.job()?.request.printer;
+    return printer ? { url: '/api/profiles/process', params: { printer } } : undefined;
+  });
+  protected readonly processNames = computed(() =>
+    this.processes.hasValue() ? this.processes.value().profiles.map((profile) => profile.name) : [],
+  );
+  protected readonly process = this.choose(() => {
+    const names = this.processNames();
+    return this.job()?.request.process ?? names.find((n) => DEFAULT_PROCESS.test(n)) ?? names[0];
+  });
+  /** Orca's own profiles differ in their layer height. With others in between, names say more. */
+  protected readonly layerHeights = computed(() => {
+    const options = this.processNames().map((name) => ({
+      name,
+      height: /^(\d\.\d+)mm /.exec(name)?.[1],
+    }));
+    const distinct = new Set(options.map((option) => option.height)).size === options.length;
+    const usable = options.length > 1 && options.length <= 5 && distinct;
+    return usable && options.every((option) => option.height) ? options : undefined;
+  });
+
+  protected readonly plate = this.choose<Plate>(
+    () => this.job()?.request.plate ?? this.printer()?.plate,
+  );
+
+  protected readonly choice = computed(() => {
+    const [modelId, printer, process] = [this.modelId(), this.printer()?.profile, this.process()];
+    const [filament, plate] = [this.spool()?.filamentProfile, this.plate()];
+    return modelId && printer && process && filament && plate
+      ? { modelId, printer, process, filament, plate }
+      : undefined;
+  });
+  protected readonly changed = computed(() => {
+    const [job, choice] = [this.job(), this.choice()];
+    if (!job || !choice) return false;
+    const { request } = job;
+    return (['printer', 'process', 'filament', 'plate'] as const).some(
+      (key) => request[key] !== choice[key],
+    );
+  });
+
+  /** Why this cannot print now. The server checks all of it again. */
+  protected readonly blocked = computed(() => {
+    const [job, printer, spool] = [this.done(), this.printer(), this.spool()];
+    if (!job) return 'Not sliced yet';
+    if (!printer) return 'No printer for this job';
+    if (!spool) return `Add a spool with ${shortName(job.request.filament)} first`;
+    if (job.request.plate !== printer.plate) return `The printer has the ${printer.plate}`;
+    if (spool.remainingGrams < job.result.filamentGrams) return 'Not enough filament on this spool';
+    if (!printer.online) return 'The printer is not reachable';
+    const { ready, state, secondsLeft } = printer.status;
+    if (state === 'printing') {
+      const end = new Date(this.daylight.now().getTime() + secondsLeft * 1000);
+      return `The printer is busy until ${clock(end)}`;
+    }
+    return ready ? '' : 'The printer needs attention';
+  });
+
+  protected async slice(): Promise<void> {
+    const choice = this.choice();
+    if (!choice) return;
+    this.busy.set(true);
+    try {
+      const job = await this.slicer.slice(choice);
+      await this.router.navigate(['/jobs', job.id], { replaceUrl: !this.job() });
+    } catch (error) {
+      showError(error);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected print(): void {
+    const [job, printer, spool] = [this.done(), this.printer(), this.spool()];
+    if (!job || !printer || !spool) return;
+    this.dialogs.open<unknown, PrintDialogContext>(PrintDialog, {
+      context: { job, printer: printer.name, plate: printer.plate, spool },
+    });
+  }
+
+  /** A choice of the user that starts with a default, which may arrive later. */
+  private choose<T extends string>(initial: () => T | undefined) {
+    const source: Signal<{ subject: string; initial: T | undefined }> = computed(() => ({
+      subject: this.subject(),
+      initial: initial(),
+    }));
+    return linkedSignal<{ subject: string; initial: T | undefined }, T | undefined>({
+      source,
+      computation: (now, previous) =>
+        previous?.value !== undefined && previous.source.subject === now.subject
+          ? previous.value
+          : now.initial,
+    });
+  }
+}

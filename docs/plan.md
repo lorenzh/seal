@@ -6,7 +6,7 @@ Orca profiles are copied between computers by hand today. The server becomes the
 agents slice through it from any computer on the home network.
 
 In scope first: profiles, slicing, printers, filament spools and an MCP interface.
-Later: a web interface, then a second printer. Out of scope: WebMCP, access from outside the home
+Since milestone 4 also a web interface. Later: guided calibration, then a second printer. Out of scope: WebMCP, access from outside the home
 network, and a slicer of our own.
 
 ## Design
@@ -16,13 +16,13 @@ One container on the Ubuntu machine holds one process and a pinned OrcaSlicer.
 ```text
 Claude Code, Codex ──MCP over HTTP──┐
                                     ├─> core ──> Orca CLI
-later: web interface ──HTTP API─────┘     ├────> profiles (Git, data volume)
+Web interface ───────HTTP API───────┘     ├────> profiles (Git, data volume)
                                           ├────> jobs and spools (data volume)
                                           └────> printer (stock Creality interface)
 ```
 
-The core owns every rule. MCP tools, and later the web interface, only translate requests into core
-calls. That is what lets us add the web interface without touching slicing or profiles.
+The core owns every rule. The MCP tools and the HTTP API only translate requests into core calls, so
+an agent and the web interface always get the same answer.
 
 ### One slice, start to finish
 
@@ -73,6 +73,14 @@ Each one is useful by itself.
    **Built** and tested against a simulated printer. Reading the state works on the real one. Open: the
    test print. See [printing](printing.md).
 4. **Web interface.** Jobs, G-code preview, profiles and spools on the same core.
+   Done when a phone can upload, slice, preview and print.
+   **Built** and tested in a browser against real slicing and a simulated printer. Open: the test print
+   from milestone 3. See [web](web.md).
+5. **Guided calibration.** For each filament profile, the web interface leads through the calibration
+   prints. The user uploads a photo of each result, and the value found is saved to the profile with a
+   reason.
+   To decide first: which tests and in which order, who reads the photo (the user, an agent over MCP or
+   the server), and how photos and results are kept with the profile.
 
 ## Risks
 
@@ -93,5 +101,5 @@ Each one is useful by itself.
   [source](https://github.com/SoftFever/OrcaSlicer/blob/main/src/slic3r/Utils/CrealityPrint.cpp)
   shows the requests. It is not a documented API, so a firmware update can break it. Prove it in
   milestone 3. Rooting the printer and installing Moonraker is only the fallback.
-- **No preview at first.** Until milestone 4, check critical parts by opening the G-code in desktop
-  Orca.
+- **The preview is our own.** It draws the printed lines of the G-code, without travel moves, seams or
+  speeds. Open critical parts in desktop Orca as well.

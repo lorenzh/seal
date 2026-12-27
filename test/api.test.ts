@@ -1,0 +1,156 @@
+import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { SystemProfileIndex } from '../src/orca/system-profiles.ts';
+import { connect } from './client.ts';
+import { FakePrinter } from './fake-printer.ts';
+
+const entry = { formerNames: [], compatiblePrinters: [] };
+const INDEX: SystemProfileIndex = {
+  profiles: [
+    { ...entry, kind: 'machine', name: 'KE' },
+    { ...entry, kind: 'process', name: 'Standard' },
+    { ...entry, kind: 'filament', name: 'PLA 50% & more' },
+  ],
+  settings: { machine: [], process: [], filament: [] },
+};
+const PRINTER = { name: 'My Ender', host: '192.0.2.1', profile: 'KE', plate: 'Cool Plate' };
+const OTHER = { ...PRINTER, name: 'Second' };
+const SPOOL = { name: 'White', filamentProfile: 'PLA 50% & more', remainingGrams: 500 };
+const job = (last: string, name: string) => ({
+  id: `01a2b935-ce53-7357-8795-74b305ab589${last}`,
+  status: 'done',
+  modelName: name,
+  request: { printer: 'KE', process: 'Standard', filament: 'PLA 50% & more', plate: 'Cool Plate' },
+  result: {
+    printSeconds: 60,
+    filamentGrams: 2,
+    nozzleTemperature: { firstLayer: 220, otherLayers: 220 },
+    bedTemperature: { firstLayer: 55, otherLayers: 55 },
+  },
+});
+
+let dir: string;
+let printer: FakePrinter;
+let server: Awaited<ReturnType<typeof connect>>;
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'api-test-'));
+  printer = new FakePrinter();
+  await Bun.write(join(dir, 'orca/system-profiles.json'), JSON.stringify(INDEX));
+  await Bun.write(join(dir, 'data/printers.json'), JSON.stringify([PRINTER, OTHER]));
+  for (const { id, ...rest } of [job('1', 'old.stl'), job('2', 'new.stl')]) {
+    await Bun.write(join(dir, 'data/jobs', id, 'job.json'), JSON.stringify({ id, ...rest }));
+    await Bun.write(join(dir, 'data/jobs', id, rest.modelName.replace('stl', 'gcode')), 'G28\n');
+  }
+  await Bun.write(join(dir, 'web/index.html'), '<title>slicer</title>');
+  await Bun.write(join(dir, 'web/main-ABCD1234.js'), 'app');
+  const [orca, data, web] = [join(dir, 'orca'), join(dir, 'data'), join(dir, 'web')];
+  server = await connect(orca, data, () => printer.connect(), web);
+});
+afterEach(async () => {
+  printer.stop();
+  await rm(dir, { recursive: true, force: true });
+});
+
+test('lists the newest job first', async () => {
+  const { body } = await server.api('GET', '/jobs');
+  expect(body.map((entry: { modelName: string }) => entry.modelName)).toEqual([
+    'new.stl',
+    'old.stl',
+  ]);
+});
+
+test('changes the plate of one printer and never shows or moves its address', async () => {
+  const change = { plate: 'Textured PEI Plate' };
+  expect((await server.api('PATCH', '/printers/My%20Ender', change)).status).toBe(200);
+  const move = await server.api('PATCH', '/printers/My%20Ender', { ...change, host: 'evil' });
+  expect(move.status).toBe(400);
+  expect(await Bun.file(join(dir, 'data/printers.json')).json()).toEqual([
+    { ...PRINTER, ...change },
+    OTHER,
+  ]);
+  const { body } = await server.api('GET', '/printers');
+  expect(body[0]).toMatchObject({ name: 'My Ender', online: true, status: { state: 'finished' } });
+  expect(JSON.stringify(body)).not.toContain('192.0.2.1');
+});
+
+test('adds and corrects spools', async () => {
+  const { body: white } = await server.api('POST', '/spools', SPOOL);
+  await server.api('POST', '/spools', { ...SPOOL, name: 'Black' });
+  const changed = await server.api('PATCH', `/spools/${white.id}`, { remainingGrams: 320 });
+  expect(changed.body).toEqual({ ...white, remainingGrams: 320 });
+  const { body } = await server.api('GET', '/spools');
+  expect(body.map((s: { remainingGrams: number }) => s.remainingGrams)).toEqual([320, 500]);
+  expect((await server.api('POST', '/spools', { ...SPOOL, remainingGrams: -1 })).status).toBe(400);
+  expect((await server.api('PATCH', `/spools/${white.id}`, { prints: [] })).status).toBe(400);
+});
+
+test('prints only with the code of the first answer', async () => {
+  const { body: spool } = await server.api('POST', '/spools', SPOOL);
+  const print = { jobId: job('1', '').id, printer: 'My Ender', spoolId: spool.id };
+  const { body: plan } = await server.api('POST', '/prints', print);
+  expect(plan).toMatchObject({ started: false });
+  expect(printer.commands).toEqual([]);
+
+  const { confirmationCode } = plan;
+  const wrong = await server.api('POST', '/prints', { ...print, confirmationCode: 'x' });
+  expect(wrong.status).toBe(400);
+  const started = await server.api('POST', '/prints', { ...print, confirmationCode });
+  expect(started.body).toMatchObject({ started: true, spool: { remainingGrams: 498 } });
+  expect([...printer.uploads.keys()]).toEqual(['old-05ab5891.gcode']);
+});
+
+test('several open pages share one connection to the printer', async () => {
+  await Bun.write(join(dir, 'data/printers.json'), JSON.stringify([PRINTER]));
+  let connections = 0;
+  const shared = await connect(join(dir, 'orca'), join(dir, 'data'), () => {
+    connections++;
+    return printer.connect();
+  });
+  const pages = await Promise.all([1, 2, 3].map(() => shared.api('GET', '/printers')));
+  expect(pages.map(({ body }) => body[0].online)).toEqual([true, true, true]);
+  expect(connections).toBe(1);
+});
+
+test('says when the printer cannot be reached', async () => {
+  const { body: spool } = await server.api('POST', '/spools', SPOOL);
+  printer.stop();
+  const print = { jobId: job('1', '').id, printer: 'My Ender', spoolId: spool.id };
+  expect(await server.api('POST', '/prints', print)).toMatchObject({
+    status: 502,
+    body: { error: expect.stringContaining('The printer') },
+  });
+});
+
+test('finds profiles whose names need escaping', async () => {
+  const name = encodeURIComponent('PLA 50% & more');
+  expect((await server.api('GET', '/profiles/filament?search=pla')).body.total).toBe(1);
+  expect((await server.api('GET', `/profiles/filament/${name}/history`)).body).toEqual([]);
+  expect((await server.api('GET', '/profiles/spool')).status).toBe(400);
+});
+
+test('refuses changes from other sites and forms', async () => {
+  const send = (headers: Record<string, string>) =>
+    server.request('/api/spools', { method: 'POST', headers, body: JSON.stringify(SPOOL) });
+  const json = { 'Content-Type': 'application/json' };
+  expect((await send({ ...json, Origin: 'http://evil.example' })).status).toBe(403);
+  expect((await send({ ...json, Host: 'evil.example' })).status).toBe(403);
+  expect((await send({ 'Content-Type': 'text/plain' })).status).toBe(400);
+  expect((await send({ ...json, Origin: 'http://slicer.test:8765' })).status).toBe(200);
+});
+
+test('serves the web interface without hiding what is missing', async () => {
+  const get = async (path: string) => {
+    const response = await server.request(path);
+    return [response.status, await response.text()] as const;
+  };
+  expect(await get('/')).toEqual([200, '<title>slicer</title>']);
+  expect(await get(`/jobs/${job('1', '').id}`)).toEqual([200, '<title>slicer</title>']);
+  expect(await get('/main-ABCD1234.js')).toEqual([200, 'app']);
+  expect((await get('/missing.js'))[0]).toBe(404);
+  expect((await get('/api/missing'))[0]).toBe(404);
+  expect((await get('/%2e%2e/data/printers.json'))[0]).toBe(404);
+  expect((await get('/..%2fdata%2fprinters.json'))[0]).toBe(404);
+  expect(await get(`/jobs/${job('1', '').id}/gcode`)).toEqual([200, 'G28\n']);
+});

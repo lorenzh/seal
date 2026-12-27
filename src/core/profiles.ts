@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { readWithOrca, type SettingValue } from '../orca/cli.ts';
 import { OrcaDataDir, PROFILE_VERSION, type ProfileKind, SYSTEM_SUFFIX } from '../orca/data-dir.ts';
 import type { SystemProfiles } from '../orca/system-profiles.ts';
-import type { GitRepository } from './git.ts';
+import type { Commit, GitRepository } from './git.ts';
 import { RequestError } from './request-error.ts';
 
 const LIST_LIMIT = 100;
@@ -89,6 +89,13 @@ export class Profiles {
   /** Waits for a running save, so that the settings and the revision belong together. */
   get(kind: ProfileKind, name: string): Promise<Profile> {
     return this.exclusively(() => this.read(kind, name));
+  }
+
+  /** Every change to a user profile. A system profile has none. */
+  async history(kind: ProfileKind, name: string): Promise<Commit[]> {
+    return (await this.isUserProfile(kind, name))
+      ? this.repository.history(relativePath(kind, name))
+      : [];
   }
 
   save(change: SaveProfile): Promise<Profile> {

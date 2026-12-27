@@ -80,6 +80,19 @@ export class Jobs {
     return job;
   }
 
+  /** The newest jobs first. */
+  async list(limit = 100): Promise<Job[]> {
+    // The ids start with the time.
+    const ids = (await readdir(this.dir)).filter((id) => ID.test(id)).sort();
+    const jobs = await Promise.all(
+      ids
+        .reverse()
+        .slice(0, limit)
+        .map((id) => this.load(id)),
+    );
+    return jobs.filter((job) => job !== undefined);
+  }
+
   /** Returns a job. Waits up to `waitMs` for an unfinished one. */
   async get(id: string, waitMs = 0): Promise<Job> {
     const unfinished = this.unfinished.get(id);

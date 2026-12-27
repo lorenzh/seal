@@ -1,6 +1,8 @@
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
+export type Commit = { revision: string; date: string; reason: string };
+
 /** The Git repository in the data volume that records every profile change. */
 export class GitRepository {
   constructor(readonly path: string) {}
@@ -25,6 +27,15 @@ export class GitRepository {
   /** The last commit that changed a file. Empty for a file without history. */
   lastChange(file: string): Promise<string> {
     return this.run(['log', '-1', '--format=%H', '--', file]);
+  }
+
+  /** Every commit that changed a file, the newest first. */
+  async history(file: string): Promise<Commit[]> {
+    const log = await this.run(['log', '--format=%H%x1f%cI%x1f%s', '--', file]);
+    return log.split('\n').flatMap((line) => {
+      const [revision, date, subject] = line.split('\x1f');
+      return revision && date ? [{ revision, date, reason: subject ?? '' }] : [];
+    });
   }
 
   async commitFile(file: string, message: string): Promise<string> {

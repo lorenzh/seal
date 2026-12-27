@@ -1,0 +1,39 @@
+# Web interface
+
+An Angular app in `web/`. The server delivers the built files, and the app talks to the JSON API under
+`/api` in `src/api.ts`. Uploads and downloads use the same routes as agents.
+
+## Work on it
+
+```bash
+bun run build:web   # writes web/dist
+bun run dev         # http://localhost:8790
+```
+
+`dev` runs the real server with real slicing and `test/fake-printer.ts`. It never connects to a real
+printer, and its data is gone when it stops. `/dev/printing` and `/dev/idle` switch what the simulated
+printer does. After a change, run `build:web` again and reload.
+
+## Design
+
+It follows the design language of losoft.dev, adapted from a website to an application: calm surfaces,
+thin lines, one blue accent, and a small sky that shows how far the print is. The colours are in
+`web/src/styles.css`, under the names Spartan uses.
+
+- The phone comes first. Lists and details are separate pages there and stand side by side from 1024 px.
+- Light and dark follow sunrise and sunset. There is no switch.
+- Targets are at least 44 px on phones, contrast is at least 4.5:1, and nothing is cut off at 320 px
+  with 200 % text.
+- It loads nothing from other sites.
+
+## Things to know
+
+- `Slicer` in `web/src/app/api/slicer.ts` holds jobs, spools and printers and asks for them again every
+  few seconds, because agents change them too. Choices on a page must survive that.
+- The server answers printer states from a cache of 5 seconds, so that open pages do not flood the
+  printer. A print always checks the printer itself.
+- The dialog that starts a print uses the same two steps as `start_print`. Do not add a shorter way.
+- The layer preview reads the G-code in a worker (`web/src/app/viewer/gcode.ts`) and draws all lines in
+  one call.
+- The profile editor offers settings with a single value. Lists and G-code are shown, but only agents
+  can change them.

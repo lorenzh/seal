@@ -33,6 +33,14 @@ FROM base AS dependencies
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production
 
+FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS web
+COPY --from=base /usr/local/bin/bun /usr/local/bin/bun
+WORKDIR /web
+COPY web/package.json web/bun.lock ./
+RUN bun install --frozen-lockfile
+COPY web ./
+RUN NG_CLI_ANALYTICS=false bun run build
+
 FROM base AS runtime
 # Orca links its GUI libraries even when it slices headless. It never opens a display.
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -55,6 +63,7 @@ USER ubuntu
 CMD ["bun", "test"]
 
 FROM runtime
+COPY --from=web /web/dist/web/browser web/dist/web/browser
 RUN install -d -o ubuntu -g ubuntu /data
 USER ubuntu
 VOLUME /data

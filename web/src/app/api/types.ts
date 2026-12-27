@@ -1,0 +1,94 @@
+/** What the server's `/api` answers. The server's own types are in `src/core/`. */
+
+export const PLATES = [
+  'Textured PEI Plate',
+  'High Temp Plate',
+  'Cool Plate',
+  'Engineering Plate',
+] as const;
+export type Plate = (typeof PLATES)[number];
+
+export type PrinterStatus = {
+  state: 'idle' | 'printing' | 'finished' | 'failed' | 'stopped' | 'paused' | 'unknown';
+  ready: boolean;
+  errorCode: number;
+  file: string;
+  progressPercent: number;
+  layer: number;
+  totalLayers: number;
+  secondsLeft: number;
+  nozzle: { temperature: number; target: number };
+  bed: { temperature: number; target: number };
+};
+
+export type Printer = { name: string; profile: string; plate: Plate } & (
+  | { online: true; status: PrinterStatus }
+  | { online: false; problem: string }
+);
+
+export type JobResult = {
+  orcaVersion: string;
+  printSeconds: number;
+  filamentMillimeters: number;
+  filamentGrams: number;
+  layerHeight: number;
+  nozzleTemperature: { firstLayer: number; otherLayers: number };
+  bedTemperature: { firstLayer: number; otherLayers: number };
+};
+
+export type SliceChoice = {
+  modelId: string;
+  printer: string;
+  process: string;
+  filament: string;
+  plate: Plate;
+};
+
+export type Job = {
+  id: string;
+  createdAt: string;
+  modelName: string;
+  request: SliceChoice;
+  profileCommit: string;
+} & (
+  | { status: 'queued' | 'running' }
+  | { status: 'done'; finishedAt: string; result: JobResult }
+  | { status: 'failed'; finishedAt: string; error: string }
+);
+
+export type SpoolDetails = {
+  name: string;
+  filamentProfile: string;
+  remainingGrams: number;
+  color?: string;
+  note?: string;
+};
+
+export type Spool = SpoolDetails & {
+  id: string;
+  prints: { jobId: string; grams: number; startedAt: string }[];
+};
+
+export type ProfileKind = 'filament' | 'process' | 'machine';
+export type SettingValue = string | string[];
+export type ProfileSummary = { name: string; source: 'user' | 'system'; inherits?: string };
+export type ProfileList = { total: number; profiles: ProfileSummary[] };
+
+export type Profile = ProfileSummary & {
+  kind: ProfileKind;
+  revision: string | null;
+  ownSettings: Record<string, SettingValue>;
+  settings: Record<string, SettingValue>;
+};
+
+export type ProfileChange = {
+  inherits?: string;
+  settings: Record<string, SettingValue | null>;
+  revision: string | null;
+  reason: string;
+};
+
+export type Commit = { revision: string; date: string; reason: string };
+
+export type PrintRequest = { jobId: string; printer: string; spoolId: string };
+export type PrintPlan = { started: false; question: string; confirmationCode: string };

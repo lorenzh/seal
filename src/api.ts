@@ -1,0 +1,129 @@
+import { z } from 'zod';
+import type { Core } from './core/core.ts';
+import { RequestError } from './core/request-error.ts';
+import { PLATES } from './orca/plates.ts';
+
+/** The JSON routes of the web interface. Like the MCP tools they only translate requests into core calls. */
+
+const kind = z.enum(['machine', 'process', 'filament']);
+const spoolDetails = z.strictObject({
+  name: z.string().trim().min(1),
+  filamentProfile: z.string().min(1),
+  remainingGrams: z.number().min(0),
+  color: z.string().optional(),
+  note: z.string().optional(),
+});
+const settingValue = z.union([z.string(), z.array(z.string())]);
+const profileChange = z.strictObject({
+  inherits: z.string().optional(),
+  settings: z.record(z.string(), settingValue.nullable()),
+  revision: z.string().nullable(),
+  reason: z.string(),
+});
+const sliceChoice = z.strictObject({
+  modelId: z.string(),
+  printer: z.string(),
+  process: z.string(),
+  filament: z.string(),
+  plate: z.enum(PLATES).optional(),
+});
+const printRequest = z.strictObject({
+  jobId: z.string(),
+  printer: z.string(),
+  spoolId: z.string(),
+  confirmationCode: z.string().optional(),
+});
+
+type Call = { core: Core; id: string; name: string; query: URLSearchParams; request: Request };
+type Route = [method: string, pattern: URLPattern, handle: (call: Call) => unknown];
+
+const route = (method: string, pathname: string, handle: Route[2]): Route => [
+  method,
+  new URLPattern({ pathname: `/api${pathname}` }),
+  handle,
+];
+
+const ROUTES: Route[] = [
+  route('GET', '/printers', ({ core }) => core.printers.list()),
+  route('PATCH', '/printers/:id', async ({ core, id, request }) => {
+    const { plate } = await body(request, z.strictObject({ plate: z.enum(PLATES) }));
+    await core.printers.changePlate(id, plate);
+    return { plate };
+  }),
+
+  route('GET', '/jobs', ({ core }) => core.jobs.list()),
+  route('GET', '/jobs/:id', ({ core, id }) => core.jobs.get(id)),
+  route('POST', '/jobs', async ({ core, request }) =>
+    core.jobs.start(await body(request, sliceChoice)),
+  ),
+
+  route('GET', '/spools', ({ core }) => core.spools.list()),
+  route('POST', '/spools', async ({ core, request }) =>
+    core.spools.add(await body(request, spoolDetails)),
+  ),
+  route('PATCH', '/spools/:id', async ({ core, id, request }) =>
+    core.spools.change(id, await body(request, spoolDetails.partial())),
+  ),
+
+  route('GET', '/profiles/:id', ({ core, id, query }) =>
+    core.profiles.list(kind.parse(id), {
+      printer: query.get('printer') ?? undefined,
+      search: query.get('search') ?? undefined,
+    }),
+  ),
+  route('GET', '/profiles/:id/:name', ({ core, id, name }) =>
+    core.profiles.get(kind.parse(id), name),
+  ),
+  route('PUT', '/profiles/:id/:name', async ({ core, id, name, request }) =>
+    core.profiles.save({ ...(await body(request, profileChange)), kind: kind.parse(id), name }),
+  ),
+  route('GET', '/profiles/:id/:name/history', ({ core, id, name }) =>
+    core.profiles.history(kind.parse(id), name),
+  ),
+
+  // Without a code it only checks, like the MCP tool.
+  route('POST', '/prints', async ({ core, request }) => {
+    const { confirmationCode, ...print } = await body(request, printRequest);
+    return confirmationCode
+      ? core.prints.start(print, confirmationCode)
+      : core.prints.prepare(print);
+  }),
+];
+
+/** Answers a request under `/api`, or returns undefined if there is no such route. */
+export async function answerApi(core: Core, request: Request): Promise<Response | undefined> {
+  const url = new URL(request.url);
+  for (const [method, pattern, handle] of ROUTES) {
+    if (request.method !== method) continue;
+    const groups = pattern.exec({ pathname: url.pathname })?.pathname.groups;
+    if (!groups) continue;
+    try {
+      const [id, name] = [decode(groups.id), decode(groups.name)];
+      const result = await handle({ core, id, name, query: url.searchParams, request });
+      return Response.json(result, { headers: { 'Cache-Control': 'no-store' } });
+    } catch (error) {
+      if (error instanceof z.ZodError) throw new RequestError(z.prettifyError(error));
+      throw error;
+    }
+  }
+  return undefined;
+}
+
+function decode(part = ''): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    throw new RequestError('The address is not valid');
+  }
+}
+
+async function body<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
+  // Browsers ask first before they send this type to another origin.
+  if (!request.headers.get('Content-Type')?.startsWith('application/json')) {
+    throw new RequestError('Send JSON');
+  }
+  const value = await request.json().catch(() => {
+    throw new RequestError('This is not valid JSON');
+  });
+  return schema.parse(value);
+}

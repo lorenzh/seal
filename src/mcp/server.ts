@@ -131,7 +131,7 @@ it again with the code only after the user said yes to this print. Never answer 
     name: z.string().min(1).describe('Vendor, material and color, as on the label'),
     filamentProfile: z.string().describe('Name of the filament profile to slice with'),
     remainingGrams: z.number().min(0).describe('Filament left, without the weight of the spool'),
-    color: z.string().optional(),
+    color: z.string().optional().describe('Hex color of the filament, such as #f3f0e8'),
     note: z.string().optional(),
   });
   server.registerTool(

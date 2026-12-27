@@ -1,58 +1,18 @@
-import { join } from 'node:path';
-import { parseArgs } from 'node:util';
-import { SliceError, slice } from './core/slice.ts';
-import { OrcaError } from './orca/cli.ts';
+import { openCore } from './core/core.ts';
+import { createFetchHandler } from './http.ts';
 
-const USAGE = `Usage: slice --model FILE.stl --printer NAME --process NAME --filament NAME --plate NAME
+const PORT = 8765;
+const { ORCA_HOME, SLICER_DATA = 'data', SLICER_URL = `http://localhost:${PORT}` } = Bun.env;
+if (!ORCA_HOME) throw new Error('ORCA_HOME is not set. Run this in the container');
 
-Slices one STL, writes the G-code to $SLICER_DATA/gcode and prints the result as JSON.`;
+const core = await openCore(ORCA_HOME, SLICER_DATA);
+const server = Bun.serve({
+  port: PORT,
+  fetch: createFetchHandler(core, SLICER_URL),
+  maxRequestBodySize: 512 * 1024 * 1024,
+  // Longer than get_job waits for a running job.
+  idleTimeout: 60,
+});
+console.log(`slicer-server listens on port ${server.port}, agents reach it at ${SLICER_URL}/mcp`);
 
-class UsageError extends Error {}
-
-async function main(args: string[]): Promise<void> {
-  const { values, positionals } = parseCommandLine(args);
-  if (values.help) return console.log(USAGE);
-  if (positionals.length !== 1 || positionals[0] !== 'slice') throw new UsageError(USAGE);
-
-  const { model, printer, process, filament, plate } = values;
-  if (!model || !printer || !process || !filament || !plate) throw new UsageError(USAGE);
-
-  const data = Bun.env.SLICER_DATA ?? 'data';
-  const orcaHome = Bun.env.ORCA_HOME;
-  if (!orcaHome) throw new UsageError('ORCA_HOME is not set. Run this in the container.');
-
-  const result = await slice(
-    { modelFile: model, printer, process, filament, plate },
-    { orcaHome, profilesDir: join(data, 'profiles'), outputDir: join(data, 'gcode') },
-  );
-  console.log(JSON.stringify(result, null, 2));
-}
-
-function parseCommandLine(args: string[]) {
-  try {
-    return parseArgs({
-      args,
-      allowPositionals: true,
-      options: {
-        model: { type: 'string' },
-        printer: { type: 'string' },
-        process: { type: 'string' },
-        filament: { type: 'string' },
-        plate: { type: 'string' },
-        help: { type: 'boolean', short: 'h' },
-      },
-    });
-  } catch (error) {
-    throw new UsageError(`${(error as Error).message}\n\n${USAGE}`);
-  }
-}
-
-try {
-  await main(Bun.argv.slice(2));
-} catch (error) {
-  const expected =
-    error instanceof UsageError || error instanceof SliceError || error instanceof OrcaError;
-  if (!expected) throw error;
-  console.error(error.message);
-  process.exitCode = 1;
-}
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => process.exit(0));

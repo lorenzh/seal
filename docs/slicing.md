@@ -1,39 +1,21 @@
 # Slicing
 
-## Slice one STL
-
-Build the image once with `bun run build`. Then, with the STL in the current folder:
-
-```bash
-mkdir -p data
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/data:/data" -v "$PWD:/models:ro" \
-  slicer-server slice \
-  --model /models/part.stl \
-  --printer "Creality Ender-3 V3 KE 0.4 nozzle" \
-  --process "0.20mm Standard @Creality Ender3V3KE" \
-  --filament "CR-PETG @Ender-3 V3 KE-all" \
-  --plate "High Temp Plate"
-```
-
-The G-code lands in `data/gcode/part.gcode` and replaces an older one of the same name. The command
-prints temperatures, layer height, print time, filament use, the Orca version and the model hash as
-JSON. On failure it exits with 1 and prints Orca's reason.
-
-`--plate` is one of `Cool Plate`, `Engineering Plate`, `High Temp Plate` or `Textured PEI Plate`. Use
-the one selected in desktop Orca.
+How the server uses OrcaSlicer. See the [README](../README.md) for how to run it.
 
 ## Profiles
 
-A profile name is either a system profile that ships with Orca, or a user profile in the data volume:
+A profile is either a system profile that ships with Orca, or a user profile in `data/profiles/`. Only
+Creality profiles and Orca's filament library are loaded. Add another vendor in
+`src/orca/data-dir.ts` and in the `profiles` stage of the `Dockerfile`.
 
-```text
-data/profiles/machine/<name>.json
-data/profiles/process/<name>.json
-data/profiles/filament/<name>.json
-```
-
-Copy these from `user/default/` in the desktop's OrcaSlicer configuration folder. Only Creality
-profiles and Orca's filament library are loaded. Add another vendor in `src/orca/data-dir.ts`.
+- **Reading.** `get_profile` returns what Orca itself exports for the profile, limited to the settings
+  that Orca's own profiles of that kind use, plus those the profile sets.
+- **Saving.** Orca reads the changed profile before it is committed. A value that does not come back as
+  it went in is refused.
+- **Slicing.** A job records the profile commit when it is created, and slices with the files of that
+  commit even if a profile changes while it waits.
+- **Listing.** Orca ships its system profiles in a binary file. `scripts/index-profiles.ts` reads
+  their names and printers from Orca's repository while the image is built.
 
 ## What Orca's CLI needs
 
@@ -45,14 +27,16 @@ These cost time to find out and are easy to break:
 - It assumes `Cool Plate`, whatever the desktop has selected.
 - It turns the model by 90 degrees on bed slingers unless `--align-to-y-axis=0` is set.
 - It slices for a plate the filament does not support and leaves the bed cold. The core refuses this.
-- It does not check that a filament fits the printer.
+- It does not check that a filament fits the printer. The core checks it.
+- It reads `21O` as 21, `abc` as 0, and drops unknown settings, all with exit code 0.
 
 ## Upgrading Orca
 
 `test/fixtures/bracket.desktop.json` holds the result of desktop Orca for `bracket.stl`. The tests
 compare the container with it, including a hash of the whole toolpath.
 
-1. Change `ORCA_VERSION` and `ORCA_SHA256` in the `Dockerfile`. The checksum is on the GitHub release.
+1. Change `ORCA_VERSION`, `ORCA_SHA256` and `ORCA_COMMIT` in the `Dockerfile`. The checksum is on the
+   GitHub release, the commit is the one its tag points to.
 2. Slice `bracket.stl` in desktop Orca of the same version, with the profiles named in `source`, and
    export the G-code.
 3. Compare it with G-code from the old version and explain every difference.

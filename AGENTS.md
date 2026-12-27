@@ -5,8 +5,8 @@ Read [docs/plan.md](docs/plan.md) before the first change: it holds the design, 
 
 ## Status
 
-Milestone 1 is done: the container slices one STL from the command line. There is no server yet. Read
-[docs/slicing.md](docs/slicing.md) before changing how Orca is called.
+Milestone 2 is done: upload, slicing and profiles over MCP. Read [docs/slicing.md](docs/slicing.md)
+before changing how Orca is called.
 
 | Command | Does |
 | --- | --- |
@@ -16,8 +16,9 @@ Milestone 1 is done: the container slices one STL from the command line. There i
 | `bun test` | Fast tests. Skips the ones that need Orca |
 | `bun run test:orca` | All tests in the container, against the pinned Orca |
 | `bun run build` | Build the `slicer-server` image |
+| `docker compose up -d --build` | Run the server on port 8765 |
 
-Run `bun run test:orca` after every change to `src/orca/`, `src/core/slice.ts` or the `Dockerfile`.
+Run `bun run test:orca` after every change to `src/orca/`, `src/core/`, `scripts/` or the `Dockerfile`.
 
 ## Stack
 
@@ -33,6 +34,8 @@ Create a folder with its first file, not before.
 | `src/orca/` | The only code that starts the Orca CLI |
 | `src/printer/` | The only code that talks to a printer. Starts with the stock Creality interface |
 | `src/mcp/` | MCP tools. Each one checks its input and calls the core |
+| `src/http.ts` | Routes for MCP, uploads and G-code downloads |
+| `scripts/` | Steps of the image build |
 | `src/web/` | Later: the web interface, on the same core |
 | `test/fixtures/` | Small STL files and example profiles |
 

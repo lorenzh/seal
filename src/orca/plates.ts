@@ -10,10 +10,6 @@ export type Plate = keyof typeof BED_TEMPERATURE_KEYS;
 
 export const PLATES = Object.keys(BED_TEMPERATURE_KEYS) as Plate[];
 
-export function isPlate(value: string): value is Plate {
-  return Object.hasOwn(BED_TEMPERATURE_KEYS, value);
-}
-
 export function bedTemperatureKey(plate: Plate): string {
   return BED_TEMPERATURE_KEYS[plate];
 }

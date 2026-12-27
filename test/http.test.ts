@@ -1,0 +1,90 @@
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { SystemProfileIndex } from '../src/orca/system-profiles.ts';
+import { connect } from './client.ts';
+
+// These need no Orca, only an index of system profiles.
+const INDEX: SystemProfileIndex = {
+  profiles: [
+    { kind: 'machine', name: 'KE', formerNames: [], compatiblePrinters: [] },
+    { kind: 'process', name: 'Standard', formerNames: [], compatiblePrinters: ['KE'] },
+    { kind: 'filament', name: 'PLA', formerNames: [], compatiblePrinters: [] },
+  ],
+  settings: { machine: [], process: [], filament: [] },
+};
+const REQUEST = { printer: 'KE', process: 'Standard', filament: 'PLA', plate: 'High Temp Plate' };
+
+let dir: string;
+let server: Awaited<ReturnType<typeof connect>>;
+beforeAll(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'http-test-'));
+  await Bun.write(join(dir, 'orca/system-profiles.json'), JSON.stringify(INDEX));
+  server = await connect(join(dir, 'orca'), join(dir, 'data'));
+});
+afterAll(() => rm(dir, { recursive: true, force: true }));
+
+test('offers the milestone 2 tools', async () => {
+  const { tools } = await server.client.listTools();
+  expect(tools.map((tool) => tool.name).sort()).toEqual([
+    'get_job',
+    'get_profile',
+    'list_profiles',
+    'save_profile',
+    'slice',
+  ]);
+});
+
+test('refuses other hosts and websites on every route', async () => {
+  for (const path of ['/mcp', '/models?name=a.stl']) {
+    const init = { method: 'POST', body: 'x' };
+    const host = await server.request(path, { ...init, headers: { Host: 'evil.example' } });
+    const origin = await server.request(path, {
+      ...init,
+      headers: { Origin: 'http://evil.example' },
+    });
+    expect([host.status, origin.status]).toEqual([403, 403]);
+  }
+  expect(await readdir(join(dir, 'data')).catch(() => [])).not.toContain('models');
+});
+
+test('refuses uploads that are not a named, non-empty STL', async () => {
+  const upload = (name: string, body: string) =>
+    server.request(`/models?name=${encodeURIComponent(name)}`, { method: 'POST', body });
+  expect((await upload('part.3mf', 'x')).status).toBe(400);
+  expect((await upload('.stl', 'x')).status).toBe(400);
+  expect((await upload('part.stl', '')).status).toBe(400);
+  expect(await readdir(join(dir, 'data/models'))).toEqual([]);
+
+  const saved = await upload('../../etc/a;b.stl', 'x');
+  expect(await saved.json()).toMatchObject({ name: 'a_b.stl' });
+});
+
+test('refuses to slice what does not exist', async () => {
+  const { id: modelId } = await server.upload();
+  const run = (changes: object) => server.call('slice', { ...REQUEST, modelId, ...changes });
+  await expect(run({ modelId: '../profiles' })).rejects.toThrow('no model');
+  await expect(run({ filament: 'ABS' })).rejects.toThrow('no filament profile "ABS"');
+  await expect(run({ filament: '../PLA' })).rejects.toThrow('not a valid profile name');
+  await expect(run({ plate: 'Glass' })).rejects.toThrow('plate');
+  expect(await readdir(join(dir, 'data/jobs'))).toEqual([]);
+});
+
+test('has no job or G-code for an unknown id', async () => {
+  const id = Bun.randomUUIDv7();
+  await expect(server.call('get_job', { id })).rejects.toThrow('no job');
+  await expect(server.call('get_job', { id: '..' })).rejects.toThrow('no job');
+  expect((await server.request(`/jobs/${id}/gcode`)).status).toBe(400);
+});
+
+test('marks jobs as failed that a restart cut off', async () => {
+  const id = Bun.randomUUIDv7();
+  const file = join(dir, 'data/jobs', id, 'job.json');
+  await Bun.write(file, JSON.stringify({ id, status: 'running', modelName: 'a.stl' }));
+  const restarted = await connect(join(dir, 'orca'), join(dir, 'data'));
+  expect(await restarted.call('get_job', { id })).toMatchObject({
+    status: 'failed',
+    error: 'The server stopped before this job was finished',
+  });
+});

@@ -65,6 +65,7 @@ Each one is useful by itself.
 2. **MCP.** Upload, `slice`, `get_job` and the profile tools.
    Done when Claude Code and Codex slice from two computers with the same profile, and a profile
    change shows up as a commit.
+   **Done** on one computer, with both agents. Open: the same from a second computer.
 3. **Spools and printing.** Spool tools, printer state and `start_print`.
    Done when a confirmed test print starts and the used filament is subtracted.
 4. **Web interface.** Jobs, G-code preview, profiles and spools on the same core.
@@ -76,8 +77,10 @@ Each one is useful by itself.
   versions silently used defaults for the rest when slicing headless. Proven in milestone 1: the pinned
   version resolves them, and fails when a parent is missing.
 - **Filament for another printer.** Orca's CLI refuses a process that does not fit the printer, but
-  accepts any filament. A K1 PETG on the KE heats to 250 °C without a warning. Check this in
-  milestone 2, before agents pick profiles.
+  accepts any filament. A K1 PETG on the KE heats to 250 °C without a warning. The core checks this
+  itself since milestone 2.
+- **Silent mistakes in profiles.** Orca reads `21O` as 21 and drops misspelled settings without an
+  error. `save_profile` has Orca read the profile and refuses values that come back different.
 - **Build plate.** The plate decides the bed temperature, and Orca's CLI assumes `Cool Plate`. `slice`
   needs it as an input, next to printer, process and filament.
 - **Printer access.** Use the stock interface of the Ender-3 V3 KE, the one its web page uses: upload

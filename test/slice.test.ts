@@ -28,24 +28,6 @@ function run(changes: Partial<SliceRequest> = {}, orcaHome = Bun.env.ORCA_HOME ?
   );
 }
 
-describe('request checks', () => {
-  test('refuses an unknown plate', async () => {
-    await expect(run({ plate: 'Glass' })).rejects.toThrow('Unknown plate "Glass"');
-  });
-
-  test.each(['', '../secret', 'a;b', '.hidden'])(
-    'refuses the profile name "%s"',
-    async (filament) => {
-      await expect(run({ filament })).rejects.toThrow('not a valid profile name');
-    },
-  );
-
-  test('refuses a missing model and other file types', async () => {
-    await expect(run({ modelFile: '/none.stl' })).rejects.toThrow('no model');
-    await expect(run({ modelFile: '/model.3mf' })).rejects.toThrow('must be an STL');
-  });
-});
-
 // Needs the pinned Orca. `bun run test:orca` runs these in the container.
 describe.skipIf(!Bun.env.ORCA_HOME)('with Orca', () => {
   test('gives the same result as desktop Orca', async () => {

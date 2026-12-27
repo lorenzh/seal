@@ -2,13 +2,18 @@ import { join } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { openCore } from '../src/core/core.ts';
 import { createFetchHandler } from '../src/http.ts';
+import type { Printer } from '../src/printer/creality.ts';
 
 export const URL_BASE = 'http://slicer.test:8765';
 export const FIXTURES = join(import.meta.dir, 'fixtures');
 
 /** Opens the server on a data directory and connects a real MCP client to it, without a socket. */
-export async function connect(orcaHome: string, dataDir: string) {
-  const handle = createFetchHandler(await openCore(orcaHome, dataDir), URL_BASE);
+export async function connect(
+  orcaHome: string,
+  dataDir: string,
+  openPrinter?: (host: string) => Printer,
+) {
+  const handle = createFetchHandler(await openCore(orcaHome, dataDir, openPrinter), URL_BASE);
   const request = (path: string, init: RequestInit = {}) => {
     const headers = new Headers(init.headers);
     if (!headers.has('Host')) headers.set('Host', new URL(URL_BASE).host);

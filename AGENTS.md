@@ -5,8 +5,9 @@ Read [docs/plan.md](docs/plan.md) before the first change: it holds the design, 
 
 ## Status
 
-Milestone 2 is done: upload, slicing and profiles over MCP. Read [docs/slicing.md](docs/slicing.md)
-before changing how Orca is called.
+Milestone 3 is built: upload, slicing, profiles, spools and printing over MCP. No real print has been
+started yet. Read [docs/slicing.md](docs/slicing.md) before changing how Orca is called, and
+[docs/printing.md](docs/printing.md) before changing how the printer is called.
 
 | Command | Does |
 | --- | --- |
@@ -47,7 +48,7 @@ Example: a new `duplicate_profile` tool gets its rule and test in `src/core/`, a
 - Keep logic out of `src/mcp/`. The web interface must be able to reuse it.
 - Pin the exact OrcaSlicer version. An upgrade is its own change and compares G-code before and after.
 - Record the Orca version and profile commit with every job.
-- Never start a print without the user's explicit yes for that job. Tests use a fake printer.
+- Never start a print without the user's explicit yes for that job. Tests use `test/fake-printer.ts`.
 - Keep profiles, models, G-code, spools and printer addresses in the data volume, never in this
   repository.
 - Write code, documentation and commit messages in English.

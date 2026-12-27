@@ -1,0 +1,26 @@
+# Printing
+
+`src/printer/creality.ts` talks to the stock firmware of the Ender-3 V3 KE. The interface has no
+documentation and no login. What we know comes from
+[Orca's source](https://github.com/SoftFever/OrcaSlicer/blob/main/src/slic3r/Utils/CrealityPrint.cpp),
+[notes by destinal](https://github.com/destinal/scribbler/blob/main/docs/creality-lan-protocol.md) and
+a recording of our own printer.
+
+| Step | Request | Seen on the real printer |
+| --- | --- | --- |
+| Check the model | `GET /info` returns `"model":"F005"` | Yes |
+| Read the state | Connect to `ws://<host>:9999/`. It sends everything once, then only changes | Yes, firmware 1.1.0.17 |
+| Upload | `POST /upload/<name>` with the form fields `path` (empty) and `file` | No |
+| Check the upload | `{"method":"get","params":{"reqGcodeFile":1}}` lists names and sizes | No |
+| Start | `{"method":"set","params":{"opGcodeFile":"printprt:/usr/data/printer_data/gcodes/<name>"}}` | No |
+
+- `get` reads and `set` changes something. Reading the state sends neither.
+- The printer does not confirm a start and may close the connection. The start counts only when the
+  state shows that this file is printing. If it does not within 30 seconds, nothing is subtracted and
+  the user has to look at the printer.
+- `state` is 0 idle, 1 printing, 2 finished, 3 failed, 4 stopped, 5 paused. It can be idle for a moment
+  during a job, so `deviceState` must be 0 too.
+- Some numbers arrive as strings.
+
+`test/fake-printer.ts` answers with the recorded state. Its upload, list and start only follow the
+sources above, so the tests cannot prove that the real printer accepts them.

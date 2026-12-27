@@ -1,21 +1,39 @@
 import { join } from 'node:path';
 import { SystemProfiles } from '../orca/system-profiles.ts';
+import { CrealityPrinter, type Printer } from '../printer/creality.ts';
 import { GitRepository } from './git.ts';
 import { Jobs } from './jobs.ts';
 import { Models } from './models.ts';
+import { Printers } from './printers.ts';
+import { Prints } from './prints.ts';
 import { Profiles } from './profiles.ts';
+import { Spools } from './spools.ts';
 
 /** Everything the server can do. MCP and HTTP only translate requests into calls to this. */
-export type Core = { models: Models; profiles: Profiles; jobs: Jobs };
+export type Core = {
+  models: Models;
+  profiles: Profiles;
+  jobs: Jobs;
+  printers: Printers;
+  spools: Spools;
+  prints: Prints;
+};
 
-export async function openCore(orcaHome: string, dataDir: string): Promise<Core> {
+export async function openCore(
+  orcaHome: string,
+  dataDir: string,
+  openPrinter: (host: string) => Printer = (host) => new CrealityPrinter(host),
+): Promise<Core> {
   const system = await SystemProfiles.load(join(orcaHome, 'system-profiles.json'));
   const repository = new GitRepository(join(dataDir, 'profiles'));
   await repository.open();
 
   const models = new Models(join(dataDir, 'models'));
   const profiles = new Profiles(orcaHome, repository, system);
-  const jobs = new Jobs(join(dataDir, 'jobs'), orcaHome, models, profiles, repository);
+  const printers = new Printers(join(dataDir, 'printers.json'), openPrinter);
+  const spools = new Spools(join(dataDir, 'spools.json'), profiles);
+  const jobs = new Jobs(join(dataDir, 'jobs'), orcaHome, models, profiles, repository, printers);
   await jobs.open();
-  return { models, profiles, jobs };
+  const prints = new Prints(jobs, printers, profiles, spools);
+  return { models, profiles, jobs, printers, spools, prints };
 }

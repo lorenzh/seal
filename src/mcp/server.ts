@@ -6,6 +6,7 @@ import { RequestError } from '../core/request-error.ts';
 import { OrcaError } from '../orca/cli.ts';
 import { PROFILE_KINDS } from '../orca/data-dir.ts';
 import { PLATES } from '../orca/plates.ts';
+import { PrinterError } from '../printer/creality.ts';
 
 const JOB_WAIT_MS = 20_000;
 
@@ -21,7 +22,8 @@ export function createMcpServer(core: Core, url: string): McpServer {
       instructions: `Slices STL files with OrcaSlicer and keeps the shared printer profiles.
 
 To slice: upload the STL with \`${upload}\`, which returns the model id. Call slice, then get_job.
-Ask the user which build plate is on the printer if you do not know. This server cannot print yet.`,
+To print: call start_print without a code, show its question to the user and wait for the answer. Call
+it again with the code only after the user said yes to this print. Never answer for the user.`,
     },
   );
 
@@ -84,8 +86,9 @@ Ask the user which build plate is on the printer if you do not know. This server
         filament: z.string().describe('Name of a filament profile'),
         plate: z
           .enum(PLATES)
+          .optional()
           .describe(
-            'Build plate on the printer. Decides the bed temperature. A smooth PEI plate is the High Temp Plate',
+            'Build plate, which decides the bed temperature. Leave it out to use the one on the printer. A smooth PEI plate is the High Temp Plate',
           ),
       }),
     },
@@ -103,6 +106,75 @@ Ask the user which build plate is on the printer if you do not know. This server
     ({ id }) => answer(async () => describeJob(await core.jobs.get(id, JOB_WAIT_MS), url)),
   );
 
+  server.registerTool(
+    'list_printers',
+    {
+      description:
+        'Lists the printers with their machine profile, build plate and current state, like progress and temperatures.',
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true },
+    },
+    () => answer(() => core.printers.list()),
+  );
+
+  server.registerTool(
+    'list_spools',
+    {
+      description: 'Lists the filament spools with their filament profile and remaining weight.',
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true },
+    },
+    () => answer(() => core.spools.list()),
+  );
+
+  const spoolDetails = z.object({
+    name: z.string().min(1).describe('Vendor, material and color, as on the label'),
+    filamentProfile: z.string().describe('Name of the filament profile to slice with'),
+    remainingGrams: z.number().min(0).describe('Filament left, without the weight of the spool'),
+    color: z.string().optional(),
+    note: z.string().optional(),
+  });
+  server.registerTool(
+    'save_spool',
+    {
+      description:
+        'Adds a spool, or corrects one when you pass its id. Details you leave out stay as they are.',
+      inputSchema: spoolDetails.partial().extend({
+        id: z.string().optional().describe('Id of an existing spool. Leave it out to add one'),
+      }),
+    },
+    ({ id, ...details }) =>
+      answer(() => {
+        if (id) return core.spools.change(id, details);
+        const spool = spoolDetails.safeParse(details);
+        if (!spool.success) {
+          throw new RequestError('A new spool needs name, filamentProfile and remainingGrams');
+        }
+        return core.spools.add(spool.data);
+      }),
+  );
+
+  server.registerTool(
+    'start_print',
+    {
+      description:
+        'Prints a finished job. Without a code it only checks the print and returns a question for the user. With the code it heats and moves the real printer, so pass it only after the user said yes to this question.',
+      inputSchema: z.object({
+        jobId: z.string(),
+        printer: z.string().describe('Name from list_printers'),
+        spoolId: z.string(),
+        confirmationCode: z.string().optional().describe('From the first call, after the yes'),
+      }),
+      annotations: { destructiveHint: true },
+    },
+    ({ confirmationCode, ...request }) =>
+      answer(() =>
+        confirmationCode
+          ? core.prints.start(request, confirmationCode)
+          : core.prints.prepare(request),
+      ),
+  );
+
   return server;
 }
 
@@ -110,14 +182,14 @@ function describeJob(job: Job, url: string) {
   return job.status === 'done' ? { ...job, gcodeUrl: `${url}/jobs/${job.id}/gcode` } : job;
 }
 
-async function answer(call: () => Promise<unknown>) {
+async function answer(call: () => unknown) {
   try {
     const text = JSON.stringify(await call(), null, 2);
     return { content: [{ type: 'text' as const, text }] };
   } catch (error) {
-    const expected = error instanceof RequestError || error instanceof OrcaError;
+    const expected = [RequestError, OrcaError, PrinterError].some((type) => error instanceof type);
     if (!expected) console.error(error);
-    const text = expected ? error.message : 'The server failed. See its log';
+    const text = expected ? (error as Error).message : 'The server failed. See its log';
     return { content: [{ type: 'text' as const, text }], isError: true };
   }
 }

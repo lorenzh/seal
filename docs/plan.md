@@ -68,6 +68,8 @@ Each one is useful by itself.
    **Done** on one computer, with both agents. Open: the same from a second computer.
 3. **Spools and printing.** Spool tools, printer state and `start_print`.
    Done when a confirmed test print starts and the used filament is subtracted.
+   **Built** and tested against a simulated printer. Reading the state works on the real one. Open: the
+   test print. See [printing](printing.md).
 4. **Web interface.** Jobs, G-code preview, profiles and spools on the same core.
 
 ## Risks

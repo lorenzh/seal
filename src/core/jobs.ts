@@ -1,10 +1,12 @@
-import { mkdir, mkdtemp, readdir, rename, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { OrcaError } from '../orca/cli.ts';
 import type { Plate } from '../orca/plates.ts';
 import type { GitRepository } from './git.ts';
+import { writeJson } from './json-file.ts';
 import type { Models } from './models.ts';
+import type { Printers } from './printers.ts';
 import type { ProfileChoice, Profiles } from './profiles.ts';
 import { RequestError } from './request-error.ts';
 import { type SliceResult, slice } from './slice.ts';
@@ -12,6 +14,8 @@ import { type SliceResult, slice } from './slice.ts';
 const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 export type JobRequest = ProfileChoice & { modelId: string; plate: Plate };
+
+export type SliceChoice = Omit<JobRequest, 'plate'> & { plate?: Plate };
 
 export type Job = {
   id: string;
@@ -37,6 +41,7 @@ export class Jobs {
     private readonly models: Models,
     private readonly profiles: Profiles,
     private readonly repository: GitRepository,
+    private readonly printers: Printers,
   ) {}
 
   /** Marks jobs as failed that were cut off when the server stopped. */
@@ -50,7 +55,13 @@ export class Jobs {
     }
   }
 
-  async start(request: JobRequest): Promise<Job> {
+  /** Without a plate, the job is for the one on the printer. */
+  async start({ plate: chosenPlate, ...choice }: SliceChoice): Promise<Job> {
+    const plate = chosenPlate ?? (await this.printers.plateFor(choice.printer));
+    if (!plate) {
+      throw new RequestError(`Name the build plate, "${choice.printer}" has none in printers.json`);
+    }
+    const request: JobRequest = { ...choice, plate };
     const modelFile = await this.models.file(request.modelId);
     const job: Job = {
       id: Bun.randomUUIDv7(),
@@ -114,10 +125,7 @@ export class Jobs {
     return ID.test(id) && (await file.exists()) ? file.json() : undefined;
   }
 
-  /** Replaces the record in one step, so that a reader never sees half of it. */
-  private async store(job: Job): Promise<void> {
-    const file = join(this.dir, job.id, 'job.json');
-    await Bun.write(`${file}.new`, JSON.stringify(job, null, 2));
-    await rename(`${file}.new`, file);
+  private store(job: Job): Promise<void> {
+    return writeJson(join(this.dir, job.id, 'job.json'), job);
   }
 }

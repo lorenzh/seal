@@ -3,8 +3,8 @@
 One OrcaSlicer for every computer at home. The server runs in a single container, keeps all
 printer, process and filament profiles in one place, and lets coding agents slice over MCP.
 
-**Status:** milestone 2 of [the plan](docs/plan.md). Agents upload an STL, slice it and manage
-profiles over MCP. Spools and printing come next.
+**Status:** milestone 3 of [the plan](docs/plan.md). Agents upload an STL, slice it, manage profiles
+and spools, and print over MCP. Printing is tested against a simulated printer only, not yet on a real one.
 
 - Agents (Claude Code, Codex) do everything through MCP.
 - Profiles change only through the server. Every change is a Git commit in the data volume.
@@ -25,7 +25,7 @@ SLICER_BIND=0.0.0.0
 SLICER_URL=http://192.0.2.10:8765
 ```
 
-There is no login: everyone in the home network can then upload models and change profiles. The server
+There is no login: everyone in the home network can then upload models, change profiles and print. The server
 refuses requests that use another host name than the one in `SLICER_URL`, and requests from websites.
 
 ## Connect an agent
@@ -38,6 +38,37 @@ codex mcp add slicer --url http://192.0.2.10:8765/mcp
 The agent uploads models with `curl`, so it needs permission to run that. Codex also needs network
 access in its sandbox.
 
+## Add a printer
+
+Only the Ender-3 V3 KE with its stock firmware works so far. Give it a fixed address in the router and
+list it in `data/printers.json`. Changes work without a restart.
+
+```json
+[
+  {
+    "name": "Ender",
+    "host": "192.0.2.20",
+    "profile": "Creality Ender-3 V3 KE 0.4 nozzle",
+    "plate": "Textured PEI Plate"
+  }
+]
+```
+
+`plate` is the build plate that is on the printer now. Slicing uses it by default, and a job for another
+plate does not print. Change it here when you change the plate.
+
+## Print
+
+`start_print` takes two calls. The first one checks the job and returns a question for you. Only the
+second one, with the code from the first, starts the printer. The code works once, for 30 minutes and for
+that print only. The server cannot tell whether a person or the agent said yes, so do not allow
+`start_print` permanently in the agent.
+
+It refuses when the printer is busy or reports an error, when the job is for another printer, plate or
+filament profile, and when the spool does not hold enough. It subtracts the filament once the printer
+reports the print. A print that fails later still counts as fully used: correct the spool with
+`save_spool`. See [printing](docs/printing.md) for how it talks to the printer.
+
 ## Data
 
 Everything lives in `data/`. Back up this folder.
@@ -47,6 +78,8 @@ Everything lives in `data/`. Back up this folder.
 | `data/profiles/` | User profiles as a Git repository. `git log` shows every change and its reason |
 | `data/models/` | Uploaded STL files |
 | `data/jobs/` | One folder per job, with its record and G-code |
+| `data/printers.json` | Printers and their addresses. You write this file |
+| `data/spools.json` | Spools with their remaining weight and prints |
 
 To bring profiles from desktop Orca, copy the JSON files from `user/default/` in its configuration
 folder to `machine/`, `process/` and `filament/` in `data/profiles/`, then restart the server. It

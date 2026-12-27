@@ -110,6 +110,11 @@ export class Profiles {
     });
   }
 
+  /** The system profile that a profile is based on, or the profile itself. */
+  async systemProfile(kind: ProfileKind, name: string): Promise<string> {
+    return (await this.lineage(kind, name)).at(-1) ?? name;
+  }
+
   private async read(kind: ProfileKind, name: string): Promise<Profile> {
     await this.lineage(kind, name);
     const isUser = await this.isUserProfile(kind, name);

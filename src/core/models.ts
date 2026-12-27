@@ -8,7 +8,10 @@ const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 export class Models {
   constructor(private readonly dir: string) {}
 
-  async add(name: string, content: Response): Promise<{ id: string; name: string }> {
+  async add(
+    name: string,
+    content: Response | Uint8Array<ArrayBuffer>,
+  ): Promise<{ id: string; name: string }> {
     // The name ends up in the G-code and in file names.
     const safeName = basename(name).replace(/[^\p{L}\p{N}._ -]/gu, '_');
     if (!/^[^.].*\.stl$/i.test(safeName) || Buffer.byteLength(safeName) > 200) {
@@ -19,7 +22,11 @@ export class Models {
     const modelDir = join(this.dir, id);
     try {
       await mkdir(modelDir, { recursive: true });
-      const size = await Bun.write(join(modelDir, safeName), content);
+      const file = join(modelDir, safeName);
+      const size =
+        content instanceof Response
+          ? await Bun.write(file, content)
+          : await Bun.write(file, content);
       if (size === 0) throw new RequestError('The uploaded file is empty');
     } catch (error) {
       await rm(modelDir, { recursive: true, force: true });

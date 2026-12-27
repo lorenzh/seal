@@ -48,15 +48,17 @@ export class OrcaDataDir implements AsyncDisposable {
 
   /**
    * Returns the file of a user profile. For any other name it adds a profile that inherits
-   * everything from the system profile of that name, which Orca refuses if there is none.
+   * everything from the system profile of that name, which Orca refuses if there is none. With
+   * settings, it is a profile that differs from the named one in just these.
    */
-  async profileFile(kind: ProfileKind, name: string): Promise<string> {
+  async profileFile(kind: ProfileKind, name: string, settings: object = {}): Promise<string> {
     const userFile = this.file(kind, name);
-    if (await exists(userFile)) return userFile;
+    if ((await exists(userFile)) && Object.keys(settings).length === 0) return userFile;
 
     // Orca skips a user profile that shares its name with a system profile.
     const childName = `${name}${SYSTEM_SUFFIX}`;
     return this.write(kind, childName, {
+      ...settings,
       type: kind,
       name: childName,
       from: 'User',

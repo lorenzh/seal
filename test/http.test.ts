@@ -28,15 +28,19 @@ afterAll(() => rm(dir, { recursive: true, force: true }));
 test('offers all tools', async () => {
   const { tools } = await server.client.listTools();
   expect(tools.map((tool) => tool.name).sort()).toEqual([
+    'get_calibration',
     'get_job',
     'get_profile',
+    'list_calibrations',
     'list_printers',
     'list_profiles',
     'list_spools',
     'save_profile',
     'save_spool',
     'slice',
+    'start_calibration',
     'start_print',
+    'suggest_calibration',
   ]);
 });
 

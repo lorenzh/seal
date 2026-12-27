@@ -9,10 +9,14 @@ export class OrcaError extends Error {
   override name = 'OrcaError';
 }
 
+/** `settings` are process settings for this part only. */
+export type PlacedPart = { file: string; settings: Record<string, string> };
+
 export type SliceRun = {
   orcaHome: string;
   dataDir: string;
-  modelFile: string;
+  /** One model, or parts that already have their place on the plate. */
+  model: string | PlacedPart[];
   machineFile: string;
   processFile: string;
   filamentFile: string;
@@ -33,11 +37,12 @@ export async function sliceWithOrca(run: SliceRun): Promise<SliceOutput> {
     ...['--load-settings', `${run.machineFile};${run.processFile}`],
     ...['--load-filaments', run.filamentFile],
     ...['--curr-bed-type', run.plate],
-    // Centre the model like the desktop does on import. Left alone, the CLI also turns it by 90
-    // degrees on bed slingers, which changes the toolpath.
-    ...['--arrange', '1', '--align-to-y-axis=0'],
     ...['--slice', '0', '--export-statistics', '--outputdir', run.outputDir],
-    run.modelFile,
+    ...(typeof run.model === 'string'
+      ? // Centre the model like the desktop does on import. Left alone, the CLI also turns it by 90
+        // degrees on bed slingers, which changes the toolpath.
+        ['--arrange', '1', '--align-to-y-axis=0', run.model]
+      : ['--load-assemble-list', await writePartList(run.model, run.dataDir)]),
   ]);
 
   const statistics = await Bun.file(join(run.outputDir, 'plate_1.statistics.json')).json();
@@ -49,6 +54,17 @@ export async function sliceWithOrca(run: SliceRun): Promise<SliceOutput> {
     filamentMillimeters: filament.length,
     filamentGrams: filament.weight,
   };
+}
+
+async function writePartList(parts: PlacedPart[], dir: string): Promise<string> {
+  const objects = parts.map(({ file, settings }) => ({
+    ...{ path: file, count: 1, filaments: [1], pos_x: [0], pos_y: [0], pos_z: [0] },
+    print_params: settings,
+  }));
+  const file = join(dir, 'parts.json');
+  const plate = { plate_name: 'plate', need_arrange: false, objects };
+  await Bun.write(file, JSON.stringify({ plates: [plate] }));
+  return file;
 }
 
 export type SettingValue = string | string[];

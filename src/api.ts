@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CALIBRATION_TESTS } from './core/calibration-tests.ts';
 import type { Core } from './core/core.ts';
 import { RequestError } from './core/request-error.ts';
 import { PLATES } from './orca/plates.ts';
@@ -32,6 +33,13 @@ const printRequest = z.strictObject({
   printer: z.string(),
   spoolId: z.string(),
   confirmationCode: z.string().optional(),
+});
+
+const calibrationRequest = z.strictObject({
+  filament: z.string(),
+  test: z.enum(CALIBRATION_TESTS),
+  printer: z.string(),
+  process: z.string(),
 });
 
 type Call = { core: Core; id: string; name: string; query: URLSearchParams; request: Request };
@@ -81,6 +89,35 @@ const ROUTES: Route[] = [
     core.profiles.history(kind.parse(id), name),
   ),
 
+  route('GET', '/calibrations', ({ core, query }) =>
+    core.calibrations.list(query.get('filament') ?? undefined),
+  ),
+  route('POST', '/calibrations', async ({ core, request }) =>
+    core.calibrations.start(await body(request, calibrationRequest)),
+  ),
+  route('POST', '/calibrations/:id/result', async ({ core, id, request }) => {
+    const { value } = await body(request, z.strictObject({ value: z.number() }));
+    return core.calibrations.accept(id, value);
+  }),
+  route('POST', '/calibrations/:id/photos', async ({ core, id, request }) => {
+    // Like JSON, a type that browsers do not send to another origin without asking.
+    if (request.headers.get('Content-Type') !== 'image/jpeg') {
+      throw new RequestError('Send the photo as JPEG');
+    }
+    return core.calibrations.addPhoto(id, new Uint8Array(await request.arrayBuffer()));
+  }),
+  route(
+    'GET',
+    '/calibrations/:id/photos/:name',
+    async ({ core, id, name }) =>
+      new Response(Bun.file(await core.calibrations.photoFile(id, name)), {
+        headers: { 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff' },
+      }),
+  ),
+  route('DELETE', '/calibrations/:id/photos/:name', ({ core, id, name }) =>
+    core.calibrations.removePhoto(id, name),
+  ),
+
   // Without a code it only checks, like the MCP tool.
   route('POST', '/prints', async ({ core, request }) => {
     const { confirmationCode, ...print } = await body(request, printRequest);
@@ -100,6 +137,7 @@ export async function answerApi(core: Core, request: Request): Promise<Response 
     try {
       const [id, name] = [decode(groups.id), decode(groups.name)];
       const result = await handle({ core, id, name, query: url.searchParams, request });
+      if (result instanceof Response) return result;
       return Response.json(result, { headers: { 'Cache-Control': 'no-store' } });
     } catch (error) {
       if (error instanceof z.ZodError) throw new RequestError(z.prettifyError(error));

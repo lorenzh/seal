@@ -9,7 +9,7 @@ import type { Models } from './models.ts';
 import type { Printers } from './printers.ts';
 import type { ProfileChoice, Profiles } from './profiles.ts';
 import { RequestError } from './request-error.ts';
-import { type SliceResult, slice } from './slice.ts';
+import { type SliceResult, type SliceSetup, slice } from './slice.ts';
 
 const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
@@ -24,6 +24,8 @@ export type Job = {
   request: JobRequest;
   /** The commit in the profile repository that this job slices with. */
   profileCommit: string;
+  /** Only for a calibration print. */
+  setup?: SliceSetup;
 } & (
   | { status: 'queued' | 'running' }
   | { status: 'done'; finishedAt: string; result: Omit<SliceResult, 'gcodeFile'> }
@@ -56,7 +58,7 @@ export class Jobs {
   }
 
   /** Without a plate, the job is for the one on the printer. */
-  async start({ plate: chosenPlate, ...choice }: SliceChoice): Promise<Job> {
+  async start({ plate: chosenPlate, ...choice }: SliceChoice, setup?: SliceSetup): Promise<Job> {
     const plate = chosenPlate ?? (await this.printers.plateFor(choice.printer));
     if (!plate) {
       throw new RequestError(`Name the build plate, "${choice.printer}" has none in printers.json`);
@@ -70,6 +72,7 @@ export class Jobs {
       modelName: basename(modelFile),
       request,
       profileCommit: await this.profiles.prepareSlice(request),
+      ...(setup && { setup }),
     };
     await this.store(job);
 
@@ -116,7 +119,7 @@ export class Jobs {
       // The profiles may have changed since. The job uses the commit it records.
       await this.repository.export(job.profileCommit, profilesDir);
       const { gcodeFile: _, ...result } = await slice(
-        { ...job.request, modelFile },
+        { ...job.request, modelFile, setup: job.setup },
         { orcaHome: this.orcaHome, profilesDir, outputDir: join(this.dir, job.id) },
       );
       await this.store({ ...job, status: 'done', finishedAt: new Date().toISOString(), result });

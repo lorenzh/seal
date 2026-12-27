@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { CALIBRATION_TESTS } from '../core/calibration-tests.ts';
 import type { Core } from '../core/core.ts';
 import type { Job } from '../core/jobs.ts';
 import { RequestError } from '../core/request-error.ts';
@@ -23,7 +24,10 @@ export function createMcpServer(core: Core, url: string): McpServer {
 
 To slice: upload the STL with \`${upload}\`, which returns the model id. Call slice, then get_job.
 To print: call start_print without a code, show its question to the user and wait for the answer. Call
-it again with the code only after the user said yes to this print. Never answer for the user.`,
+it again with the code only after the user said yes to this print. Never answer for the user.
+To calibrate a filament: start_calibration slices a test print, which prints like any other job. The user
+adds photos in the web interface. Then look at them with get_calibration and call suggest_calibration. The
+user accepts the value in the web interface.`,
     },
   );
 
@@ -173,6 +177,70 @@ it again with the code only after the user said yes to this print. Never answer 
           ? core.prints.start(request, confirmationCode)
           : core.prints.prepare(request),
       ),
+  );
+
+  server.registerTool(
+    'start_calibration',
+    {
+      description:
+        'Slices a test print for a filament profile and returns its job id. Print it with start_print. The order is temperature, pressure_advance, flow, and each one needs the result of the one before in the profile.',
+      inputSchema: z.object({
+        filament: z.string().describe('Name of a user filament profile'),
+        test: z.enum(CALIBRATION_TESTS),
+        printer: z.string().describe('Name from list_printers'),
+        process: z.string().describe('Name of a process profile, usually the 0.20 mm standard one'),
+      }),
+    },
+    (request) => answer(() => core.calibrations.start(request)),
+  );
+
+  server.registerTool(
+    'list_calibrations',
+    {
+      description:
+        'Lists calibrations, the newest first. One with photos but without suggestion and result waits for you to look at it.',
+      inputSchema: z.object({ filament: z.string().optional() }),
+      annotations: { readOnlyHint: true },
+    },
+    ({ filament }) => answer(() => core.calibrations.list(filament)),
+  );
+
+  server.registerTool(
+    'get_calibration',
+    {
+      description: 'Reads one calibration with how to read the print, and shows the photos of it.',
+      inputSchema: z.object({ id: z.string() }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ id }) => {
+      const described = await answer(() => core.calibrations.get(id));
+      if ('isError' in described) return described;
+      const { photos } = await core.calibrations.get(id);
+      const images = await Promise.all(
+        photos.map(async (name) => ({
+          type: 'image' as const,
+          data: (await Bun.file(await core.calibrations.photoFile(id, name)).bytes()).toBase64(),
+          mimeType: 'image/jpeg',
+        })),
+      );
+      return { content: [...described.content, ...images] };
+    },
+  );
+
+  server.registerTool(
+    'suggest_calibration',
+    {
+      description:
+        'Records the value you read from the photos, for the user to accept. It does not change the profile. If the photos do not show enough, do not guess: ask the user for a better one.',
+      inputSchema: z.object({
+        id: z.string(),
+        value: z
+          .number()
+          .describe('The new setting itself, not the block, height or difference it comes from'),
+        reason: z.string().describe('What you saw, in one or two sentences'),
+      }),
+    },
+    ({ id, value, reason }) => answer(() => core.calibrations.suggest(id, value, reason)),
   );
 
   return server;

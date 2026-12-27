@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { SystemProfiles } from '../orca/system-profiles.ts';
 import { CrealityPrinter, type Printer } from '../printer/creality.ts';
+import { Calibrations } from './calibrations.ts';
 import { GitRepository } from './git.ts';
 import { Jobs } from './jobs.ts';
 import { Models } from './models.ts';
@@ -17,6 +18,7 @@ export type Core = {
   printers: Printers;
   spools: Spools;
   prints: Prints;
+  calibrations: Calibrations;
 };
 
 export async function openCore(
@@ -35,5 +37,13 @@ export async function openCore(
   const jobs = new Jobs(join(dataDir, 'jobs'), orcaHome, models, profiles, repository, printers);
   await jobs.open();
   const prints = new Prints(jobs, printers, profiles, spools);
-  return { models, profiles, jobs, printers, spools, prints };
+  const calibrations = new Calibrations(
+    join(dataDir, 'calibrations'),
+    join(orcaHome, 'calibration'),
+    models,
+    jobs,
+    printers,
+    profiles,
+  );
+  return { models, profiles, jobs, printers, spools, prints, calibrations };
 }

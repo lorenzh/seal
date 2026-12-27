@@ -1,0 +1,7 @@
+{
+  "type": "filament",
+  "name": "Test Orphan",
+  "from": "User",
+  "inherits": "No Such Profile",
+  "version": "2.3.2.92"
+}

@@ -60,6 +60,8 @@ Each one is useful by itself.
 
 1. **Orca in the container.** Slice one STL with the existing PETG profile.
    Done when temperatures, layer height, print time and filament use match desktop Orca.
+   **Done** with Orca 2.5.4 and `CR-PETG @Ender-3 V3 KE-all`: the toolpath is identical. See
+   [slicing](slicing.md).
 2. **MCP.** Upload, `slice`, `get_job` and the profile tools.
    Done when Claude Code and Codex slice from two computers with the same profile, and a profile
    change shows up as a commit.
@@ -71,8 +73,13 @@ Each one is useful by itself.
 
 - **Inherited profile values.** User profiles store only what differs from their parent. The
   [2.5.0 alpha notes](https://www.orcaslicer.com/wiki/releases/release_2_5_0_alpha) say older
-  versions silently used defaults for the rest when slicing headless. Pin 2.5 or later and prove it
-  in milestone 1.
+  versions silently used defaults for the rest when slicing headless. Proven in milestone 1: the pinned
+  2.5.4 resolves them, and fails when a parent is missing.
+- **Filament for another printer.** Orca's CLI refuses a process that does not fit the printer, but
+  accepts any filament. A K1 PETG on the KE heats to 250 °C without a warning. Check this in
+  milestone 2, before agents pick profiles.
+- **Build plate.** The plate decides the bed temperature, and Orca's CLI assumes `Cool Plate`. `slice`
+  needs it as an input, next to printer, process and filament.
 - **Printer access.** Use the stock interface of the Ender-3 V3 KE, the one its web page uses: upload
   G-code over HTTP and start the print over the WebSocket on port 9999. Orca does this for the KE
   [since 2.5.1](https://github.com/orcaslicer/orcaslicer/wiki/releases/release_2_5_1); its

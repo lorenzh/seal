@@ -1,0 +1,10 @@
+{
+  "source": "OrcaSlicer 2.5.4 desktop, bracket.stl, Creality Ender-3 V3 KE 0.4 nozzle, 0.20mm Standard @Creality Ender3V3KE, CR-PETG @Ender-3 V3 KE-all, High Temp Plate",
+  "orcaVersion": "2.5.4",
+  "layerHeight": 0.2,
+  "nozzleTemperature": { "firstLayer": 230, "otherLayers": 230 },
+  "bedTemperature": { "firstLayer": 70, "otherLayers": 70 },
+  "printSeconds": 728,
+  "filamentMillimeters": 787.84,
+  "toolpathSha256": "796d32af469b2366ddbc42ff7b8094bc0e6d575213dd53233c452a5520328fc9"
+}

@@ -1,0 +1,8 @@
+{
+  "type": "filament",
+  "name": "Test PETG",
+  "from": "User",
+  "inherits": "CR-PETG @Ender-3 V3 KE-all",
+  "version": "2.3.2.92",
+  "nozzle_temperature": ["240"]
+}

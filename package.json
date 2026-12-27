@@ -1,0 +1,18 @@
+{
+  "name": "slicer-server",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.5.0",
+  "scripts": {
+    "build": "docker build -t slicer-server .",
+    "check": "biome check . && tsc --noEmit",
+    "format": "biome check --write .",
+    "test": "bun test",
+    "test:orca": "docker build --target test -t slicer-server:test . && docker run --rm --network none slicer-server:test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/bun": "1.5.0",
+    "typescript": "7.1.2"
+  }
+}

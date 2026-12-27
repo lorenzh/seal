@@ -5,12 +5,23 @@ Read [docs/plan.md](docs/plan.md) before the first change: it holds the design, 
 
 ## Status
 
-There is no code yet, so there are no commands to run. The change that adds the first code also adds
-`package.json`, the checks and a command table here. Update this section with it.
+Milestone 1 is done: the container slices one STL from the command line. There is no server yet. Read
+[docs/slicing.md](docs/slicing.md) before changing how Orca is called.
+
+| Command | Does |
+| --- | --- |
+| `bun install` | Install the development tools |
+| `bun run check` | Biome and type check |
+| `bun run format` | Fix formatting and simple lint findings |
+| `bun test` | Fast tests. Skips the ones that need Orca |
+| `bun run test:orca` | All tests in the container, against the pinned Orca |
+| `bun run build` | Build the `slicer-server` image |
+
+Run `bun run test:orca` after every change to `src/orca/`, `src/core/slice.ts` or the `Dockerfile`.
 
 ## Stack
 
-Planned, same as the owner's other services: Bun, strict TypeScript, `bun test`, Biome.
+Same as the owner's other services: Bun, strict TypeScript, `bun test`, Biome.
 
 ## Where things go
 

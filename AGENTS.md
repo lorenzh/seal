@@ -1,0 +1,53 @@
+# Agent Instructions
+
+slicer-server runs OrcaSlicer in a container and offers slicing and shared profiles over MCP.
+Read [docs/plan.md](docs/plan.md) before the first change: it holds the design, milestones and risks.
+
+## Status
+
+There is no code yet, so there are no commands to run. The change that adds the first code also adds
+`package.json`, the checks and a command table here. Update this section with it.
+
+## Stack
+
+Planned, same as the owner's other services: Bun, strict TypeScript, `bun test`, Biome.
+
+## Where things go
+
+Create a folder with its first file, not before.
+
+| Path | Holds |
+| --- | --- |
+| `src/core/` | Rules for profiles, jobs, spools and printers. Knows nothing about MCP or HTTP |
+| `src/orca/` | The only code that starts the Orca CLI |
+| `src/moonraker/` | The only code that talks to a printer |
+| `src/mcp/` | MCP tools. Each one checks its input and calls the core |
+| `src/web/` | Later: the web interface, on the same core |
+| `test/fixtures/` | Small STL files and example profiles |
+
+Example: a new `duplicate_profile` tool gets its rule and test in `src/core/`, and a thin tool in
+`src/mcp/`.
+
+## Rules
+
+- Keep logic out of `src/mcp/`. The web interface must be able to reuse it.
+- Pin the exact OrcaSlicer version. An upgrade is its own change and compares G-code before and after.
+- Record the Orca version and profile commit with every job.
+- Never start a print without the user's explicit yes for that job. Tests use a fake printer.
+- Keep profiles, models, G-code, spools and printer addresses in the data volume, never in this
+  repository.
+- Write code, documentation and commit messages in English.
+
+## Worktrees
+
+`worktrees.mode: parallel`
+
+- Give each parallel writer or competing implementation its own worktree and branch.
+- Reuse a suitable checkout already assigned to that task. Leave borrowed checkouts in place.
+- After the work is finished and the push is verified, remove only clean, task-created worktrees and
+  keep the branches.
+<!-- collie-setup:start -->
+This project uses the Collie plugin from lorenzh-collie. Resolve every Collie skill and follow-up through the collie: namespace or its verified plugin directory. Never read project-local or other providers’ copies as a fallback. If the configured provider is missing or ambiguous, ask before loading.
+Use collie for unclear development goals and collie-help for stack questions. Answer simple standalone questions directly. Handle one local, reversible edit directly when the target and expected result are clear. Check existing behavior first, run a focused check and inspect the diff. For other tasks, including permissions, compatibility, record identity and shared behavior, load the matching skill. Honor explicit skill requests. Reuse earlier results.
+Before changing this rule, consult collie-setup from the selected source. Preserve custom instructions.
+<!-- collie-setup:end -->

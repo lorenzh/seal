@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "lorenzh-collie": {
+      "source": {
+        "source": "github",
+        "repo": "lorenzh/collie"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "collie@lorenzh-collie": true
+  }
+}

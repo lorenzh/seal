@@ -1,0 +1,8 @@
+node_modules/
+dist/
+data/
+.env
+*.gcode
+*.3mf
+.claude/settings.local.json
+.claude/worktrees/

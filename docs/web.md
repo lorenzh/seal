@@ -38,6 +38,8 @@ thin lines, one blue accent, and a small sky that shows how far the print is. Th
   needs its server, and an old page would only cause trouble. Browsers run it only on HTTPS or `localhost`.
 - The page of a print request asks for a passkey, code or password. The server decides which one, see
   [login](login.md).
+- A print that waits for an answer shows in the app itself, whether or not notifications work: on top of
+  every page, as a badge on Jobs, and at its job and its printer. All of them read `waitingPrints` in `Slicer`.
 - `/connect` is the page that asks whether an agent may connect. `App` shows it without the navigation. Its
   address carries the signed request, so it has to survive signing in.
 - The dialog that starts a print takes two steps: the first checks and returns a code, the second needs it. Do

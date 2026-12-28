@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideVideo } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -34,6 +35,7 @@ const STATES = {
     HlmProgressIndicator,
     NgIcon,
     PrinterCamera,
+    RouterLink,
   ],
   providers: [provideIcons({ lucideVideo, printer3d })],
   host: { class: 'scroll-area bg-muted' },
@@ -87,6 +89,17 @@ const STATES = {
               </button>
             }
           </div>
+          @for (request of printer.requests; track request.id) {
+            <a
+              [routerLink]="['/prints', request.id]"
+              class="flex min-h-11 flex-wrap items-center gap-x-3 border-t bg-muted px-4 py-2 outline-none focus-visible:ring-3 focus-visible:ring-inset"
+            >
+              <span class="min-w-0 flex-1 basis-40 wrap-anywhere">
+                {{ request.agent }} wants to print here
+              </span>
+              <span class="font-medium text-blue">Answer</span>
+            </a>
+          }
           @if (printer.status; as status) {
             @if (status.errorCode) {
               <p role="alert" class="px-4 pb-3 text-destructive">
@@ -182,10 +195,12 @@ export class PrinterPage {
 
   private describe(printer: Printer) {
     const { name, plate } = printer;
+    const requests = this.slicer.waitingPrints().filter((asked) => asked.printer === name);
     if (!printer.online) {
       return {
         name,
         plate,
+        requests,
         state: 'Not reachable',
         status: undefined,
         active: false,
@@ -196,6 +211,7 @@ export class PrinterPage {
     return {
       name,
       plate,
+      requests,
       status,
       state: STATES[status.state],
       watched: status.camera && this.watched().has(name),

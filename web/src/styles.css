@@ -108,6 +108,11 @@
   @apply mr-auto min-w-0 flex-1 basis-16 truncate text-lg tracking-tight lg:text-base;
 }
 
+/* How many things in this part of the app wait for an answer. */
+@utility nav-badge {
+  @apply min-w-4.5 rounded-full bg-blue px-1 text-center text-[0.7rem]/4.5 font-semibold text-background tabular-nums;
+}
+
 @utility scroll-area {
   @apply @container min-h-0 flex-1 overflow-y-auto overscroll-contain;
 }

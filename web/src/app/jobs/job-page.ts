@@ -187,10 +187,23 @@ const DEFAULT_PROCESS = /^0\.20mm Standard/;
           }
 
           <div class="sticky bottom-0 mt-auto grid gap-2 border-t bg-background p-3 lg:p-4">
+            @for (request of requests(); track request.id) {
+              <p class="text-center text-sm wrap-anywhere">
+                {{ request.agent }} wants to print this on {{ request.printer }}
+              </p>
+              <a hlmBtn [routerLink]="['/prints', request.id]">Answer</a>
+            }
             @if (waiting()) {
               <button hlmBtn disabled>Slicing</button>
             } @else if (done() && !changed()) {
-              <button hlmBtn [disabled]="!!blocked()" (click)="print()">Print…</button>
+              <button
+                hlmBtn
+                [variant]="requests().length ? 'outline' : 'default'"
+                [disabled]="!!blocked()"
+                (click)="print()"
+              >
+                Print…
+              </button>
               @if (blocked(); as reason) {
                 <p class="text-center text-sm text-muted-foreground">{{ reason }}</p>
               }
@@ -234,6 +247,10 @@ export class JobPage {
   /** The list ends after a hundred jobs. */
   protected readonly older = httpResource<Job>(() =>
     this.id() && this.slicer.loaded() && !this.listed() ? `/api/jobs/${this.id()}` : undefined,
+  );
+  /** What agents ask for with this job. */
+  protected readonly requests = computed(() =>
+    this.slicer.waitingPrints().filter(({ jobId }) => jobId === this.id()),
   );
   protected readonly job = computed(
     () => this.listed() ?? (this.older.hasValue() ? this.older.value() : undefined),

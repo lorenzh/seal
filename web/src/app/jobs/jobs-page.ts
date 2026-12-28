@@ -13,6 +13,8 @@ type Row = {
   time: string;
   detail: string;
   failed: boolean;
+  /** The agent that asks to print it. */
+  askedBy?: string;
   color?: string;
 };
 
@@ -52,9 +54,15 @@ type Row = {
                   <span class="truncate font-medium">{{ row.title }}</span>
                   <span class="text-muted-foreground tabular-nums">{{ row.time }}</span>
                   <span
-                    class="col-span-2 col-start-2 truncate text-sm text-muted-foreground"
-                    [class.text-destructive]="row.failed"
-                    >{{ row.detail }}</span
+                    class="col-span-2 col-start-2 truncate text-sm"
+                    [class]="
+                      row.askedBy
+                        ? 'text-blue'
+                        : row.failed
+                          ? 'text-destructive'
+                          : 'text-muted-foreground'
+                    "
+                    >{{ row.askedBy ? row.askedBy + ' wants to print this' : row.detail }}</span
                   >
                 </a>
               </li>
@@ -85,9 +93,13 @@ export class JobsPage {
     const prints = new Map(
       this.slicer.spools().flatMap((spool) => spool.prints.map((p) => [p.jobId, p.startedAt])),
     );
+    const askedBy = new Map(this.slicer.waitingPrints().map(({ jobId, agent }) => [jobId, agent]));
     const rows = this.slicer.jobs().map((job) => ({
       printed: prints.has(job.id),
-      row: describe(job, this.slicer.spools(), prints.get(job.id)),
+      row: {
+        ...describe(job, this.slicer.spools(), prints.get(job.id)),
+        askedBy: askedBy.get(job.id),
+      },
     }));
     return [
       { title: '', rows: rows.filter((r) => !r.printed).map((r) => r.row) },

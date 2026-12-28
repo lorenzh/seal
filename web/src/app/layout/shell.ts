@@ -64,9 +64,19 @@ import { NowPrinting } from './now-printing';
             ariaCurrentWhenActive="page"
             class="grid min-w-0 flex-1 justify-items-center gap-0.5 rounded-[10px] py-1.5 text-xs text-muted-foreground outline-none focus-visible:ring-3 lg:flex lg:h-9.5 lg:flex-none lg:items-center lg:gap-2.5 lg:px-2.5 lg:text-sm"
           >
-            <ng-icon [name]="item.icon" class="text-[1.4rem] lg:text-lg" aria-hidden="true" />
+            <span class="relative flex">
+              <ng-icon [name]="item.icon" class="text-[1.4rem] lg:text-lg" aria-hidden="true" />
+              @if (item.waiting) {
+                <span class="nav-badge absolute -top-1 left-3.5 lg:hidden" aria-hidden="true">{{
+                  item.waiting
+                }}</span>
+              }
+            </span>
             <span class="max-w-full truncate max-lg:text-[min(0.75rem,4.2vw)]">{{ item.name }}</span>
-            @if (item.count) {
+            @if (item.waiting) {
+              <span class="sr-only">, {{ item.waiting }} waiting for your answer</span>
+              <span class="nav-badge ml-auto hidden lg:block" aria-hidden="true">{{ item.waiting }}</span>
+            } @else if (item.count) {
               <span class="ml-auto hidden text-muted-foreground tabular-nums lg:inline">{{
                 item.count
               }}</span>
@@ -81,11 +91,24 @@ export class Shell {
   protected readonly slicer = inject(Slicer);
   private readonly router = inject(Router);
   protected readonly items = computed(() => [
-    { path: '/jobs', name: 'Jobs', icon: 'lucideBox', count: this.slicer.jobs().length },
-    { path: '/printer', name: 'Printers', icon: 'printer3d', count: 0 },
-    { path: '/spools', name: 'Spools', icon: 'lucideDisc3', count: this.slicer.spools().length },
-    { path: '/profiles', name: 'Profiles', icon: 'lucideSlidersHorizontal', count: 0 },
-    { path: '/account', name: 'Account', icon: 'lucideUserRound', count: 0 },
+    {
+      path: '/jobs',
+      name: 'Jobs',
+      icon: 'lucideBox',
+      count: this.slicer.jobs().length,
+      /** Prints that agents ask for. */
+      waiting: this.slicer.waitingPrints().length,
+    },
+    { path: '/printer', name: 'Printers', icon: 'printer3d', count: 0, waiting: 0 },
+    {
+      path: '/spools',
+      name: 'Spools',
+      icon: 'lucideDisc3',
+      count: this.slicer.spools().length,
+      waiting: 0,
+    },
+    { path: '/profiles', name: 'Profiles', icon: 'lucideSlidersHorizontal', count: 0, waiting: 0 },
+    { path: '/account', name: 'Account', icon: 'lucideUserRound', count: 0, waiting: 0 },
   ]);
 
   /** The page of a request needs no hint that leads to it. */

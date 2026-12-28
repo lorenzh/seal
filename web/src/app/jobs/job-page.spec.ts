@@ -112,3 +112,19 @@ it('starts a new model with the default process and the plate on the printer', a
     ...{ modelId: 'm2', printer: 'KE', process: '0.20mm Standard', filament: 'PETG', plate: PLATE },
   });
 });
+
+it('leads to a request that waits for this job, and to no other', async () => {
+  const { main, http, settle } = await open();
+  const asked = { state: 'waiting', agent: 'Claude', printer: 'Ender', title: 'part.stl on Ender' };
+  http.expectOne('/api/security/prints').flush({
+    prove: ['password'],
+    requests: [
+      { ...asked, id: 'r1', jobId: 'j1' },
+      { ...asked, id: 'r2', jobId: 'other' },
+      { ...asked, id: 'r3', jobId: 'j1', state: 'refused' },
+    ],
+  });
+  await settle();
+  const links = [...main().querySelectorAll('a')].map((link) => link.getAttribute('href'));
+  expect(links).toEqual(['/prints/r1']);
+});

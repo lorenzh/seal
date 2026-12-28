@@ -66,9 +66,9 @@ const SORT_KEY = 'spools.sort';
               </button>
             }
           </div>
-          <label class="flex flex-none items-center gap-2 max-sm:w-full">
+          <label class="flex flex-none flex-wrap items-center gap-2 max-sm:w-full">
             <span class="text-sm text-muted-foreground">Sort by</span>
-            <hlm-native-select class="flex-1" selectId="sort" [value]="sort()" (valueChange)="sort.set($any($event))">
+            <hlm-native-select class="flex-[1_1_8rem]" selectId="sort" [value]="sort()" (valueChange)="sort.set($any($event))">
               @for (option of sorts; track option[0]) {
                 <option hlmNativeSelectOption [value]="option[0]" [selected]="option[0] === sort()">{{ option[1] }}</option>
               }

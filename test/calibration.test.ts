@@ -136,7 +136,7 @@ describe.skipIf(!ORCA_HOME)('calibration', () => {
     await server.call('get_job', { id: jobId });
     const spool = { name: 'White', filamentProfile: 'Other @KE', remainingGrams: 500 };
     const { id: spoolId } = await server.call('save_spool', spool);
-    const plan = await server.call('start_print', { jobId, printer: 'Ender', spoolId });
+    const plan = await server.print({ jobId, printer: 'Ender', spoolId });
     expect(plan.started).toBe(false);
     expect(printer.uploads.size).toBe(0);
 

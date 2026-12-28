@@ -15,6 +15,13 @@
       "when": 1798467180960,
       "tag": "0001_login",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798477322701,
+      "tag": "0002_push_devices",
+      "breakpoints": true
     }
   ]
 }

@@ -247,17 +247,17 @@ test('gives a token once per code, and only to the agent that asked', async () =
   expect(locationOf(await owner.fetch('GET', bare)).searchParams.get('error')).toBeTruthy();
 });
 
-test('an agent that signed in prints only with that right, and a change works at once', async () => {
+test('an agent that signed in asks for prints only with that right, and a change works at once', async () => {
   const { access_token: token } = await signInAgent();
   const print = async () =>
     (await callTool(token, 'start_print', { jobId: 'x', printer: 'KE', spoolId: 'y' })).text();
-  expect(await print()).toContain('may not start prints');
+  expect(await print()).toContain('may not ask for prints');
   const change = (mayPrint: boolean) =>
     owner.json('POST', '/api/security/agents/change', { id: agentId(), mayPrint });
   expect((await change(true)).status).toBe(200);
-  expect(await print()).not.toContain('may not start prints');
+  expect(await print()).not.toContain('may not ask for prints');
   await change(false);
-  expect(await print()).toContain('may not start prints');
+  expect(await print()).toContain('may not ask for prints');
 });
 
 test('taking access back works at once and for good', async () => {
@@ -298,6 +298,6 @@ test('notes what an agent did under its name', async () => {
   const { entries } = server.core.audit.list();
   expect(entries.slice(0, 2).map((e) => [e.agent, e.action, e.subject])).toEqual([
     ['Claude', 'spool-added', 'White'],
-    [null, 'agent-added', 'Claude may not start prints'],
+    [null, 'agent-added', 'Claude may not ask for prints'],
   ]);
 });

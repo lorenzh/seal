@@ -7,6 +7,7 @@ import { Calibrations } from './calibrations.ts';
 import { GitRepository } from './git.ts';
 import { Jobs } from './jobs.ts';
 import { Models } from './models.ts';
+import { PrintRequests } from './print-requests.ts';
 import { Printers } from './printers.ts';
 import { Prints } from './prints.ts';
 import { Profiles } from './profiles.ts';
@@ -22,6 +23,7 @@ export type Core = {
   printers: Printers;
   spools: Spools;
   prints: Prints;
+  printRequests: PrintRequests;
   calibrations: Calibrations;
 };
 
@@ -51,6 +53,7 @@ export async function openCore(
   );
   await jobs.open();
   const prints = new Prints(jobs, printers, profiles, spools, audit);
+  const printRequests = new PrintRequests(prints, audit);
   const calibrations = new Calibrations(
     db,
     join(dataDir, 'calibrations'),
@@ -60,5 +63,16 @@ export async function openCore(
     printers,
     profiles,
   );
-  return { db, audit, models, profiles, jobs, printers, spools, prints, calibrations };
+  return {
+    db,
+    audit,
+    models,
+    profiles,
+    jobs,
+    printers,
+    spools,
+    prints,
+    printRequests,
+    calibrations,
+  };
 }

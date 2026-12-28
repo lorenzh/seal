@@ -77,9 +77,20 @@ export const agents = sqliteTable('agents', {
   clientId: text('client_id').unique(),
   /** Set for an agent with a key. The key itself is not stored. */
   keyHash: text('key_hash').unique(),
+  /** Whether it may ask the owner for prints. */
   mayPrint: integer('may_print', { mode: 'boolean' }).notNull(),
   addedAt: text('added_at').notNull(),
   lastUsedAt: text('last_used_at'),
+});
+
+/** Devices of the owner that get notifications. Their browser made these values. */
+export const pushDevices = sqliteTable('push_devices', {
+  endpoint: text().primaryKey(),
+  p256dh: text().notNull(),
+  auth: text().notNull(),
+  /** The address of this server that the device uses. */
+  origin: text().notNull(),
+  addedAt: text('added_at').notNull(),
 });
 
 /** What happened, for the owner to look up. */

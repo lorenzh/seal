@@ -4,7 +4,7 @@ import { count, eq, isNull } from 'drizzle-orm';
 import type { Audit } from '../core/audit.ts';
 import { RequestError } from '../core/request-error.ts';
 import type { Db } from '../db/database.ts';
-import { account, agents, passkey, user } from '../db/schema.ts';
+import { account, agents, passkey, pushDevices, user } from '../db/schema.ts';
 import { sameText } from './agents.ts';
 import { type Auth, allowsPasskeys, createAuth, SHORTEST_PASSWORD } from './auth.ts';
 
@@ -13,11 +13,17 @@ const OWNER = 'owner@slicer.invalid';
 const WAITING_ATTEMPTS = 5;
 /** Codes are valid for the 30 seconds before and after theirs too. */
 const CODE_LIFE_MS = 2 * 60 * 1000;
+const MOST_WRONG_CODES = 5;
+const LOCK_MS = 15 * 60 * 1000;
+const TOO_MANY_CODES = 'Too many wrong codes. Try again in 15 minutes, or use a passkey';
 
 /** Too many people try passwords at once. */
 export class BusyError extends Error {
   override name = 'BusyError';
 }
+
+/** What proves that the owner is here now, and not only a browser that is signed in. */
+export type Proof = { passkey: { id: string } } | { code: string } | { password: string };
 
 /** The headers of an answer, with the cookies the browser has to keep. */
 type Cookies = { cookies: string[] };
@@ -34,6 +40,7 @@ export class Owner {
   private attempts = 0;
   private readonly auths = new Map<string, Auth>();
   private readonly usedCodes = new Map<string, number>();
+  private wrongCodes = { count: 0, until: 0 };
 
   constructor(
     private readonly db: Db,
@@ -140,6 +147,33 @@ export class Owner {
     }, 'The password is wrong');
   }
 
+  /** How the owner can prove here that they are present. The password alone is not enough with codes on. */
+  waysToProve(origin: string): ('passkey' | 'code' | 'password')[] {
+    const hasPasskey = this.db.select().from(passkey).get() !== undefined;
+    const twoFactor = this.db.select().from(user).get()?.twoFactorEnabled;
+    return [
+      ...(hasPasskey && allowsPasskeys(origin) ? (['passkey'] as const) : []),
+      twoFactor ? 'code' : 'password',
+    ];
+  }
+
+  /** Asks for more than an open browser, before something that needs the owner in person. */
+  async prove(origin: string, headers: Headers, proof: Proof): Promise<void> {
+    const ways = this.waysToProve(origin);
+    if ('passkey' in proof) {
+      const { token } = await this.checkPasskey(origin, headers, proof.passkey);
+      // Better Auth signs in with it, but this browser is signed in already.
+      const { internalAdapter } = await this.auth(origin).$context;
+      await internalAdapter.deleteSession(token);
+    } else if ('code' in proof) {
+      if (!ways.includes('code')) throw new RequestError('The authenticator app is not set up');
+      await this.checkCode(origin, headers, proof.code);
+    } else {
+      if (!ways.includes('password')) throw new RequestError('Use a code of the authenticator app');
+      await this.checkPassword(proof.password);
+    }
+  }
+
   async security(origin: string) {
     const found = this.db.select().from(user).get();
     const twoFactor = found?.twoFactorEnabled ?? false;
@@ -236,6 +270,24 @@ export class Owner {
   }
 
   async usePasskey(origin: string, headers: Headers, response: { id: string }): Promise<Cookies> {
+    const { cookies, name } = await this.checkPasskey(origin, headers, response);
+    this.audit.add('signed-in', `With the passkey ${name}`.trim());
+    return { cookies };
+  }
+
+  /**
+   * Forgets the password, second factor, passkeys and devices, and signs out every browser. Agents that signed
+   * in through one are forgotten too, the ones with a key stay.
+   */
+  reset(): void {
+    this.db.transaction((tx) => {
+      tx.delete(user).run();
+      tx.delete(pushDevices).run();
+      tx.delete(agents).where(isNull(agents.keyHash)).run();
+    });
+  }
+
+  private async checkPasskey(origin: string, headers: Headers, response: { id: string }) {
     needsPasskeys(origin);
     const used = this.db.select().from(passkey).where(eq(passkey.credentialID, response.id)).get();
     const answer = await unlessRefused(
@@ -247,21 +299,28 @@ export class Owner {
     );
     if (!answer) {
       this.audit.addFailure('With a passkey');
-      throw new RequestError('This passkey does not work here. Use your password');
+      throw new RequestError('This passkey does not work here. Try another way');
     }
-    this.audit.add('signed-in', `With the passkey ${used?.name ?? ''}`.trim());
-    return { cookies: answer.headers.getSetCookie() };
+    const { token } = answer.response.session;
+    return { cookies: answer.headers.getSetCookie(), name: used?.name ?? '', token };
   }
 
   /**
-   * Forgets the password, second factor and passkeys, and signs out every browser. Agents that signed
-   * in through one are forgotten too, the ones with a key stay.
+   * Checks a code in a browser that is signed in. Better Auth counts wrong codes only while signing
+   * in, so this counts them itself.
    */
-  reset(): void {
-    this.db.transaction((tx) => {
-      tx.delete(user).run();
-      tx.delete(agents).where(isNull(agents.keyHash)).run();
-    });
+  private async checkCode(origin: string, headers: Headers, code: string): Promise<void> {
+    await this.attempt(async () => {
+      if (this.wrongCodes.until > Date.now()) throw new RequestError(TOO_MANY_CODES);
+      if (await this.tryCode(origin, cookiesOf(headers), code)) {
+        this.wrongCodes = { count: 0, until: 0 };
+        return true;
+      }
+      const count = this.wrongCodes.count + 1;
+      const locked = count >= MOST_WRONG_CODES;
+      this.wrongCodes = { count: locked ? 0 : count, until: locked ? Date.now() + LOCK_MS : 0 };
+      return undefined;
+    }, 'The code is wrong or was used already');
   }
 
   private async recoveryCodes(origin: string): Promise<string[]> {
@@ -271,27 +330,28 @@ export class Owner {
 
   /** Checks a code of the app or a recovery code for a sign-in that waits for it. */
   private async useCode(origin: string, waiting: Headers, input: string): Promise<Headers> {
-    const { api } = this.auth(origin);
-    const headers = new Headers({ Cookie: pairsOf(waiting) });
-    const code = withoutSpaces(input).toUpperCase();
-    const isFromApp = /^\d{6}$/.test(code);
-    const answer = this.isUsed(code)
-      ? undefined
-      : await unlessRefused(
-          isFromApp
-            ? api.verifyTOTP({ body: { code }, headers, returnHeaders: true })
-            : api.verifyBackupCode({
-                body: { code: recoveryCode(code) },
-                headers,
-                returnHeaders: true,
-              }),
-        );
-    if (answer) {
-      this.useUp(code);
-      return answer.headers;
-    }
+    const answer = await this.tryCode(origin, new Headers({ Cookie: pairsOf(waiting) }), input);
+    if (answer) return answer;
     this.audit.addFailure('Right password, wrong code');
     throw new RequestError('The code is wrong or was used already');
+  }
+
+  /** Uses up a code and returns the headers of the answer, or undefined when it does not fit. */
+  private async tryCode(origin: string, headers: Headers, input: string) {
+    const { api } = this.auth(origin);
+    const code = withoutSpaces(input).toUpperCase();
+    if (this.isUsed(code)) return undefined;
+    const answer = await unlessRefused(
+      /^\d{6}$/.test(code)
+        ? api.verifyTOTP({ body: { code }, headers, returnHeaders: true })
+        : api.verifyBackupCode({
+            body: { code: recoveryCode(code) },
+            headers,
+            returnHeaders: true,
+          }),
+    );
+    if (answer) this.useUp(code);
+    return answer?.headers;
   }
 
   /** Better Auth takes a code of the app again while its time runs. This does not. */
@@ -339,7 +399,7 @@ async function unlessRefused<T>(answer: Promise<T>): Promise<T | undefined> {
   } catch (error) {
     if (!(error instanceof APIError) || error.statusCode >= 500) throw error;
     if (error.statusCode === 429) {
-      throw new RequestError('Too many wrong codes. Try again in 15 minutes, or use a passkey');
+      throw new RequestError(TOO_MANY_CODES);
     }
     return undefined;
   }

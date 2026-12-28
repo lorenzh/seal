@@ -15,6 +15,8 @@ const LONGEST_NAME = 60;
  * key. What it may do is looked up for every request, so a change works at once.
  */
 export class Agents {
+  /** Runs when an agent is removed or may no longer ask for prints. */
+  onRightLost: (agentId: string) => void = () => {};
   private readonly linkSecret = randomBytes(32);
 
   constructor(
@@ -57,6 +59,7 @@ export class Agents {
     const agent = this.get(id);
     if (agent.mayPrint === mayPrint) return;
     this.db.update(agents).set({ mayPrint }).where(eq(agents.id, id)).run();
+    if (!mayPrint) this.onRightLost(id);
     this.audit.add('agent-changed', `${agent.name} ${rightsText(mayPrint)}`);
   }
 
@@ -68,6 +71,7 @@ export class Agents {
       tx.delete(oauthConsent).where(eq(oauthConsent.clientId, agent.clientId)).run();
       tx.delete(oauthRefreshToken).where(eq(oauthRefreshToken.clientId, agent.clientId)).run();
     });
+    this.onRightLost(id);
     this.audit.add('agent-removed', agent.name);
   }
 
@@ -146,7 +150,7 @@ function checkName(name: string): string {
 }
 
 function rightsText(mayPrint: boolean): string {
-  return mayPrint ? 'may start prints' : 'may not start prints';
+  return mayPrint ? 'may ask for prints' : 'may not ask for prints';
 }
 
 /** Enough for long random keys. The password gets a slow hash instead. */

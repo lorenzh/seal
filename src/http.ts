@@ -36,13 +36,17 @@ export function createFetchHandler(
     const address = requestInfo ? addressOf(requestInfo) : new URL(addresses[0]).origin;
     const agent = currentActor();
     if (!agent || agent === 'owner') throw new Error('Only agents use MCP');
-    return createMcpServer(core, (method, path, query = {}) => {
-      const search = new URLSearchParams({
-        ...query,
-        key: agents.linkKey(agent.id, method, path),
-      });
-      return `${address}${path}?${search}`;
-    });
+    return createMcpServer(
+      core,
+      (method, path, query = {}) => {
+        const search = new URLSearchParams({
+          ...query,
+          key: agents.linkKey(agent.id, method, path),
+        });
+        return `${address}${path}?${search}`;
+      },
+      new URL(addresses[0]).origin,
+    );
   });
   const answerLogin = createLogin(login);
   // Keeps websites from using the login of a visitor's browser.

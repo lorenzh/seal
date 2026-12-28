@@ -14,6 +14,7 @@ import { type Actor, type Agent, actAs } from './core/actor.ts';
 import type { Core } from './core/core.ts';
 import { RequestError } from './core/request-error.ts';
 import { oauthClient } from './db/schema.ts';
+import { deviceAddress, type Push } from './push/push.ts';
 
 const LARGEST_BODY = 16_384;
 const NO_STORE = { 'Cache-Control': 'no-store' };
@@ -30,7 +31,13 @@ const code = z.string().max(100);
 /** What the browser made. The library checks what is inside. */
 const response = z.looseObject({ id: z.string() });
 
-export type Login = { core: Core; owner: Owner; agents: Agents };
+const proof = z.union([
+  z.strictObject({ passkey: response }),
+  z.strictObject({ code }),
+  z.strictObject({ password }),
+]);
+
+export type Login = { core: Core; owner: Owner; agents: Agents; push: Push };
 
 /** Who sent a request, or undefined for a stranger. */
 export async function actorOf(
@@ -74,7 +81,7 @@ export async function forAgent(
 }
 
 /** Answers everything about signing in, for people and for agents. */
-export function createLogin({ core, owner, agents }: Login) {
+export function createLogin({ core, owner, agents, push }: Login) {
   /** The only part of the API that works without being signed in. */
   const session = async (route: string, request: Request, origin: string) => {
     const { headers } = request;
@@ -190,6 +197,48 @@ export function createLogin({ core, owner, agents }: Login) {
     }
   };
 
+  /** Prints that agents ask for, and the devices that hear about them. Only for the signed-in owner. */
+  const asked = async (route: string, request: Request, origin: string) => {
+    const { headers } = request;
+    switch (route) {
+      case 'GET /prints':
+        return json({ requests: core.printRequests.list(), prove: owner.waysToProve(origin) });
+      case 'POST /prints/passkey': {
+        const { options, cookies } = await owner.optionsToUsePasskey(origin);
+        return json(options, cookies);
+      }
+      case 'POST /prints/confirm': {
+        const input = await read(request, z.strictObject({ id: z.string(), proof }));
+        core.printRequests.requireWaiting(input.id);
+        await owner.prove(origin, headers, input.proof);
+        return json(await core.printRequests.confirm(input.id));
+      }
+      case 'POST /prints/refuse': {
+        core.printRequests.refuse((await read(request, z.strictObject({ id: z.string() }))).id);
+        return json({});
+      }
+      case 'GET /devices':
+        return json({ publicKey: push.publicKey });
+      case 'POST /devices': {
+        const input = await read(
+          request,
+          z.strictObject({ device: deviceAddress, isNew: z.boolean() }),
+        );
+        push.add(input.device, origin);
+        if (input.isNew) {
+          const hello = { title: 'slicer', body: 'Notifications work on this device' };
+          const { endpoint } = input.device;
+          push.send({ ...hello, path: '/account', id: 'hello', seconds: 60 }, endpoint);
+        }
+        return json({});
+      }
+      case 'POST /devices/remove': {
+        push.remove((await read(request, z.strictObject({ endpoint: z.string() }))).endpoint);
+        return json({});
+      }
+    }
+  };
+
   /** What the owner sees about an agent before letting it in. */
   const describeRequest = (query: URLSearchParams) => {
     const clientId = query.get('client_id') ?? '';
@@ -256,8 +305,11 @@ export function createLogin({ core, owner, agents }: Login) {
     }
     if (!(await owner.isSignedIn(origin, request.headers))) return signInFirst();
     return (
-      (await actAs('owner', () => security(route, request, origin))) ??
-      json({ error: 'Not found' }, [], 404)
+      (await actAs(
+        'owner',
+        async () =>
+          (await security(route, request, origin)) ?? (await asked(route, request, origin)),
+      )) ?? json({ error: 'Not found' }, [], 404)
     );
   };
 }

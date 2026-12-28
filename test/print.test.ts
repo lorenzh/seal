@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { PrintPlan, StartedPrint } from '../src/core/prints.ts';
 import { jobs } from '../src/db/schema.ts';
 import type { SystemProfileIndex } from '../src/orca/system-profiles.ts';
 import { readStatus } from '../src/printer/creality.ts';
@@ -49,7 +50,9 @@ let spoolId: string;
 const writePrinters = (...printers: object[]) =>
   Bun.write(join(dir, 'data/printers.json'), JSON.stringify(printers));
 const startPrint = (changes: object = {}) =>
-  server.call('start_print', { jobId: JOB_ID, printer: 'Ender', spoolId, ...changes });
+  server.print({ jobId: JOB_ID, printer: 'Ender', spoolId, ...changes }) as Promise<PrintPlan>;
+const finishPrint = async (confirmationCode: string) =>
+  (await startPrint({ confirmationCode })) as unknown as StartedPrint;
 const remaining = async () =>
   (await server.call('list_spools', {})).map((s: { remainingGrams: number }) => s.remainingGrams);
 /** Everything that would have changed something on a real printer. */
@@ -105,7 +108,7 @@ test('asks first, then prints and subtracts the filament from that spool only', 
   expect(await remaining()).toEqual([500, 500]);
 
   const { confirmationCode } = plan;
-  const print = await startPrint({ confirmationCode });
+  const print = await finishPrint(confirmationCode);
   expect(print).toMatchObject({ started: true, file: FILE });
   expect(printer.uploads.get(FILE)).toBe('G28\n');
   expect(printer.commands.filter((command) => command.method === 'set')).toEqual([

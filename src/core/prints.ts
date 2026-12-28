@@ -1,4 +1,4 @@
-import { requirePrintRight } from './actor.ts';
+import { requireOwner } from './actor.ts';
 import type { Audit } from './audit.ts';
 import type { Jobs } from './jobs.ts';
 import type { Printers } from './printers.ts';
@@ -20,9 +20,9 @@ export type PrintPlan = {
 export type StartedPrint = { started: true; printer: string; file: string; spool: Spool };
 
 /**
- * Starts prints in two steps. The first call checks everything and returns a question with a code,
- * the second one needs that code. So no single call can start the printer, and the code is only good
- * for exactly the print that the user was asked about.
+ * Starts prints for the owner in two steps. The first call checks everything and returns a question
+ * with a code, the second one needs that code. So no single call can start the printer, and the code
+ * is only good for exactly the print that the owner was asked about. Agents use `PrintRequests`.
  */
 export class Prints {
   private readonly plans = new Map<string, { request: PrintRequest; expiresAt: number }>();
@@ -37,7 +37,7 @@ export class Prints {
   ) {}
 
   async prepare(request: PrintRequest): Promise<PrintPlan> {
-    requirePrintRight();
+    requireOwner();
     const { job, printer, spool } = await this.check(request);
     const { result } = job;
     const confirmationCode = crypto.randomUUID().slice(0, 8);
@@ -59,33 +59,50 @@ export class Prints {
     };
   }
 
+  start(request: PrintRequest, confirmationCode: string): Promise<StartedPrint> {
+    requireOwner();
+    return this.inTurn(() => {
+      const plan = this.plans.get(confirmationCode);
+      if (!plan || plan.expiresAt < Date.now() || !Bun.deepEquals(plan.request, request)) {
+        throw new RequestError(
+          'This confirmation code is not valid for this print. Call without a code first',
+        );
+      }
+      // Used up before the attempt: if it fails halfway, a retry needs a new yes.
+      return this.print(request, undefined, () => this.plans.delete(confirmationCode));
+    });
+  }
+
   /** One start at a time, so that two calls cannot both find the printer ready. */
-  async start(request: PrintRequest, confirmationCode: string): Promise<StartedPrint> {
-    requirePrintRight();
-    const result = this.lastStart.then(() => this.run(request, confirmationCode));
+  inTurn(start: () => Promise<StartedPrint>): Promise<StartedPrint> {
+    const result = this.lastStart.then(start);
     this.lastStart = result.catch(() => undefined);
     return result;
   }
 
-  private async run(request: PrintRequest, code: string): Promise<StartedPrint> {
-    const plan = this.plans.get(code);
-    if (!plan || plan.expiresAt < Date.now() || !Bun.deepEquals(plan.request, request)) {
-      throw new RequestError(
-        'This confirmation code is not valid for this print. Call without a code and ask the user again',
-      );
-    }
-    const { job, printer, spool } = await this.check(request);
-    // Used up before the attempt: if it fails halfway, a retry needs a new yes.
-    this.plans.delete(code);
+  /**
+   * Checks once more and starts the printer. Call it only `inTurn`, and only after the yes of the
+   * owner. `beforeStart` runs right before anything reaches the printer.
+   */
+  async print(
+    request: PrintRequest,
+    askedBy: string | undefined,
+    beforeStart: () => void,
+  ): Promise<StartedPrint> {
+    requireOwner();
+    const plan = await this.check(request);
+    const { job, printer, spool } = plan;
+    beforeStart();
 
     const file = printerFileName(job.modelName, job.id);
     await printer.connection.print(await this.jobs.gcodeFile(job.id), file);
-    this.audit.add('print-started', `${job.modelName} on ${printer.name}`);
+    this.audit.add('print-started', `${printTitle(plan)}${askedBy ? `, asked by ${askedBy}` : ''}`);
     const used = await this.spools.subtract(spool.id, job.id, job.result.filamentGrams);
     return { started: true, printer: printer.name, file, spool: used };
   }
 
-  private async check({ jobId, printer: printerName, spoolId }: PrintRequest) {
+  /** Finds everything that belongs to a print, and refuses what cannot print now. */
+  async check({ jobId, printer: printerName, spoolId }: PrintRequest) {
     const job = await this.jobs.get(jobId);
     if (job.status !== 'done') throw new RequestError(`This job cannot print, it is ${job.status}`);
     const printer = await this.printers.get(printerName);
@@ -121,6 +138,13 @@ export class Prints {
     }
     return { job, printer, spool };
   }
+}
+
+export function printTitle(plan: {
+  job: { modelName: string };
+  printer: { name: string };
+}): string {
+  return `${plan.job.modelName} on ${plan.printer.name}`;
 }
 
 /** The printer's firmware is picky about names, and an upload must not replace another file. */

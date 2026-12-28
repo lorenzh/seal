@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { jobs } from '../src/db/schema.ts';
 import type { SystemProfileIndex } from '../src/orca/system-profiles.ts';
-import { connect } from './client.ts';
+import { Browser } from './browser.ts';
+import { connect, URL_BASE } from './client.ts';
 import { FakePrinter } from './fake-printer.ts';
 
 const entry = { formerNames: [], compatiblePrinters: [] };
@@ -120,17 +121,31 @@ test('adds and corrects spools', async () => {
   expect((await server.api('PATCH', `/spools/${white.id}`, { prints: [] })).status).toBe(400);
 });
 
-test('prints only with the code of the first answer', async () => {
+async function ownerBrowser() {
+  const owner = new Browser(server.anonymous, URL_BASE);
+  const { setupCode } = server.owner;
+  await owner.json('POST', '/api/session/setup', { setupCode, password: 'correct horse battery' });
+  return owner;
+}
+
+test('prints only for the owner, with the code of the first answer', async () => {
   const { body: spool } = await server.api('POST', '/spools', SPOOL);
   const print = { jobId: job('1', '').id, printer: 'My Ender', spoolId: spool.id };
-  const { body: plan } = await server.api('POST', '/prints', print);
+  // An agent with the right to ask still cannot print, with or without a code.
+  expect((await server.api('POST', '/prints', print)).status).toBe(403);
+  expect((await server.api('POST', '/prints', { ...print, confirmationCode: 'x' })).status).toBe(
+    403,
+  );
+
+  const owner = await ownerBrowser();
+  const { body: plan } = await owner.json('POST', '/api/prints', print);
   expect(plan).toMatchObject({ started: false });
   expect(printer.commands).toEqual([]);
 
   const { confirmationCode } = plan;
-  const wrong = await server.api('POST', '/prints', { ...print, confirmationCode: 'x' });
+  const wrong = await owner.json('POST', '/api/prints', { ...print, confirmationCode: 'x' });
   expect(wrong.status).toBe(400);
-  const started = await server.api('POST', '/prints', { ...print, confirmationCode });
+  const started = await owner.json('POST', '/api/prints', { ...print, confirmationCode });
   expect(started.body).toMatchObject({ started: true, spool: { remainingGrams: 498 } });
   expect([...printer.uploads.keys()]).toEqual(['old-05ab5891.gcode']);
 });
@@ -151,7 +166,7 @@ test('says when the printer cannot be reached', async () => {
   const { body: spool } = await server.api('POST', '/spools', SPOOL);
   printer.stop();
   const print = { jobId: job('1', '').id, printer: 'My Ender', spoolId: spool.id };
-  expect(await server.api('POST', '/prints', print)).toMatchObject({
+  expect(await (await ownerBrowser()).json('POST', '/api/prints', print)).toMatchObject({
     status: 502,
     body: { error: expect.stringContaining('The printer') },
   });

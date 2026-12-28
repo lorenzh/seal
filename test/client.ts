@@ -1,7 +1,9 @@
 import { join } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { openLogin } from '../src/auth/open.ts';
+import { actAs } from '../src/core/actor.ts';
 import { openCore } from '../src/core/core.ts';
+import type { PrintRequest } from '../src/core/prints.ts';
 import { createFetchHandler } from '../src/http.ts';
 import type { Printer } from '../src/printer/creality.ts';
 
@@ -16,9 +18,12 @@ export async function connect(
   dataDir: string,
   openPrinter?: (host: string) => Printer,
   webDir?: string,
+  sendPush: Parameters<typeof openLogin>[3] = async () => {
+    throw new Error('This test sends no notifications');
+  },
 ) {
   const core = await openCore(orcaHome, dataDir, openPrinter);
-  const login = await openLogin(core, dataDir, 0);
+  const login = await openLogin(core, dataDir, 0, sendPush);
   // Some tests open the same data again.
   const { length } = login.agents.list();
   const token = login.agents.addKey(length ? `Tester ${length + 1}` : 'Tester', true);
@@ -71,5 +76,13 @@ export async function connect(
     return { status: response.status, body: JSON.parse(await response.text()) };
   };
 
-  return { client, ...login, anonymous, request, call, upload, api };
+  /** The two steps of the owner in the web interface. */
+  const print = ({ confirmationCode, ...request }: PrintRequest & { confirmationCode?: string }) =>
+    actAs('owner', () =>
+      confirmationCode
+        ? core.prints.start(request, confirmationCode)
+        : core.prints.prepare(request),
+    );
+
+  return { client, ...login, anonymous, request, call, upload, api, print };
 }

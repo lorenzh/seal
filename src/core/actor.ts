@@ -21,11 +21,17 @@ export class ForbiddenError extends Error {
   override name = 'ForbiddenError';
 }
 
-/** Refuses a print unless the owner or an agent with that right asks for it. */
+/** Refuses an agent that may not ask the owner for prints. */
 export function requirePrintRight(): void {
   const actor = currentActor();
   if (actor === 'owner' || actor?.mayPrint) return;
   throw new ForbiddenError(
-    'You may not start prints. The owner can allow it on the Account page of slicer, or start this print there',
+    'You may not ask for prints. The owner can allow it on the Account page of slicer, or start this print there',
   );
+}
+
+/** Refuses everyone but the owner in the web interface. */
+export function requireOwner(): void {
+  if (currentActor() === 'owner') return;
+  throw new ForbiddenError('Only the owner can do this. Agents ask for a print with start_print');
 }

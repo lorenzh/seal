@@ -4,13 +4,14 @@ import { ForbiddenError } from '../core/actor.ts';
 import { CALIBRATION_TESTS } from '../core/calibration-tests.ts';
 import type { Core } from '../core/core.ts';
 import type { Job } from '../core/jobs.ts';
+import type { AskedPrint } from '../core/print-requests.ts';
 import { RequestError } from '../core/request-error.ts';
 import { OrcaError } from '../orca/cli.ts';
 import { PROFILE_KINDS } from '../orca/data-dir.ts';
 import { PLATES } from '../orca/plates.ts';
 import { PrinterError } from '../printer/creality.ts';
 
-const JOB_WAIT_MS = 20_000;
+const WAIT_MS = 20_000;
 
 const kind = z.enum(PROFILE_KINDS).describe('machine is a printer with its nozzle size');
 const settingValue = z.union([z.string(), z.array(z.string())]);
@@ -18,16 +19,16 @@ const settingValue = z.union([z.string(), z.array(z.string())]);
 /** Makes an address that works without a login for an hour, for this kind of request only. */
 type MakeLink = (method: string, path: string, query?: Record<string, string>) => string;
 
-/** Builds the MCP server for one request. */
-export function createMcpServer(core: Core, link: MakeLink): McpServer {
+/** Builds the MCP server for one request. `pages` is the address where the user opens slicer. */
+export function createMcpServer(core: Core, link: MakeLink, pages: string): McpServer {
   const server = new McpServer(
     { name: 'slicer-server', version: '0.1.0' },
     {
       instructions: `Slices STL files with OrcaSlicer and keeps the shared printer profiles.
 
 To slice: call get_upload_command and run it, which returns the model id. Call slice, then get_job.
-To print: call start_print without a code, show its question to the user and wait for the answer. Call
-it again with the code only after the user said yes to this print. Never answer for the user.
+To print: call start_print and give the user the link from its answer. The print starts only when the user
+confirms it there. get_print_request waits for that and tells how it went.
 To calibrate a filament: start_calibration slices a test print, which prints like any other job. The user
 adds photos in the web interface or gives them to you: send those as JPEG without location data with
 the command from get_upload_command. Look at them with get_calibration, call suggest_calibration, and save the value with accept_calibration.`,
@@ -135,7 +136,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
       inputSchema: z.object({ id: z.string() }),
       annotations: { readOnlyHint: true },
     },
-    ({ id }) => answer(async () => describeJob(await core.jobs.get(id, JOB_WAIT_MS), link)),
+    ({ id }) => answer(async () => describeJob(await core.jobs.get(id, WAIT_MS), link)),
   );
 
   server.registerTool(
@@ -205,25 +206,36 @@ the command from get_upload_command. Look at them with get_calibration, call sug
       }),
   );
 
+  /** What an agent needs to know about a print that it asked for. */
+  const describe = ({ id, title, state, problem, expiresAt }: AskedPrint) => ({
+    ...{ id, title, state, problem, expiresAt },
+    ...(state === 'waiting' && { confirmAt: `${pages}/prints/${id}` }),
+  });
+
   server.registerTool(
     'start_print',
     {
       description:
-        'Prints a finished job. Without a code it only checks the print and returns a question for the user. With the code it heats and moves the real printer, so pass it only after the user said yes to this question.',
+        'Asks the user to print a finished job. It checks the print and returns a link where the user confirms it. The user also gets a notification. Nothing prints before that, so give the user the link.',
       inputSchema: z.object({
         jobId: z.string(),
         printer: z.string().describe('Name from list_printers'),
         spoolId: z.string(),
-        confirmationCode: z.string().optional().describe('From the first call, after the yes'),
       }),
-      annotations: { destructiveHint: true },
+      annotations: { destructiveHint: false },
     },
-    ({ confirmationCode, ...request }) =>
-      answer(() =>
-        confirmationCode
-          ? core.prints.start(request, confirmationCode)
-          : core.prints.prepare(request),
-      ),
+    (request) => answer(async () => describe(await core.printRequests.ask(request))),
+  );
+
+  server.registerTool(
+    'get_print_request',
+    {
+      description:
+        'Reads what became of a print you asked for. Waits up to 20 seconds while the user has not answered. Do not call it again and again: tell the user to come back to you. After refused, expired or failed, do not ask again on your own.',
+      inputSchema: z.object({ id: z.string().describe('From start_print') }),
+      annotations: { readOnlyHint: true },
+    },
+    ({ id }) => answer(async () => describe(await core.printRequests.answerFor(id, WAIT_MS))),
   );
 
   server.registerTool(

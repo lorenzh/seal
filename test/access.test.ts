@@ -223,26 +223,6 @@ test('gives each agent a key that can be taken back', async () => {
   expect(await statusWith({ Authorization: `Bearer ${codex}` })).toBe(200);
 });
 
-test('an agent starts prints only with that right, and a change works at once', async () => {
-  const { agents } = server;
-  const Authorization = `Bearer ${agents.addKey('claude')}`;
-  const print = async () => {
-    const response = await server.anonymous('/api/prints', {
-      method: 'POST',
-      headers: { Authorization, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jobId: 'x', printer: 'KE', spoolId: 'y', confirmationCode: 'z' }),
-    });
-    return response.status;
-  };
-  expect(await print()).toBe(403);
-  const id = agents.list().find(({ name }) => name === 'claude')?.id ?? '';
-  agents.change(id, true);
-  // Now it fails because this print does not exist.
-  expect(await print()).toBe(400);
-  agents.change(id, false);
-  expect(await print()).toBe(403);
-});
-
 test('a link from an agent opens one path for an hour', async () => {
   const { command } = await server.call('get_upload_command', { name: "it's.stl" });
   const url = /'(.+)'$/.exec(command)?.[1] ?? '';
@@ -314,6 +294,8 @@ test('reads no large login', async () => {
 });
 
 async function turnOnTwoFactor(origin = URL_BASE) {
+  // Stops the clock, so that no new code begins in the middle of a test.
+  later(0);
   const owner = await ownerAt(origin);
   const prepare = (password: string) =>
     owner.json('POST', '/api/security/two-factor', { password });
@@ -470,9 +452,9 @@ test('remembers who did what', async () => {
   const lines = entries.map((e: Record<string, unknown>) => [e.agent, e.action, e.subject]);
   expect(lines.slice(0, 4)).toEqual([
     [null, 'sign-in-failed', 'The password is wrong'],
-    [null, 'agent-added', 'claude may not start prints'],
+    [null, 'agent-added', 'claude may not ask for prints'],
     [null, 'password-chosen', 'With the setup code'],
-    [null, 'agent-added', 'Tester may start prints'],
+    [null, 'agent-added', 'Tester may ask for prints'],
   ]);
   const next = `/api/security/audit?before=${entries[1].id}`;
   expect((await owner.json('GET', next)).body.entries).toHaveLength(2);

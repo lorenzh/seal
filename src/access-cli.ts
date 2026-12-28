@@ -5,7 +5,7 @@ import { RequestError } from './core/request-error.ts';
 import { openDatabase } from './db/database.ts';
 
 // Manages who may use the server, for whoever can run commands in its container.
-const USAGE = `bun src/access-cli.ts key add <name> [--may-print]  create a key for an agent
+const USAGE = `bun src/access-cli.ts key add <name> [--may-print]  create a key, with the right to ask for prints
 bun src/access-cli.ts key list                      list the agents
 bun src/access-cli.ts key remove <name>             refuse an agent from now on
 bun src/access-cli.ts reset                         forget the password, second factor and passkeys`;
@@ -21,7 +21,7 @@ try {
   if (area === 'key' && action === 'add') console.log(agents.addKey(name, mayPrint));
   else if (area === 'key' && action === 'list') {
     for (const agent of agents.list()) {
-      console.log(`${agent.addedAt}  ${agent.name}${agent.mayPrint ? ', may print' : ''}`);
+      console.log(`${agent.addedAt}  ${agent.name}${agent.mayPrint ? ', may ask for prints' : ''}`);
     }
   } else if (area === 'key' && action === 'remove') {
     const agent = agents.list().find((entry) => entry.name === name);

@@ -21,7 +21,7 @@ export const HOW_TO_READ: Record<CalibrationTest, string> = {
   temperature:
     'Each block is printed 5 °C cooler than the one below it, and shows its temperature. Look for the block with clean overhangs and bridges, no strings and a smooth surface. If several look equally good, take the middle one. Layers that split are too cold.',
   pressure_advance:
-    'The value grows by 0.002 with every millimeter from the plate. Look at the corners: they bulge at the bottom, where the value is too low, and get gaps or rounded edges at the top, where it is too high. Measure the height where they are sharp and even. Lay a ruler next to the print for the photo.',
+    'The value grows by 0.002 with every millimeter from the plate. Look at the corners: they bulge at the bottom, where the value is too low, and get gaps or rounded edges at the top, where it is too high. Find the height where they are sharp and even. The tower is 51 mm high, so no ruler is needed: take the photo straight from the front, with one corner sharp from the bottom edge to the top edge.',
   flow: 'Each pad shows how much was added to the flow ratio, from -0.05 to +0.05. Look for the smoothest top without gaps between the lines, and without a ridge where the inner spiral meets the outer arcs. Light from the side makes both visible. If two look the same, take the lower one.',
 };
 

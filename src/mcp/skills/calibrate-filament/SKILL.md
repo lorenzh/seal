@@ -25,7 +25,7 @@ product usually share one profile.
 | Test               | Finds              | Ask for this photo                                                                    |
 | ------------------ | ------------------ | ------------------------------------------------------------------------------------- |
 | `temperature`      | Nozzle temperature | The whole tower from the front, with the numbers readable                             |
-| `pressure_advance` | Pressure advance   | A corner from close up, with a ruler from the bottom edge upwards                     |
+| `pressure_advance` | Pressure advance   | One corner straight from the front, sharp from the bottom edge to the top edge        |
 | `flow`             | Flow ratio         | All pads from above, with light from the side, and close-ups of the best two or three |
 
 Keep this order. Each test is sliced with the values found before, so do not slice the next one before the

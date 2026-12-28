@@ -17,8 +17,8 @@ Only values on that scale can be saved.
 - When you have the file, crop and enlarge the part you judge. The whole picture hides fine strings and
   ridges.
 
-If not, ask for one better photo and say exactly what: closer, light from the side, darker, or with a ruler.
-Never fill a gap with the value you expect.
+If not, ask for one better photo and say exactly what: closer, light from the side, darker, or with the top
+and bottom edge in the picture. Never fill a gap with the value you expect.
 
 Compare all samples with each other before you decide. Note what you see on each, then choose. Do not start
 from the value in the profile and look for a confirmation.
@@ -44,9 +44,10 @@ The value grows from the bottom to the top. `scale` says by how much for every m
 2. Too low, near the bottom: corners bulge outwards and lines get wider there.
 3. Too high, further up: gaps before and after the corner, thin or rounded edges.
 4. Find the lowest and the highest place where the corner is sharp and even, and take the middle.
-5. Read the height at the ruler, from the bottom of the print. Check where the zero of the ruler is, and
-   that the camera looks at it straight. Without a ruler, estimate from the total height of the print and
-   say that it is an estimate.
+5. Measure the height with the tower itself, which is 51 mm high. No ruler is needed. Take the pixel rows of
+   the bottom edge, the top edge and the place you found, all at the same corner: height = 51 x (bottom -
+   place) / (bottom - top). Crop the corner to find the rows, do not estimate them from the whole picture.
+   When an edge is missing, count the layers from the other one: each is 0.2 mm.
 6. Value = start + height in millimeters x the step per millimeter. With 0.002 for each millimeter, 10 mm
    mean 0.02.
 

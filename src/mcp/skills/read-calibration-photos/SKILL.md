@@ -23,6 +23,21 @@ and bottom edge in the picture. Never fill a gap with the value you expect.
 Compare all samples with each other before you decide. Note what you see on each, then choose. Do not start
 from the value in the profile and look for a confirmation.
 
+## Sizes are known
+
+Never ask for a ruler. The print is its own scale, because the size of every model is known: compare pixels
+with an edge of the print that you know, close to the place you measure and at the same distance from the
+camera.
+
+| Print                  | Size                                                                  |
+| ---------------------- | --------------------------------------------------------------------- |
+| Temperature tower      | 44.5 mm wide, every block 10 mm high                                  |
+| Pressure advance tower | 51 mm high, 70 mm from corner to opposite corner                      |
+| Flow pads              | 30 x 30 mm each, the centers 35 mm apart                              |
+| Layers                 | 0.2 mm, on the pressure advance tower the layer height of its process |
+
+For a model of the user, the STL file has the sizes.
+
 ## Temperature tower
 
 The hottest block is at the bottom. Each block shows its temperature.
@@ -44,10 +59,10 @@ The value grows from the bottom to the top. `scale` says by how much for every m
 2. Too low, near the bottom: corners bulge outwards and lines get wider there.
 3. Too high, further up: gaps before and after the corner, thin or rounded edges.
 4. Find the lowest and the highest place where the corner is sharp and even, and take the middle.
-5. Measure the height with the tower itself, which is 51 mm high. No ruler is needed. Take the pixel rows of
-   the bottom edge, the top edge and the place you found, all at the same corner: height = 51 x (bottom -
-   place) / (bottom - top). Crop the corner to find the rows, do not estimate them from the whole picture.
-   When an edge is missing, count the layers from the other one: each is 0.2 mm.
+5. Measure the height with the tower itself, which is 51 mm high. Take the pixel rows of the bottom edge,
+   the top edge and the place you found, all at the same corner: height = 51 x (bottom - place) / (bottom -
+   top). Crop the corner to find the rows, do not estimate them from the whole picture. When an edge is
+   missing, count the layers from the other one: each has the layer height of the process, usually 0.2 mm.
 6. Value = start + height in millimeters x the step per millimeter. With 0.002 for each millimeter, 10 mm
    mean 0.02.
 

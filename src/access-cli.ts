@@ -6,7 +6,7 @@ import { RequestError } from './core/request-error.ts';
 const USAGE = `bun src/access-cli.ts token add <name>     create a token for an agent
 bun src/access-cli.ts token list           list the tokens
 bun src/access-cli.ts token remove <name>  refuse a token from now on
-bun src/access-cli.ts reset                forget the password and sign out every browser`;
+bun src/access-cli.ts reset                forget the password, second factor and passkeys`;
 
 const access = new Access(join(Bun.env.SLICER_DATA ?? 'data', 'access.json'));
 const [area, action, name = ''] = Bun.argv.slice(2);
@@ -14,7 +14,8 @@ const [area, action, name = ''] = Bun.argv.slice(2);
 try {
   if (area === 'token' && action === 'add') console.log(await access.addToken(name));
   else if (area === 'token' && action === 'list') {
-    for (const token of await access.tokens()) console.log(`${token.addedAt}  ${token.name}`);
+    for (const token of (await access.security()).tokens)
+      console.log(`${token.addedAt}  ${token.name}`);
   } else if (area === 'token' && action === 'remove') await access.removeToken(name);
   else if (area === 'reset') {
     await access.reset();

@@ -25,7 +25,6 @@ export async function connect(
   const anonymous = (path: string, init: RequestInit = {}) => {
     const headers = new Headers(init.headers);
     if (!headers.has('Host')) headers.set('Host', new URL(URL_BASE).host);
-    if (typeof init.body === 'string') headers.set('Content-Length', String(init.body.length));
     return handle(new Request(new URL(path, URL_BASE).href, { ...init, headers }));
   };
   const request = (path: string, init: RequestInit = {}) => {

@@ -8,7 +8,7 @@ import { answerApi } from './api.ts';
 import { type Access, BusyError } from './core/access.ts';
 import type { Core } from './core/core.ts';
 import { RequestError } from './core/request-error.ts';
-import { answerSession, isAllowed } from './login.ts';
+import { createLogin, isAllowed, signInFirst } from './login.ts';
 import { createMcpServer } from './mcp/server.ts';
 import { PrinterError } from './printer/creality.ts';
 import { webFile } from './web-files.ts';
@@ -39,6 +39,7 @@ export function createFetchHandler(
       return `${address}${path}?${search}`;
     });
   });
+  const answerLogin = createLogin(access);
   // Keeps websites from using the login of a visitor's browser.
   const hosts = [...urls.map((url) => url.hostname), 'localhost', '127.0.0.1'];
 
@@ -49,20 +50,14 @@ export function createFetchHandler(
 
     const { pathname, searchParams } = new URL(request.url);
     try {
-      if (pathname === '/api/session') {
-        return await answerSession(access, request, addressOf(request).startsWith('https:'));
-      }
+      const login = await answerLogin(request, addressOf(request));
+      if (login) return login;
       if (!PRIVATE.test(pathname)) {
         // Agents look for a sign-in service here. There is none, they use a token.
         const page = webDir && request.method === 'GET' && !pathname.startsWith('/.well-known/');
         return page ? await webFile(webDir, pathname) : notFound();
       }
-      if (!(await isAllowed(access, request))) {
-        return Response.json(
-          { error: 'Sign in first' },
-          { status: 401, headers: { 'WWW-Authenticate': 'Bearer', 'Cache-Control': 'no-store' } },
-        );
-      }
+      if (!(await isAllowed(access, request))) return signInFirst();
       if (pathname === '/mcp') return await mcp.fetch(request);
       if (pathname === '/models' && request.method === 'POST') {
         const body = new Response(request.body);

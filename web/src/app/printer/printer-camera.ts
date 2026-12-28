@@ -10,14 +10,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { HlmButton } from '@spartan-ng/helm/button';
-import { save, saved } from '../ui/saved';
 
 /** Enough to follow a print, and a third of the data of the printer's own stream. */
 const PICTURE_MS = 200;
 const RETRY_MS = 5_000;
-const HIDDEN_KEY = 'printers.camera.hidden';
 
-/** The camera of a printer, as long as someone looks at the page. */
+/** The camera of a printer. It loads only after a tap, and only while the page is visible. */
 @Component({
   selector: 'app-printer-camera',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,14 +38,14 @@ const HIDDEN_KEY = 'printers.camera.hidden';
         }
       </div>
     }
-    <button hlmBtn variant="ghost" class="mx-1 mt-1 px-3 text-blue" (click)="toggle()">
+    <button hlmBtn variant="ghost" class="mx-1 mt-1 px-3 text-blue" (click)="shown.set(!shown())">
       {{ shown() ? 'Hide camera' : 'Show camera' }}
     </button>
   `,
 })
 export class PrinterCamera {
   readonly printer = input.required<string>();
-  protected readonly shown = signal(saved(HIDDEN_KEY) !== 'yes');
+  protected readonly shown = signal(false);
   protected readonly state = signal<'waiting' | 'live' | 'lost'>('waiting');
   private readonly picture = viewChild<ElementRef<HTMLCanvasElement>>('picture');
   private readonly visible = signal(!document.hidden);
@@ -66,11 +64,6 @@ export class PrinterCamera {
       this.state.set('waiting');
       void this.watch(url, canvas, stop.signal);
     });
-  }
-
-  protected toggle(): void {
-    this.shown.update((shown) => !shown);
-    save(HIDDEN_KEY, this.shown() ? 'no' : 'yes');
   }
 
   /** One picture after the other, so that a slow connection shows fewer and not old ones. */

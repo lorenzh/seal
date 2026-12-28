@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucidePrinter } from '@ng-icons/lucide';
+import { lucideVideo } from '@ng-icons/lucide';
+import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
 import { HlmProgress, HlmProgressIndicator } from '@spartan-ng/helm/progress';
@@ -8,6 +9,7 @@ import { Slicer, showError } from '../api/slicer';
 import { PLATES, type Plate, type Printer } from '../api/types';
 import { Daylight } from '../sky/daylight';
 import { clock, duration, modelTitle } from '../ui/format';
+import { printer3d } from '../ui/printer-icon';
 import { PrinterCamera } from './printer-camera';
 
 const STATES = {
@@ -24,6 +26,7 @@ const STATES = {
   selector: 'app-printer-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    HlmButton,
     HlmLabel,
     HlmNativeSelect,
     HlmNativeSelectOption,
@@ -32,7 +35,7 @@ const STATES = {
     NgIcon,
     PrinterCamera,
   ],
-  providers: [provideIcons({ lucidePrinter })],
+  providers: [provideIcons({ lucideVideo, printer3d })],
   host: { class: 'scroll-area bg-muted' },
   // Every printer is a sheet of its own on the sky, like the panes of the app.
   template: `
@@ -43,9 +46,9 @@ const STATES = {
           class="min-w-0 overflow-hidden rounded-2xl bg-background"
           [attr.aria-labelledby]="'printer-' + $index"
         >
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-4 pb-3">
+          <div class="flex min-h-15 flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3 pb-2">
             <ng-icon
-              name="lucidePrinter"
+              name="printer3d"
               class="text-2xl"
               [class]="printer.active ? 'text-blue' : 'text-muted-foreground'"
               aria-hidden="true"
@@ -68,6 +71,21 @@ const STATES = {
               "
               >{{ printer.state }}</span
             >
+            @if (printer.status?.camera) {
+              <button
+                hlmBtn
+                variant="ghost"
+                size="icon"
+                class="-my-0.5 -mr-2 flex-none text-xl"
+                [class]="printer.watched ? 'bg-secondary text-blue' : 'text-muted-foreground'"
+                [attr.aria-label]="'Camera of ' + printer.name"
+                [attr.aria-pressed]="printer.watched"
+                [title]="printer.watched ? 'Hide camera' : 'Show camera'"
+                (click)="watch(printer.name)"
+              >
+                <ng-icon name="lucideVideo" aria-hidden="true" />
+              </button>
+            }
           </div>
           @if (printer.status; as status) {
             @if (status.errorCode) {
@@ -75,7 +93,7 @@ const STATES = {
                 The printer reports error {{ status.errorCode }}. Look at its display.
               </p>
             }
-            @if (status.camera) {
+            @if (printer.watched) {
               <app-printer-camera class="mb-4" [printer]="printer.name" />
             }
             @if (printer.active) {
@@ -135,6 +153,8 @@ export class PrinterPage {
   private readonly slicer = inject(Slicer);
   private readonly daylight = inject(Daylight);
   protected readonly plates = PLATES;
+  /** Printers whose camera is on. None at first, because pictures take a lot of data. */
+  private readonly watched = signal<ReadonlySet<string>>(new Set());
 
   protected readonly printers = computed(() =>
     this.slicer.printers().map((printer) => this.describe(printer)),
@@ -143,6 +163,12 @@ export class PrinterPage {
   protected heat({ temperature, target }: { temperature: number; target: number }): string {
     const now = Math.round(temperature);
     return target && Math.abs(target - temperature) > 3 ? `${now} of ${target} °C` : `${now} °C`;
+  }
+
+  protected watch(printer: string): void {
+    const watched = new Set(this.watched());
+    if (!watched.delete(printer)) watched.add(printer);
+    this.watched.set(watched);
   }
 
   protected async changePlate(printer: string, plate: Plate): Promise<void> {
@@ -157,7 +183,14 @@ export class PrinterPage {
   private describe(printer: Printer) {
     const { name, plate } = printer;
     if (!printer.online) {
-      return { name, plate, state: 'Not reachable', status: undefined, active: false };
+      return {
+        name,
+        plate,
+        state: 'Not reachable',
+        status: undefined,
+        active: false,
+        watched: false,
+      };
     }
     const { status } = printer;
     return {
@@ -165,6 +198,7 @@ export class PrinterPage {
       plate,
       status,
       state: STATES[status.state],
+      watched: status.camera && this.watched().has(name),
       active: status.state === 'printing' || status.state === 'paused',
       file: modelTitle(status.file),
       left: duration(status.secondsLeft),

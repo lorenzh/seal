@@ -1,17 +1,18 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideBox, lucideDisc3, lucidePrinter, lucideSlidersHorizontal } from '@ng-icons/lucide';
+import { lucideBox, lucideDisc3, lucideSlidersHorizontal } from '@ng-icons/lucide';
 import { HlmToaster } from '@spartan-ng/helm/sonner';
 import { Slicer } from './api/slicer';
 import { NowPrinting } from './layout/now-printing';
 import { Daylight } from './sky/daylight';
+import { printer3d } from './ui/printer-icon';
 
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [HlmToaster, NgIcon, NowPrinting, RouterLink, RouterLinkActive, RouterOutlet],
-  providers: [provideIcons({ lucideBox, lucideDisc3, lucidePrinter, lucideSlidersHorizontal })],
+  providers: [provideIcons({ lucideBox, lucideDisc3, lucideSlidersHorizontal, printer3d })],
   // The phone comes first: status on top, the page, navigation in reach of the thumb. With more room
   // navigation and status move into a bar on the left.
   template: `
@@ -68,7 +69,7 @@ export class App {
   protected readonly daylight = inject(Daylight);
   protected readonly items = computed(() => [
     { path: '/jobs', name: 'Jobs', icon: 'lucideBox', count: this.slicer.jobs().length },
-    { path: '/printer', name: 'Printers', icon: 'lucidePrinter', count: 0 },
+    { path: '/printer', name: 'Printers', icon: 'printer3d', count: 0 },
     { path: '/spools', name: 'Spools', icon: 'lucideDisc3', count: this.slicer.spools().length },
     { path: '/profiles', name: 'Profiles', icon: 'lucideSlidersHorizontal', count: 0 },
   ]);

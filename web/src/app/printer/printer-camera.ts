@@ -9,45 +9,35 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { HlmButton } from '@spartan-ng/helm/button';
 
 /** Enough to follow a print, and a third of the data of the printer's own stream. */
 const PICTURE_MS = 200;
 const RETRY_MS = 5_000;
 
-/** The camera of a printer. It loads only after a tap, and only while the page is visible. */
+/** The camera of a printer. It loads only while the page is visible. */
 @Component({
   selector: 'app-printer-camera',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmButton],
-  host: { class: 'block' },
+  host: { class: 'relative block aspect-video overflow-hidden bg-muted' },
   template: `
-    @if (shown()) {
-      <div class="relative aspect-video overflow-hidden bg-muted">
-        <canvas
-          #picture
-          role="img"
-          class="size-full object-cover"
-          [class.invisible]="state() !== 'live'"
-          [attr.aria-label]="'Camera of ' + printer()"
-        ></canvas>
-        @if (state() !== 'live') {
-          <p class="absolute inset-0 grid place-items-center p-4 text-center text-muted-foreground">
-            {{ state() === 'waiting' ? 'Waiting for the camera' : 'No picture from the camera. Trying again.' }}
-          </p>
-        }
-      </div>
+    <canvas
+      #picture
+      role="img"
+      class="size-full object-cover"
+      [class.invisible]="state() !== 'live'"
+      [attr.aria-label]="'Camera of ' + printer()"
+    ></canvas>
+    @if (state() !== 'live') {
+      <p class="absolute inset-0 grid place-items-center p-4 text-center text-muted-foreground">
+        {{ state() === 'waiting' ? 'Waiting for the camera' : 'No picture from the camera. Trying again.' }}
+      </p>
     }
-    <button hlmBtn variant="ghost" class="mx-1 mt-1 px-3 text-blue" (click)="shown.set(!shown())">
-      {{ shown() ? 'Hide camera' : 'Show camera' }}
-    </button>
   `,
 })
 export class PrinterCamera {
   readonly printer = input.required<string>();
-  protected readonly shown = signal(false);
   protected readonly state = signal<'waiting' | 'live' | 'lost'>('waiting');
-  private readonly picture = viewChild<ElementRef<HTMLCanvasElement>>('picture');
+  private readonly picture = viewChild.required<ElementRef<HTMLCanvasElement>>('picture');
   private readonly visible = signal(!document.hidden);
 
   constructor() {
@@ -56,9 +46,9 @@ export class PrinterCamera {
     inject(DestroyRef).onDestroy(() => document.removeEventListener('visibilitychange', look));
 
     effect((onCleanup) => {
-      const canvas = this.picture()?.nativeElement;
+      const canvas = this.picture().nativeElement;
       const url = `/api/printers/${encodeURIComponent(this.printer())}/photo`;
-      if (!canvas || !this.visible()) return;
+      if (!this.visible()) return;
       const stop = new AbortController();
       onCleanup(() => stop.abort());
       this.state.set('waiting');

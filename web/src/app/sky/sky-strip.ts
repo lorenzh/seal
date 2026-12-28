@@ -19,8 +19,9 @@ const CELL = 224;
 @Component({
   selector: 'app-sky-strip',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block overflow-hidden', 'aria-hidden': 'true' },
-  template: '<canvas #canvas class="block size-full"></canvas>',
+  host: { class: 'relative block overflow-hidden', 'aria-hidden': 'true' },
+  // Absolute, or the size of the drawing pushes its box, which makes the drawing larger again.
+  template: '<canvas #canvas class="absolute inset-0 size-full"></canvas>',
 })
 export class SkyStrip {
   /** From 0 to 1, or undefined when nothing prints. */

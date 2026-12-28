@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePrinter } from '@ng-icons/lucide';
 import { HlmLabel } from '@spartan-ng/helm/label';
@@ -8,7 +7,7 @@ import { HlmProgress, HlmProgressIndicator } from '@spartan-ng/helm/progress';
 import { Slicer, showError } from '../api/slicer';
 import { PLATES, type Plate, type Printer } from '../api/types';
 import { Daylight } from '../sky/daylight';
-import { clock, duration, grams, modelTitle, shortName } from '../ui/format';
+import { clock, duration, modelTitle } from '../ui/format';
 
 const STATES = {
   idle: 'Ready',
@@ -30,14 +29,13 @@ const STATES = {
     HlmProgress,
     HlmProgressIndicator,
     NgIcon,
-    RouterLink,
   ],
   providers: [provideIcons({ lucidePrinter })],
   host: { class: 'scroll-area bg-muted' },
   // Every printer is a sheet of its own on the sky, like the panes of the app.
   template: `
     <h1 class="sr-only">Printers</h1>
-    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(21rem,100%),1fr))] items-start gap-3 pb-3 lg:gap-2">
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(21rem,100%),1fr))] items-start gap-3 lg:gap-2">
       @for (printer of printers(); track printer.name) {
         <section
           class="min-w-0 overflow-hidden rounded-2xl bg-background"
@@ -126,19 +124,6 @@ const STATES = {
         </p>
       }
     </div>
-
-    @if (ready().length) {
-      <section class="rounded-2xl bg-background p-2">
-        <h2 class="px-3 pt-3 pb-1 text-muted-foreground">Ready to print</h2>
-        @for (job of ready(); track job.id) {
-          <a class="row grid-cols-[1fr_auto]!" [routerLink]="['/jobs', job.id]">
-            <span class="truncate font-medium">{{ job.title }}</span>
-            <span class="tabular-nums">{{ job.time }}</span>
-            <span class="col-span-2 truncate text-sm text-muted-foreground">{{ job.detail }}</span>
-          </a>
-        }
-      </section>
-    }
   `,
 })
 export class PrinterPage {
@@ -149,24 +134,6 @@ export class PrinterPage {
   protected readonly printers = computed(() =>
     this.slicer.printers().map((printer) => this.describe(printer)),
   );
-
-  protected readonly ready = computed(() => {
-    const printed = new Set(
-      this.slicer.spools().flatMap((spool) => spool.prints.map((print) => print.jobId)),
-    );
-    return this.slicer.jobs().flatMap((job) =>
-      job.status === 'done' && !printed.has(job.id)
-        ? [
-            {
-              id: job.id,
-              title: modelTitle(job.modelName),
-              time: duration(job.result.printSeconds),
-              detail: `${shortName(job.request.filament)}, ${grams(job.result.filamentGrams)}`,
-            },
-          ]
-        : [],
-    );
-  });
 
   protected heat({ temperature, target }: { temperature: number; target: number }): string {
     const now = Math.round(temperature);

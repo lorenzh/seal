@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 /** An agent that the owner gave access. */
-export type Agent = { id: string; name: string; mayPrint: boolean };
+export type Agent = { id: string; name: string };
 export type Actor = 'owner' | Agent;
 
 const actors = new AsyncLocalStorage<Actor>();
@@ -19,15 +19,6 @@ export function currentActor(): Actor | undefined {
 /** The caller is known but may not do this. */
 export class ForbiddenError extends Error {
   override name = 'ForbiddenError';
-}
-
-/** Refuses an agent that may not ask the owner for prints. */
-export function requirePrintRight(): void {
-  const actor = currentActor();
-  if (actor === 'owner' || actor?.mayPrint) return;
-  throw new ForbiddenError(
-    'You may not ask for prints. The owner can allow it on the Account page of slicer, or start this print there',
-  );
 }
 
 /** Refuses everyone but the owner in the web interface. */

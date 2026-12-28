@@ -175,20 +175,9 @@ export function createLogin({ core, owner, agents, push }: Login) {
         return json({});
       }
       case 'POST /agents': {
-        const input = await read(
-          request,
-          z.strictObject({ password, name: z.string(), mayPrint: z.boolean() }),
-        );
+        const input = await read(request, z.strictObject({ password, name: z.string() }));
         await owner.checkPassword(input.password);
-        return json({ key: agents.addKey(input.name, input.mayPrint) });
-      }
-      case 'POST /agents/change': {
-        const input = await read(
-          request,
-          z.strictObject({ id: z.string(), mayPrint: z.boolean() }),
-        );
-        agents.change(input.id, input.mayPrint);
-        return json({});
+        return json({ key: agents.addKey(input.name) });
       }
       case 'POST /agents/remove': {
         agents.remove((await read(request, z.strictObject({ id: z.string() }))).id);
@@ -201,7 +190,7 @@ export function createLogin({ core, owner, agents, push }: Login) {
       case 'POST /agents/answer': {
         const input = await read(
           request,
-          z.strictObject({ query: z.string(), allow: z.boolean(), mayPrint: z.boolean() }),
+          z.strictObject({ query: z.string(), allow: z.boolean() }),
         );
         return json({ url: await answerAgent(origin, headers, input) });
       }
@@ -275,7 +264,7 @@ export function createLogin({ core, owner, agents, push }: Login) {
   const answerAgent = async (
     origin: string,
     headers: Headers,
-    { query, allow, mayPrint }: { query: string; allow: boolean; mayPrint: boolean },
+    { query, allow }: { query: string; allow: boolean },
   ) => {
     if (!allowsAgentSignIn(origin)) throw new RequestError('Agents sign in on the HTTPS address');
     const { name } = describeRequest(new URLSearchParams(query));
@@ -289,7 +278,7 @@ export function createLogin({ core, owner, agents, push }: Login) {
         throw new RequestError('This took too long. Start again from the agent');
       });
     const clientId = new URLSearchParams(query).get('client_id') ?? '';
-    if (allow) agents.connect(clientId, name, mayPrint);
+    if (allow) agents.connect(clientId, name);
     return answer.url;
   };
 

@@ -1,4 +1,4 @@
-import { currentActor, requireOwner, requirePrintRight } from './actor.ts';
+import { currentActor, requireOwner } from './actor.ts';
 import type { Audit } from './audit.ts';
 import { type PrintRequest, type Prints, printTitle, type StartedPrint } from './prints.ts';
 import { RequestError } from './request-error.ts';
@@ -37,7 +37,6 @@ export class PrintRequests {
 
   /** Asks the owner. Asking for the same print again returns the request that waits already. */
   async ask({ jobId, printer, spoolId }: PrintRequest): Promise<AskedPrint> {
-    requirePrintRight();
     const agent = currentActor();
     if (!agent || agent === 'owner') throw new Error('The owner prints without asking');
     const request = { jobId, printer, spoolId };
@@ -139,7 +138,7 @@ export class PrintRequests {
     this.settle(asked, 'refused');
   }
 
-  /** Forgets what an agent asked for when it loses access or the right to ask. */
+  /** Forgets what an agent asked for when it loses access. */
   withdraw(agentId: string): void {
     for (const [id, { agentId: from, asked }] of this.requests) {
       if (from === agentId && asked.state === 'waiting') this.requests.delete(id);

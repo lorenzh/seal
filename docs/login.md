@@ -15,7 +15,7 @@ printer and no own profile. After that only the `password` command on the server
 | | Signs in with | May |
 | --- | --- | --- |
 | Owner | Password, plus a code when the authenticator app is on. Or a passkey alone | Everything |
-| Agent | A sign-in that the owner allowed, or a key | Everything except changing the login and starting prints. It may ask for prints when the owner ticked it |
+| Agent | A sign-in that the owner allowed, or a key | Everything except changing the login and starting prints. It asks the owner for those |
 | Link from an agent tool | `?key=` in the address | One kind of request to one path, for an hour |
 
 - A passkey counts as two factors, because the device always checks a fingerprint, face or PIN.
@@ -34,8 +34,7 @@ sign-in is valid only for the address it was made on.
 **Key.** For scripts, and for agents that use the address at home without HTTPS. Create one on the Account
 page or with the command below. It is shown once.
 
-The right to ask for prints is looked up at every call. Changing it or removing an agent on the Account page
-works at once, and drops the requests that still wait.
+An agent is looked up at every call. Removing it on the Account page works at once, and drops the requests that still wait.
 
 ## Prints that agents ask for
 
@@ -108,7 +107,7 @@ there too when that matters.
 ## Keys and a lost password
 
 ```bash
-docker compose exec slicer-server bun src/access-cli.ts key add claude --may-print   # may ask for prints
+docker compose exec slicer-server bun src/access-cli.ts key add claude
 docker compose exec slicer-server bun src/access-cli.ts key list
 docker compose exec slicer-server bun src/access-cli.ts key remove claude
 docker compose exec slicer-server bun src/access-cli.ts password

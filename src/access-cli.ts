@@ -6,7 +6,7 @@ import { RequestError } from './core/request-error.ts';
 import { openDatabase } from './db/database.ts';
 
 // Manages who may use the server, for whoever can run commands in its container.
-const USAGE = `bun src/access-cli.ts key add <name> [--may-print]  create a key, with the right to ask for prints
+const USAGE = `bun src/access-cli.ts key add <name>                create a key for an agent
 bun src/access-cli.ts key list                      list the agents
 bun src/access-cli.ts key remove <name>             refuse an agent from now on
 bun src/access-cli.ts password                      choose a new password, and forget the second factor,
@@ -16,15 +16,13 @@ const dataDir = Bun.env.SLICER_DATA ?? 'data';
 const db = await openDatabase(dataDir);
 const audit = new Audit(db);
 const agents = new Agents(db, audit);
-const args = Bun.argv.slice(2);
-const mayPrint = args.includes('--may-print');
-const [area, action, name = ''] = args.filter((arg) => arg !== '--may-print');
+const [area, action, name = ''] = Bun.argv.slice(2);
 
 try {
-  if (area === 'key' && action === 'add') console.log(agents.addKey(name, mayPrint));
+  if (area === 'key' && action === 'add') console.log(agents.addKey(name));
   else if (area === 'key' && action === 'list') {
     for (const agent of agents.list()) {
-      console.log(`${agent.addedAt}  ${agent.name}${agent.mayPrint ? ', may ask for prints' : ''}`);
+      console.log(`${agent.addedAt}  ${agent.name}`);
     }
   } else if (area === 'key' && action === 'remove') {
     const agent = agents.list().find((entry) => entry.name === name);

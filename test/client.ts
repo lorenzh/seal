@@ -26,7 +26,7 @@ export async function connect(
   const login = await openLogin(core, dataDir, 0, sendPush);
   // Some tests open the same data again.
   const { length } = login.agents.list();
-  const token = login.agents.addKey(length ? `Tester ${length + 1}` : 'Tester', true);
+  const token = login.agents.addKey(length ? `Tester ${length + 1}` : 'Tester');
   const handle = createFetchHandler(login, [URL_BASE, PUBLIC_URL], webDir);
   /** Sends a request as nobody, with no login of any kind. */
   const anonymous = (path: string, init: RequestInit = {}) => {

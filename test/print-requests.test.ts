@@ -144,7 +144,7 @@ test('no agent answers for the owner', async () => {
   expect(await ask({ confirmationCode: 'x' })).toMatchObject({ id, state: 'waiting' });
   expect(starts()).toBe(0);
   // Another agent does not see it.
-  const other = server.agents.addKey('Other', true);
+  const other = server.agents.addKey('Other');
   const response = await server.anonymous('/mcp', {
     method: 'POST',
     headers: {
@@ -216,7 +216,7 @@ test('keeps waiting while the printer is busy, but not after a failed start', as
   expect((await confirm(id, { password: PASSWORD })).body.error).toContain('failed already');
 });
 
-test('a request ends when refused, too old, or when the agent loses the right', async () => {
+test('a request ends when refused, too old, or when the agent is removed', async () => {
   const refused = await ask();
   expect((await owner.json('POST', '/api/security/prints/refuse', refused)).status).toBe(400);
   await owner.json('POST', '/api/security/prints/refuse', { id: refused.id });
@@ -231,9 +231,9 @@ test('a request ends when refused, too old, or when the agent loses the right', 
 
   const last = await ask();
   const agentId = server.agents.list().find(({ name }) => name === 'Tester')?.id ?? '';
-  server.agents.change(agentId, false);
+  server.agents.remove(agentId);
   expect((await confirm(last.id, { password: PASSWORD })).body.error).toContain('gone');
-  await expect(ask()).rejects.toThrow('may not ask for prints');
+  await expect(ask()).rejects.toThrow();
   expect(starts()).toBe(0);
 });
 

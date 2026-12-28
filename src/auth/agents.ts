@@ -12,11 +12,11 @@ const LONGEST_NAME = 60;
 
 /**
  * The agents that may use the server. One either signed in through the browser of the owner, or has a
- * key. What it may do is looked up for every request, so a change works at once.
+ * key. It is looked up for every request, so removing it works at once.
  */
 export class Agents {
-  /** Runs when an agent is removed or may no longer ask for prints. */
-  onRightLost: (agentId: string) => void = () => {};
+  /** Runs when an agent is removed. */
+  onRemoved: (agentId: string) => void = () => {};
   private readonly linkSecret = randomBytes(32);
 
   constructor(
@@ -26,41 +26,30 @@ export class Agents {
 
   list() {
     const rows = this.db.select().from(agents).orderBy(asc(agents.addedAt)).all();
-    return rows.map(({ id, name, clientId, mayPrint, addedAt, lastUsedAt }) => ({
-      ...{ id, name, mayPrint, addedAt, lastUsedAt },
+    return rows.map(({ id, name, clientId, addedAt, lastUsedAt }) => ({
+      ...{ id, name, addedAt, lastUsedAt },
       hasKey: clientId === null,
     }));
   }
 
   /** Returns the key. It cannot be read again later. */
-  addKey(name: string, mayPrint = false): string {
+  addKey(name: string): string {
     const wanted = checkName(name);
     if (this.isTaken(wanted)) throw new RequestError(`There is an agent named "${wanted}" already`);
     const key = `slicer_${randomBytes(32).toString('base64url')}`;
-    this.insert({ name: wanted, keyHash: hashOf(key), mayPrint });
+    this.insert({ name: wanted, keyHash: hashOf(key) });
     return key;
   }
 
   /** Lets in an agent that the owner just agreed to in the browser. */
-  connect(clientId: string, name: string, mayPrint: boolean): void {
+  connect(clientId: string, name: string): void {
     const known = this.db.select().from(agents).where(eq(agents.clientId, clientId)).get();
-    if (known) {
-      this.change(known.id, mayPrint);
-      return;
-    }
+    if (known) return;
     // The agent chose the name. It must not look like one that is here already.
     const wanted = name.trim().slice(0, LONGEST_NAME - 4) || 'Agent';
     let free = wanted;
     for (let i = 2; this.isTaken(free); i++) free = `${wanted} ${i}`;
-    this.insert({ name: free, clientId, mayPrint });
-  }
-
-  change(id: string, mayPrint: boolean): void {
-    const agent = this.get(id);
-    if (agent.mayPrint === mayPrint) return;
-    this.db.update(agents).set({ mayPrint }).where(eq(agents.id, id)).run();
-    if (!mayPrint) this.onRightLost(id);
-    this.audit.add('agent-changed', `${agent.name} ${rightsText(mayPrint)}`);
+    this.insert({ name: free, clientId });
   }
 
   remove(id: string): void {
@@ -71,7 +60,7 @@ export class Agents {
       tx.delete(oauthConsent).where(eq(oauthConsent.clientId, agent.clientId)).run();
       tx.delete(oauthRefreshToken).where(eq(oauthRefreshToken.clientId, agent.clientId)).run();
     });
-    this.onRightLost(id);
+    this.onRemoved(id);
     this.audit.add('agent-removed', agent.name);
   }
 
@@ -102,8 +91,7 @@ export class Agents {
       Number.parseInt(until, 36) > Date.now() &&
       sameText(signature, this.sign(agentId, method, path, until));
     if (!valid) return undefined;
-    const agent = this.use(this.db.select().from(agents).where(eq(agents.id, agentId)).get());
-    return agent && { ...agent, mayPrint: false };
+    return this.use(this.db.select().from(agents).where(eq(agents.id, agentId)).get());
   }
 
   private get(id: string) {
@@ -116,13 +104,13 @@ export class Agents {
     return this.db.select().from(agents).where(eq(agents.name, name)).get() !== undefined;
   }
 
-  private insert(agent: { name: string; mayPrint: boolean; clientId?: string; keyHash?: string }) {
+  private insert(agent: { name: string; clientId?: string; keyHash?: string }) {
     const id = crypto.randomUUID();
     this.db
       .insert(agents)
       .values({ id, addedAt: new Date().toISOString(), ...agent })
       .run();
-    this.audit.add('agent-added', `${agent.name} ${rightsText(agent.mayPrint)}`);
+    this.audit.add('agent-added', agent.name);
   }
 
   private use(agent: typeof agents.$inferSelect | undefined): Agent | undefined {
@@ -132,7 +120,7 @@ export class Agents {
       const lastUsedAt = new Date(now).toISOString();
       this.db.update(agents).set({ lastUsedAt }).where(eq(agents.id, agent.id)).run();
     }
-    return { id: agent.id, name: agent.name, mayPrint: agent.mayPrint };
+    return { id: agent.id, name: agent.name };
   }
 
   private sign(agentId: string, method: string, path: string, until: string): string {
@@ -147,10 +135,6 @@ function checkName(name: string): string {
   if (!wanted) throw new RequestError('Give the agent a name');
   if (wanted.length > LONGEST_NAME) throw new RequestError('This name is too long');
   return wanted;
-}
-
-function rightsText(mayPrint: boolean): string {
-  return mayPrint ? 'may ask for prints' : 'may not ask for prints';
 }
 
 /** Enough for long random keys. The password gets a slow hash instead. */

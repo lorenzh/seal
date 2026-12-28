@@ -74,8 +74,8 @@ async function ask(browser = owner, changes = {}) {
   expect(page.pathname).toBe('/connect');
   return page.search.slice(1);
 }
-const answer = (query: string, allow = true, mayPrint = false) =>
-  owner.json('POST', '/api/security/agents/answer', { query, allow, mayPrint });
+const answer = (query: string, allow = true) =>
+  owner.json('POST', '/api/security/agents/answer', { query, allow });
 async function tokens(fields: Record<string, string>) {
   const response = await server.anonymous('/api/auth/oauth2/token', {
     method: 'POST',
@@ -95,8 +95,8 @@ const redeem = (code: string, changes = {}) =>
     code_verifier: verifier,
     ...changes,
   });
-async function signInAgent(mayPrint = false) {
-  const { body } = await answer(await ask(), true, mayPrint);
+async function signInAgent() {
+  const { body } = await answer(await ask());
   const { body: issued } = await redeem(new URL(body.url).searchParams.get('code') ?? '');
   return issued as { access_token: string; refresh_token: string };
 }
@@ -179,7 +179,7 @@ test('lets an agent in after the owner agreed, and keeps it when the browser sig
 test('asks a stranger to sign in, and never lets one answer', async () => {
   const stranger = new Browser(server.anonymous, PUBLIC_URL);
   const query = await ask(stranger);
-  const content = { query, allow: true, mayPrint: true };
+  const content = { query, allow: true };
   const answered = await stranger.json('POST', '/api/security/agents/answer', content);
   expect(answered.status).toBe(401);
   // The owner may answer the same question after signing in.
@@ -222,7 +222,7 @@ test('never sends the owner to an address that runs code or is not encrypted', a
     const query = new URLSearchParams({ client_id: CLIENT, redirect_uri }).toString();
     for (const [path, body] of [
       ['request', { query }],
-      ['answer', { query, allow: true, mayPrint: true }],
+      ['answer', { query, allow: true }],
     ] as const) {
       const response = await owner.fetch('POST', `/api/security/agents/${path}`, body);
       expect(response.status).toBe(400);
@@ -244,19 +244,6 @@ test('gives a token once per code, and only to the agent that asked', async () =
   // Without PKCE there is no code at all.
   const bare = authorizePath().replace(/&code_challenge[^&]*/g, '');
   expect(locationOf(await owner.fetch('GET', bare)).searchParams.get('error')).toBeTruthy();
-});
-
-test('an agent that signed in asks for prints only with that right, and a change works at once', async () => {
-  const { access_token: token } = await signInAgent();
-  const print = async () =>
-    (await callTool(token, 'start_print', { jobId: 'x', printer: 'KE', spoolId: 'y' })).text();
-  expect(await print()).toContain('may not ask for prints');
-  const change = (mayPrint: boolean) =>
-    owner.json('POST', '/api/security/agents/change', { id: agentId(), mayPrint });
-  expect((await change(true)).status).toBe(200);
-  expect(await print()).not.toContain('may not ask for prints');
-  await change(false);
-  expect(await print()).toContain('may not ask for prints');
 });
 
 test('taking access back works at once and for good', async () => {
@@ -297,6 +284,6 @@ test('notes what an agent did under its name', async () => {
   const { entries } = server.core.audit.list();
   expect(entries.slice(0, 2).map((e) => [e.agent, e.action, e.subject])).toEqual([
     ['Claude', 'spool-added', 'White'],
-    [null, 'agent-added', 'Claude may not ask for prints'],
+    [null, 'agent-added', 'Claude'],
   ]);
 });

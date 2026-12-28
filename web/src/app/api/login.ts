@@ -31,7 +31,6 @@ export type AgentAccess = {
   name: string;
   /** It has a key instead of signing in through the browser. */
   hasKey: boolean;
-  mayPrint: boolean;
   addedAt: string;
   lastUsedAt: string | null;
 };
@@ -146,13 +145,9 @@ export class Login {
     return this.post('/api/security/two-factor/off', { password });
   }
 
-  async addAgentKey(password: string, name: string, mayPrint: boolean): Promise<string> {
-    const content = { password, name, mayPrint };
+  async addAgentKey(password: string, name: string): Promise<string> {
+    const content = { password, name };
     return (await this.post<{ key: string }>('/api/security/agents', content)).key;
-  }
-
-  changeAgent(id: string, mayPrint: boolean): Promise<unknown> {
-    return this.post('/api/security/agents/change', { id, mayPrint });
   }
 
   removeAgent(id: string): Promise<unknown> {
@@ -165,8 +160,8 @@ export class Login {
   }
 
   /** Returns the address that takes the answer back to the agent. */
-  async answerAgent(query: string, allow: boolean, mayPrint: boolean): Promise<string> {
-    const content = { query, allow, mayPrint };
+  async answerAgent(query: string, allow: boolean): Promise<string> {
+    const content = { query, allow };
     return (await this.post<{ url: string }>('/api/security/agents/answer', content)).url;
   }
 

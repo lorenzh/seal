@@ -69,7 +69,7 @@ export const calibrations = sqliteTable(
   (table) => [index('calibrations_filament').on(table.filament)],
 );
 
-/** Who may use the server besides the owner, and what they may do. */
+/** Who may use the server besides the owner. */
 export const agents = sqliteTable('agents', {
   id: text().primaryKey(),
   name: text().notNull(),
@@ -77,8 +77,6 @@ export const agents = sqliteTable('agents', {
   clientId: text('client_id').unique(),
   /** Set for an agent with a key. The key itself is not stored. */
   keyHash: text('key_hash').unique(),
-  /** Whether it may ask the owner for prints. */
-  mayPrint: integer('may_print', { mode: 'boolean' }).notNull(),
   addedAt: text('added_at').notNull(),
   lastUsedAt: text('last_used_at'),
 });

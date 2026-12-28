@@ -70,8 +70,8 @@ claude mcp add --scope user --transport http slicer http://192.0.2.10:8765/mcp \
 codex mcp add slicer --url http://192.0.2.10:8765/mcp --bearer-token-env-var SLICER_KEY
 ```
 
-A new agent may not ask for prints. Tick "May ask for prints" on the Account page to allow it. The page also
-removes agents and shows what each one did.
+Agents can ask for prints, but only you can start them. The Account page removes agents and shows what each
+one did.
 
 The agent uploads models with `curl`, so it needs permission to run that. Codex also needs network
 access in its sandbox.

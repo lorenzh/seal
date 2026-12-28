@@ -1,17 +1,15 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButton } from '@spartan-ng/helm/button';
-import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { type AgentAccess, Login } from '../api/login';
-import { showError } from '../api/slicer';
 import { day } from '../ui/format';
 import { type Question, QuestionForm } from './question-form';
 
-/** The agents that have access, and what each one may do. */
+/** The agents that have access. */
 @Component({
   selector: 'app-agents-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmButton, HlmCheckbox, QuestionForm],
+  imports: [HlmButton, QuestionForm],
   template: `
     <section class="grid grid-cols-[minmax(0,1fr)] gap-3 py-5" aria-labelledby="agents">
       <div class="grid grid-cols-[minmax(0,1fr)] gap-1">
@@ -50,13 +48,6 @@ import { type Question, QuestionForm } from './question-form';
                     Remove
                   </button>
                 </div>
-                <label class="flex min-h-11 items-center gap-3">
-                  <hlm-checkbox
-                    [checked]="agent.mayPrint"
-                    (checkedChange)="change(agent, $event)"
-                  />
-                  <span>May ask for prints<span class="sr-only">, {{ agent.name }}</span></span>
-                </label>
               }
             </li>
           }
@@ -104,9 +95,7 @@ export class AgentsSection {
     button: 'Add',
     password: true,
     name: { label: 'Name', value: '' },
-    mayPrint: true,
-    run: async ({ password, name, mayPrint }) =>
-      this.key.set(await this.login.addAgentKey(password, name, mayPrint)),
+    run: async ({ password, name }) => this.key.set(await this.login.addAgentKey(password, name)),
   };
 
   protected removal({ id, name }: AgentAccess): Question {
@@ -120,11 +109,6 @@ export class AgentsSection {
   protected about({ hasKey, addedAt, lastUsedAt }: AgentAccess): string {
     const used = lastUsedAt ? `last used ${day(lastUsedAt)}` : 'not used yet';
     return `${hasKey ? 'With a key' : 'Signed in'}, added ${day(addedAt)}, ${used}`;
-  }
-
-  protected async change(agent: AgentAccess, mayPrint: boolean): Promise<void> {
-    await this.login.changeAgent(agent.id, mayPrint).catch(showError);
-    this.changed.emit();
   }
 
   protected copy(key: string): void {

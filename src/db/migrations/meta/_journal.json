@@ -22,6 +22,13 @@
       "when": 1798477322701,
       "tag": "0002_push_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798489460351,
+      "tag": "0003_agents_may_always_ask",
+      "breakpoints": true
     }
   ]
 }

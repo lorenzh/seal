@@ -479,7 +479,7 @@ test('only the owner changes the login and sees the log, not an agent and not a 
 
 test('remembers who did what', async () => {
   const owner = await ownerAt();
-  const add = { password: PASSWORD, name: 'claude', mayPrint: false };
+  const add = { password: PASSWORD, name: 'claude' };
   const { key } = (await owner.json('POST', '/api/security/agents', add)).body;
   expect(await statusWith({ Authorization: `Bearer ${key}` })).toBe(200);
   await signIn('wrong');
@@ -488,9 +488,9 @@ test('remembers who did what', async () => {
   const lines = entries.map((e: Record<string, unknown>) => [e.agent, e.action, e.subject]);
   expect(lines.slice(0, 4)).toEqual([
     [null, 'sign-in-failed', 'The password is wrong'],
-    [null, 'agent-added', 'claude may not ask for prints'],
+    [null, 'agent-added', 'claude'],
     [null, 'password-chosen', 'On the first visit'],
-    [null, 'agent-added', 'Tester may ask for prints'],
+    [null, 'agent-added', 'Tester'],
   ]);
   const next = `/api/security/audit?before=${entries[1].id}`;
   expect((await owner.json('GET', next)).body.entries).toHaveLength(2);

@@ -1,0 +1,1 @@
+ALTER TABLE `agents` DROP COLUMN `may_print`;

@@ -131,7 +131,7 @@ async function ownerBrowser() {
 test('prints only for the owner, with the code of the first answer', async () => {
   const { body: spool } = await server.api('POST', '/spools', SPOOL);
   const print = { jobId: job('1', '').id, printer: 'My Ender', spoolId: spool.id };
-  // An agent with the right to ask still cannot print, with or without a code.
+  // An agent cannot print, with or without a code.
   expect((await server.api('POST', '/prints', print)).status).toBe(403);
   expect((await server.api('POST', '/prints', { ...print, confirmationCode: 'x' })).status).toBe(
     403,

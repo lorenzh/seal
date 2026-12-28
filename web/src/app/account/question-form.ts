@@ -9,7 +9,6 @@ import {
   signal,
 } from '@angular/core';
 import { HlmButton } from '@spartan-ng/helm/button';
-import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { wasCancelled } from '../api/login';
@@ -25,21 +24,14 @@ export type Question = {
   newPassword?: boolean;
   /** Asks for a name too. */
   name?: { label: string; value: string };
-  /** Asks whether an agent may print too. */
-  mayPrint?: boolean;
-  run: (answer: {
-    password: string;
-    newPassword: string;
-    name: string;
-    mayPrint: boolean;
-  }) => Promise<unknown>;
+  run: (answer: { password: string; newPassword: string; name: string }) => Promise<unknown>;
 };
 
 /** Asks a question right where the button was, and does it. */
 @Component({
   selector: 'app-question-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmButton, HlmCheckbox, HlmInput, HlmLabel],
+  imports: [HlmButton, HlmInput, HlmLabel],
   template: `
     <form
       class="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-xl bg-muted p-4"
@@ -60,12 +52,6 @@ export type Question = {
             [value]="name.value"
           />
         </div>
-      }
-      @if (question().mayPrint) {
-        <label class="flex min-h-11 items-center gap-3">
-          <hlm-checkbox [checked]="mayPrint()" (checkedChange)="mayPrint.set($event)" />
-          May ask for prints
-        </label>
       }
       @if (question().password) {
         <input class="hidden" name="username" autocomplete="username" value="slicer" readonly />
@@ -115,7 +101,6 @@ export class QuestionForm {
   readonly question = input.required<Question>();
   /** True when it was done, false when the owner changed their mind. */
   readonly closed = output<boolean>();
-  protected readonly mayPrint = signal(false);
   protected readonly problem = signal('');
   protected readonly busy = signal(false);
 
@@ -139,7 +124,6 @@ export class QuestionForm {
         password: values('password'),
         newPassword: values('new-password'),
         name: values('name'),
-        mayPrint: this.mayPrint(),
       });
       this.closed.emit(true);
     } catch (error) {

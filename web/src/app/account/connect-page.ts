@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { HlmButton } from '@spartan-ng/helm/button';
-import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { type AgentRequest, Login } from '../api/login';
 import { errorText } from '../api/slicer';
 import { SkyStrip } from '../sky/sky-strip';
@@ -9,7 +8,7 @@ import { SkyStrip } from '../sky/sky-strip';
 @Component({
   selector: 'app-connect-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmButton, HlmCheckbox, SkyStrip],
+  imports: [HlmButton, SkyStrip],
   host: { class: 'grid h-dvh grid-cols-[minmax(0,1fr)] overflow-y-auto p-2' },
   template: `
     <main class="m-auto w-full max-w-sm overflow-hidden rounded-2xl bg-background">
@@ -29,16 +28,10 @@ import { SkyStrip } from '../sky/sky-strip';
               <dd class="font-mono wrap-anywhere">{{ returnsTo(agent) }}</dd>
             </div>
           </dl>
-          <div class="grid grid-cols-[minmax(0,1fr)] gap-1">
-            <p>
-              It can see everything here, slice models, and change profiles and spools. It cannot change
-              how you sign in, and no print starts without you.
-            </p>
-            <label class="flex min-h-11 items-center gap-3">
-              <hlm-checkbox [checked]="mayPrint()" (checkedChange)="mayPrint.set($event)" />
-              It may also ask you for prints
-            </label>
-          </div>
+          <p>
+            It can see everything here, slice models, and change profiles and spools. It can ask you for
+            prints, but none starts without you. It cannot change how you sign in.
+          </p>
           @if (problem(); as text) {
             <p role="alert" class="text-destructive">{{ text }}</p>
           }
@@ -64,7 +57,6 @@ export class ConnectPage {
   private readonly login = inject(Login);
   private readonly query = location.search.slice(1);
   protected readonly agent = signal<AgentRequest | undefined>(undefined);
-  protected readonly mayPrint = signal(false);
   protected readonly problem = signal('');
   protected readonly busy = signal(false);
 
@@ -88,7 +80,7 @@ export class ConnectPage {
     this.busy.set(true);
     this.problem.set('');
     try {
-      location.href = await this.login.answerAgent(this.query, allow, this.mayPrint());
+      location.href = await this.login.answerAgent(this.query, allow);
     } catch (error) {
       this.problem.set(errorText(error));
       this.busy.set(false);

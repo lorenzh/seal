@@ -1,7 +1,10 @@
 import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import type { AuditAction } from '../core/audit.ts';
 import type { CalibrationTest, Scale } from '../core/calibration-tests.ts';
 import type { JobRequest } from '../core/jobs.ts';
 import type { SliceResult, SliceSetup } from '../core/slice.ts';
+
+export * from './auth-schema.ts';
 
 // After a change here run `bun run db:generate` and commit the migration it writes. Never edit a
 // migration that has been deployed. Times are ISO strings, as in the API.
@@ -65,3 +68,29 @@ export const calibrations = sqliteTable(
   },
   (table) => [index('calibrations_filament').on(table.filament)],
 );
+
+/** Who may use the server besides the owner, and what they may do. */
+export const agents = sqliteTable('agents', {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  /** Set for an agent that signed in through the browser. */
+  clientId: text('client_id').unique(),
+  /** Set for an agent with a key. The key itself is not stored. */
+  keyHash: text('key_hash').unique(),
+  mayPrint: integer('may_print', { mode: 'boolean' }).notNull(),
+  addedAt: text('added_at').notNull(),
+  lastUsedAt: text('last_used_at'),
+});
+
+/** What happened, for the owner to look up. */
+export const audit = sqliteTable('audit', {
+  /** Starts with the time, so it also sorts by it. */
+  id: text().primaryKey(),
+  at: text().notNull(),
+  /** The name at that time. Null is the owner, or a stranger who could not sign in. */
+  agent: text(),
+  action: text().$type<AuditAction>().notNull(),
+  subject: text().notNull(),
+  /** How often it happened, for sign-ins that failed again and again. */
+  times: integer().notNull().default(1),
+});

@@ -1,24 +1,34 @@
-import { join } from 'node:path';
-import { Access } from './core/access.ts';
+import { Agents } from './auth/agents.ts';
+import { Owner } from './auth/owner.ts';
+import { Audit } from './core/audit.ts';
 import { RequestError } from './core/request-error.ts';
+import { openDatabase } from './db/database.ts';
 
 // Manages who may use the server, for whoever can run commands in its container.
-const USAGE = `bun src/access-cli.ts token add <name>     create a token for an agent
-bun src/access-cli.ts token list           list the tokens
-bun src/access-cli.ts token remove <name>  refuse a token from now on
-bun src/access-cli.ts reset                forget the password, second factor and passkeys`;
+const USAGE = `bun src/access-cli.ts key add <name> [--may-print]  create a key for an agent
+bun src/access-cli.ts key list                      list the agents
+bun src/access-cli.ts key remove <name>             refuse an agent from now on
+bun src/access-cli.ts reset                         forget the password, second factor and passkeys`;
 
-const access = new Access(join(Bun.env.SLICER_DATA ?? 'data', 'access.json'));
-const [area, action, name = ''] = Bun.argv.slice(2);
+const db = await openDatabase(Bun.env.SLICER_DATA ?? 'data');
+const audit = new Audit(db);
+const agents = new Agents(db, audit);
+const args = Bun.argv.slice(2);
+const mayPrint = args.includes('--may-print');
+const [area, action, name = ''] = args.filter((arg) => arg !== '--may-print');
 
 try {
-  if (area === 'token' && action === 'add') console.log(await access.addToken(name));
-  else if (area === 'token' && action === 'list') {
-    for (const token of (await access.security()).tokens)
-      console.log(`${token.addedAt}  ${token.name}`);
-  } else if (area === 'token' && action === 'remove') await access.removeToken(name);
-  else if (area === 'reset') {
-    await access.reset();
+  if (area === 'key' && action === 'add') console.log(agents.addKey(name, mayPrint));
+  else if (area === 'key' && action === 'list') {
+    for (const agent of agents.list()) {
+      console.log(`${agent.addedAt}  ${agent.name}${agent.mayPrint ? ', may print' : ''}`);
+    }
+  } else if (area === 'key' && action === 'remove') {
+    const agent = agents.list().find((entry) => entry.name === name);
+    if (!agent) throw new RequestError(`There is no agent named "${name}"`);
+    agents.remove(agent.id);
+  } else if (area === 'reset') {
+    new Owner(db, audit, '').reset();
     console.log('Restart the server. Its log shows the code to choose a new password.');
   } else {
     console.error(USAGE);

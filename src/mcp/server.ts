@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { ForbiddenError } from '../core/actor.ts';
 import { CALIBRATION_TESTS } from '../core/calibration-tests.ts';
 import type { Core } from '../core/core.ts';
 import type { Job } from '../core/jobs.ts';
@@ -313,7 +314,9 @@ async function answer(call: () => unknown) {
     const text = JSON.stringify(await call(), null, 2);
     return { content: [{ type: 'text' as const, text }] };
   } catch (error) {
-    const expected = [RequestError, OrcaError, PrinterError].some((type) => error instanceof type);
+    const expected = [RequestError, ForbiddenError, OrcaError, PrinterError].some(
+      (type) => error instanceof type,
+    );
     if (!expected) console.error(error);
     const text = expected ? (error as Error).message : 'The server failed. See its log';
     return { content: [{ type: 'text' as const, text }], isError: true };

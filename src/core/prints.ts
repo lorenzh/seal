@@ -1,3 +1,5 @@
+import { requirePrintRight } from './actor.ts';
+import type { Audit } from './audit.ts';
 import type { Jobs } from './jobs.ts';
 import type { Printers } from './printers.ts';
 import type { Profiles } from './profiles.ts';
@@ -31,9 +33,11 @@ export class Prints {
     private readonly printers: Printers,
     private readonly profiles: Profiles,
     private readonly spools: Spools,
+    private readonly audit: Audit,
   ) {}
 
   async prepare(request: PrintRequest): Promise<PrintPlan> {
+    requirePrintRight();
     const { job, printer, spool } = await this.check(request);
     const { result } = job;
     const confirmationCode = crypto.randomUUID().slice(0, 8);
@@ -56,7 +60,8 @@ export class Prints {
   }
 
   /** One start at a time, so that two calls cannot both find the printer ready. */
-  start(request: PrintRequest, confirmationCode: string): Promise<StartedPrint> {
+  async start(request: PrintRequest, confirmationCode: string): Promise<StartedPrint> {
+    requirePrintRight();
     const result = this.lastStart.then(() => this.run(request, confirmationCode));
     this.lastStart = result.catch(() => undefined);
     return result;
@@ -75,6 +80,7 @@ export class Prints {
 
     const file = printerFileName(job.modelName, job.id);
     await printer.connection.print(await this.jobs.gcodeFile(job.id), file);
+    this.audit.add('print-started', `${job.modelName} on ${printer.name}`);
     const used = await this.spools.subtract(spool.id, job.id, job.result.filamentGrams);
     return { started: true, printer: printer.name, file, spool: used };
   }

@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { Access } from '../src/core/access.ts';
+import { openLogin } from '../src/auth/open.ts';
 import { openCore } from '../src/core/core.ts';
 import { createFetchHandler } from '../src/http.ts';
 import type { Printer } from '../src/printer/creality.ts';
@@ -18,9 +18,11 @@ export async function connect(
   webDir?: string,
 ) {
   const core = await openCore(orcaHome, dataDir, openPrinter);
-  const access = new Access(join(dataDir, 'access.json'), 0);
-  const token = await access.addToken(crypto.randomUUID());
-  const handle = createFetchHandler(core, access, [URL_BASE, PUBLIC_URL], webDir);
+  const login = await openLogin(core, dataDir, 0);
+  // Some tests open the same data again.
+  const { length } = login.agents.list();
+  const token = login.agents.addKey(length ? `Tester ${length + 1}` : 'Tester', true);
+  const handle = createFetchHandler(login, [URL_BASE, PUBLIC_URL], webDir);
   /** Sends a request as nobody, with no login of any kind. */
   const anonymous = (path: string, init: RequestInit = {}) => {
     const headers = new Headers(init.headers);
@@ -69,5 +71,5 @@ export async function connect(
     return { status: response.status, body: JSON.parse(await response.text()) };
   };
 
-  return { client, core, access, anonymous, request, call, upload, api };
+  return { client, ...login, anonymous, request, call, upload, api };
 }

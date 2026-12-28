@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PLATES, type Plate } from '../orca/plates.ts';
 import { type Printer, PrinterError, type PrinterStatus } from '../printer/creality.ts';
+import type { Audit } from './audit.ts';
 import { writeJson } from './json-file.ts';
 import { RequestError } from './request-error.ts';
 
@@ -37,6 +38,7 @@ export class Printers {
   constructor(
     private readonly file: string,
     private readonly open: (host: string) => Printer,
+    private readonly audit: Audit,
   ) {}
 
   async list(): Promise<PrinterOverview[]> {
@@ -102,6 +104,7 @@ export class Printers {
       this.file,
       configs.map((printer) => (printer.name === name ? { ...printer, plate } : printer)),
     );
+    this.audit.add('plate-changed', `${name}: ${plate}`);
   }
 
   /** The plate on the printer with this machine profile, if all such printers have the same one. */

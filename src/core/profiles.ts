@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { readWithOrca, type SettingValue } from '../orca/cli.ts';
 import { OrcaDataDir, PROFILE_VERSION, type ProfileKind, SYSTEM_SUFFIX } from '../orca/data-dir.ts';
 import type { SystemProfiles } from '../orca/system-profiles.ts';
+import type { Audit } from './audit.ts';
 import type { Commit, GitRepository } from './git.ts';
 import { RequestError } from './request-error.ts';
 
@@ -55,6 +56,7 @@ export class Profiles {
     private readonly orcaHome: string,
     private readonly repository: GitRepository,
     private readonly system: SystemProfiles,
+    private readonly audit: Audit,
   ) {}
 
   async list(
@@ -199,6 +201,7 @@ export class Profiles {
       else await Bun.write(file, previousText);
       throw error;
     }
+    this.audit.add('profile-saved', `${name}: ${reason.trim()}`);
     return this.read(kind, name);
   }
 

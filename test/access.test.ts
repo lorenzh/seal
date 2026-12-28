@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from 'bun:test';
-import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Access } from '../src/core/access.ts';
-import { totpCode, totpStep } from '../src/core/totp.ts';
+import { openLogin } from '../src/auth/open.ts';
 import type { SystemProfileIndex } from '../src/orca/system-profiles.ts';
-import { connect, PUBLIC_URL } from './client.ts';
+import { Browser } from './browser.ts';
+import { connect, PUBLIC_URL, URL_BASE } from './client.ts';
 import { FakePasskey } from './fake-passkey.ts';
+import { codeNow } from './totp.ts';
 
 const INDEX: SystemProfileIndex = {
   profiles: [],
@@ -14,6 +15,7 @@ const INDEX: SystemProfileIndex = {
 };
 const PASSWORD = 'correct horse battery';
 const DAY_MS = 24 * 60 * 60 * 1000;
+const STEP_MS = 30_000;
 
 let dir: string;
 let server: Awaited<ReturnType<typeof connect>>;
@@ -28,21 +30,29 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-const session = (content: object, headers: Record<string, string> = {}, path = '') =>
-  server.anonymous(`/api/session${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify(content),
+const newBrowser = (origin = URL_BASE) => new Browser(server.anonymous, origin);
+const later = (ms: number) => setSystemTime(new Date(Date.now() + ms));
+/** The owner's browser after choosing the password. */
+async function ownerAt(origin = URL_BASE) {
+  const browser = newBrowser(origin);
+  const { setupCode } = server.owner;
+  const answer = await browser.json('POST', '/api/session/setup', {
+    setupCode,
+    password: PASSWORD,
   });
-const setUp = (setupCode = server.access.setupCode, password = PASSWORD) =>
-  session({ setupCode, password }, {}, '/setup');
-const cookieOf = (response: Response) =>
-  (response.headers.get('Set-Cookie') ?? '').split(';')[0] ?? '';
+  expect(answer).toEqual({ status: 200, body: { state: 'signed-in' } });
+  return browser;
+}
+const signIn = async (password: string, code?: string, browser = newBrowser()) => ({
+  ...(await browser.json('POST', '/api/session', { password, ...(code && { code }) })),
+  browser,
+  signedIn: (await browser.fetch('GET', '/api/spools')).status === 200,
+});
 const statusWith = async (headers: Record<string, string>, path = '/api/spools') =>
   (await server.anonymous(path, { headers })).status;
 
 test('answers nothing private without a login', async () => {
-  await setUp();
+  await ownerAt();
   const id = crypto.randomUUID();
   const requests: [string, string][] = [
     ['GET', '/api/printers'],
@@ -66,7 +76,6 @@ test('answers nothing private without a login', async () => {
   }
   // The page itself holds nothing private, and it shows the login.
   expect((await server.anonymous(`/jobs/${id}`)).status).toBe(200);
-  expect((await server.anonymous('/.well-known/oauth-protected-resource')).status).toBe(404);
 });
 
 test('does not serve private data under another spelling of a path', async () => {
@@ -77,81 +86,161 @@ test('does not serve private data under another spelling of a path', async () =>
   }
 });
 
+test('keeps everything of Better Auth closed that nobody needs', async () => {
+  const owner = await ownerAt(PUBLIC_URL);
+  const { cookieHeader } = owner;
+  const paths = [
+    '/sign-up/email',
+    '/sign-in/email',
+    '/two-factor/disable',
+    '/passkey/delete-passkey',
+    '/oauth2/register',
+    '/oauth2/create-client',
+    '/oauth2/consent',
+    '/admin/oauth2/create-client',
+    '/change-password',
+    '/delete-user',
+    '/token',
+    '/oauth2/authorize/',
+    '/../auth/sign-in/email',
+  ];
+  for (const path of paths) {
+    const stranger = await newBrowser(PUBLIC_URL).fetch('POST', `/api/auth${path}`, {});
+    expect([path, stranger.status]).toEqual([path, 401]);
+    const signedIn = await owner.fetch('POST', `/api/auth${path}`, {});
+    expect([path, signedIn.status]).toEqual([path, 404]);
+  }
+  expect(owner.cookieHeader).toBe(cookieHeader);
+});
+
 test('lets only the reader of the log choose the first password', async () => {
-  const state = async (headers = {}) =>
-    ((await (await server.anonymous('/api/session', { headers })).json()) as { state: string })
-      .state;
+  const browser = newBrowser();
+  const state = async () => (await browser.json('GET', '/api/session')).body.state;
+  const setUp = async (setupCode: string, password: string) =>
+    (await browser.json('POST', '/api/session/setup', { setupCode, password })).status;
+  const { setupCode } = server.owner;
   expect(await state()).toBe('new');
-  expect((await setUp('guess')).status).toBe(400);
-  expect((await setUp(undefined, 'short')).status).toBe(400);
+  expect(await setUp('guess', PASSWORD)).toBe(400);
+  expect(await setUp(setupCode, 'short')).toBe(400);
   expect(await state()).toBe('new');
 
-  const cookie = cookieOf(await setUp());
+  const owner = await ownerAt();
   expect(await state()).toBe('signed-out');
-  expect(await state({ Cookie: cookie })).toBe('signed-in');
+  expect((await owner.json('GET', '/api/session')).body.state).toBe('signed-in');
 
   // The code is worth nothing once there is a password.
-  const again = await setUp(undefined, 'another password');
-  expect(again.status).toBe(400);
-  expect((await session({ password: 'another password' })).status).toBe(400);
+  expect(await setUp(setupCode, 'another password')).toBe(400);
+  expect((await signIn('another password')).signedIn).toBe(false);
+});
+
+test('two people cannot both choose the first password', async () => {
+  const { setupCode } = server.owner;
+  const answers = await Promise.all(
+    [PASSWORD, 'another password'].map((password) =>
+      newBrowser().json('POST', '/api/session/setup', { setupCode, password }),
+    ),
+  );
+  expect(answers.map(({ status }) => status).sort()).toEqual([200, 400]);
 });
 
 test('signs in and out', async () => {
-  await setUp();
-  const wrong = await session({ password: `${PASSWORD}!` });
-  expect([wrong.status, wrong.headers.get('Set-Cookie')]).toEqual([400, null]);
+  await ownerAt();
+  const wrong = await signIn(`${PASSWORD}!`);
+  expect([wrong.status, wrong.signedIn, wrong.browser.cookies.size]).toEqual([400, false, 0]);
 
-  const [phone, laptop] = [
-    cookieOf(await session({ password: PASSWORD })),
-    cookieOf(await session({ password: PASSWORD })),
-  ];
-  expect(await statusWith({ Cookie: phone })).toBe(200);
-  await server.anonymous('/api/session', { method: 'DELETE', headers: { Cookie: phone } });
-  expect(await statusWith({ Cookie: phone })).toBe(401);
-  expect(await statusWith({ Cookie: laptop })).toBe(200);
+  const [phone, laptop] = [await signIn(PASSWORD), await signIn(PASSWORD)];
+  expect([phone.signedIn, laptop.signedIn]).toEqual([true, true]);
+  const { cookieHeader } = phone.browser;
+  await phone.browser.fetch('DELETE', '/api/session');
+  // The old cookie is dead, not only gone from the browser.
+  expect(await statusWith({ Cookie: cookieHeader })).toBe(401);
+  expect((await laptop.browser.fetch('GET', '/api/spools')).status).toBe(200);
 
-  await server.access.reset();
-  expect(await statusWith({ Cookie: laptop })).toBe(401);
+  server.owner.reset();
+  expect((await laptop.browser.fetch('GET', '/api/spools')).status).toBe(401);
+  expect((await signIn(PASSWORD)).signedIn).toBe(false);
 });
 
 test('protects the cookie, and sends it only over HTTPS on an HTTPS address', async () => {
-  const home = (await setUp()).headers.get('Set-Cookie');
-  expect(home).toContain('HttpOnly; SameSite=Lax');
+  await ownerAt();
+  const cookieAt = async (origin: string) => {
+    const response = await newBrowser(origin).fetch('POST', '/api/session', { password: PASSWORD });
+    return response.headers.getSetCookie().find((cookie) => cookie.includes('session_token')) ?? '';
+  };
+  const [home, away] = [await cookieAt(URL_BASE), await cookieAt(PUBLIC_URL)];
+  for (const cookie of [home, away]) {
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie).toContain('SameSite=Lax');
+  }
   expect(home).not.toContain('Secure');
-  const away = await session({ password: PASSWORD }, { Host: new URL(PUBLIC_URL).host });
-  expect(away.headers.get('Set-Cookie')).toContain('HttpOnly; SameSite=Lax; Secure');
+  expect(away).toStartWith('__Secure-slicer.session_token=');
+  expect(away).toContain('Secure;');
 });
 
 test('a login does not work from another website', async () => {
-  const Cookie = cookieOf(await setUp());
+  const { cookieHeader: Cookie } = await ownerAt();
   expect(await statusWith({ Cookie, Origin: 'https://evil.example' })).toBe(403);
-  expect((await session({ password: PASSWORD }, { Origin: 'https://evil.example' })).status).toBe(
-    403,
+  const response = await newBrowser().fetch(
+    'POST',
+    '/api/session',
+    { password: PASSWORD },
+    { Origin: 'https://evil.example' },
   );
+  expect(response.status).toBe(403);
+});
+
+test('does not believe a changed cookie', async () => {
+  const owner = await ownerAt();
+  const [name = '', value = ''] = [...owner.cookies][0] ?? [];
+  expect(await statusWith({ Cookie: `${name}=${value}` })).toBe(200);
+  const [token = '', signature = ''] = decodeURIComponent(value).split('.');
+  for (const forged of [token, `${token}.`, `${token}x.${signature}`, `.${signature}`]) {
+    expect(await statusWith({ Cookie: `${name}=${encodeURIComponent(forged)}` })).toBe(401);
+  }
 });
 
 test('forgets browsers that stay away, and keeps the ones in use', async () => {
-  const Cookie = cookieOf(await setUp());
-  const start = Date.now();
-  setSystemTime(new Date(start + 20 * DAY_MS));
-  expect(await statusWith({ Cookie })).toBe(200);
-  setSystemTime(new Date(start + 45 * DAY_MS));
-  expect(await statusWith({ Cookie })).toBe(200);
-  setSystemTime(new Date(start + 80 * DAY_MS));
-  expect(await statusWith({ Cookie })).toBe(401);
+  const owner = await ownerAt();
+  later(20 * DAY_MS);
+  // Opening the page makes it last longer.
+  const response = await owner.fetch('GET', '/api/session');
+  expect(response.headers.get('Set-Cookie')).toContain('session_token');
+  later(25 * DAY_MS);
+  expect((await owner.fetch('GET', '/api/spools')).status).toBe(200);
+  later(35 * DAY_MS);
+  expect((await owner.fetch('GET', '/api/spools')).status).toBe(401);
 });
 
-test('gives each agent a token that can be taken back', async () => {
-  const claude = await server.access.addToken('claude');
-  const codex = await server.access.addToken('codex');
-  await expect(server.access.addToken('codex')).rejects.toThrow('already');
+test('gives each agent a key that can be taken back', async () => {
+  const { agents } = server;
+  const [claude, codex] = [agents.addKey('claude'), agents.addKey('codex')];
+  expect(() => agents.addKey('codex')).toThrow('already');
   expect(await statusWith({ Authorization: `Bearer ${claude}` })).toBe(200);
   expect(await statusWith({ Authorization: `Bearer ${claude}x` })).toBe(401);
 
-  await server.access.removeToken('claude');
+  agents.remove(agents.list().find(({ name }) => name === 'claude')?.id ?? '');
   expect(await statusWith({ Authorization: `Bearer ${claude}` })).toBe(401);
   expect(await statusWith({ Authorization: `Bearer ${codex}` })).toBe(200);
-  await expect(server.access.removeToken('claude')).rejects.toThrow('no token');
+});
+
+test('an agent starts prints only with that right, and a change works at once', async () => {
+  const { agents } = server;
+  const Authorization = `Bearer ${agents.addKey('claude')}`;
+  const print = async () => {
+    const response = await server.anonymous('/api/prints', {
+      method: 'POST',
+      headers: { Authorization, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jobId: 'x', printer: 'KE', spoolId: 'y', confirmationCode: 'z' }),
+    });
+    return response.status;
+  };
+  expect(await print()).toBe(403);
+  const id = agents.list().find(({ name }) => name === 'claude')?.id ?? '';
+  agents.change(id, true);
+  // Now it fails because this print does not exist.
+  expect(await print()).toBe(400);
+  agents.change(id, false);
+  expect(await print()).toBe(403);
 });
 
 test('a link from an agent opens one path for an hour', async () => {
@@ -171,16 +260,24 @@ test('a link from an agent opens one path for an hour', async () => {
   expect(longer).not.toBe(search);
   expect((await upload(`${pathname}${longer}`)).status).toBe(401);
 
-  setSystemTime(new Date(Date.now() + 61 * 60 * 1000));
+  later(61 * 60 * 1000);
   expect((await upload(`${pathname}${search}`)).status).toBe(401);
 });
 
-test('slows down guessing and stores no secret as text', async () => {
-  const slow = new Access(join(dir, 'slow.json'), 200);
-  await slow.setUp(slow.setupCode, PASSWORD);
+test('the links of an agent end with its access', async () => {
+  const { command } = await server.call('get_upload_command', {});
+  const { pathname, search } = new URL(/'(.+)'$/.exec(command)?.[1] ?? '');
+  server.agents.remove(server.agents.list()[0]?.id ?? '');
+  const response = await server.anonymous(`${pathname}${search}`, { method: 'POST', body: 'x' });
+  expect(response.status).toBe(401);
+});
+
+test('slows down guessing', async () => {
+  const { owner } = await openLogin(server.core, join(dir, 'data'), 200);
+  await owner.setUp(URL_BASE, owner.setupCode, PASSWORD);
   const started = performance.now();
   const guesses = await Promise.allSettled(
-    Array.from({ length: 8 }, (_, i) => slow.signIn(`guess ${i}`)),
+    Array.from({ length: 8 }, (_, i) => owner.signIn(URL_BASE, `guess ${i}`)),
   );
   const reasons = guesses.map((guess) =>
     guess.status === 'rejected' ? guess.reason.name : 'signed in',
@@ -188,198 +285,195 @@ test('slows down guessing and stores no secret as text', async () => {
   expect(reasons.filter((name) => name === 'RequestError')).toHaveLength(5);
   expect(reasons.filter((name) => name === 'BusyError')).toHaveLength(3);
   expect(performance.now() - started).toBeGreaterThan(1_000);
-  const opened = await slow.signIn(PASSWORD);
-  if (opened === 'code-needed') throw new Error('There is no second factor');
-
-  const token = await slow.addToken('claude');
-  const text = await Bun.file(join(dir, 'slow.json')).text();
-  for (const secret of [PASSWORD, opened.session, token, slow.setupCode])
-    expect(text).not.toContain(secret);
-  expect((await stat(join(dir, 'slow.json'))).mode & 0o777).toBe(0o600);
+  expect(await owner.signIn(URL_BASE, PASSWORD)).toHaveProperty('cookies');
+  // One entry, not five.
+  const failed = server.core.audit.list().entries.filter((e) => e.action === 'sign-in-failed');
+  expect(failed.map(({ times }) => times)).toEqual([5]);
 });
 
-test('reads no large login', async () => {
-  const response = await session({ password: 'x'.repeat(20_000) });
-  expect(response.status).toBe(400);
-});
-
-/** Sends JSON as the signed-in owner. */
-const asOwner = async (Cookie: string, path: string, content: object, origin?: string) => {
-  const response = await server.anonymous(`/api${path}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Cookie,
-      ...(origin && { Host: new URL(origin).host, Origin: origin }),
-    },
-    body: JSON.stringify(content),
-  });
-  return { response, status: response.status, body: JSON.parse(await response.text()) };
-};
-const STEP_MS = 30_000;
-const codeNow = (secret: string) => totpCode(secret, Math.floor(Date.now() / STEP_MS));
-
-test('makes the codes of RFC 6238', () => {
-  const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
-  // The RFC lists 8 digits, apps show the last 6.
-  for (const [seconds, code] of [
-    [59, '287082'],
-    [1111111109, '081804'],
-    [20000000000, '353130'],
-  ] as const) {
-    setSystemTime(new Date(seconds * 1000));
-    expect(totpCode(secret, Math.floor(seconds / 30))).toBe(code);
-    expect(totpStep(secret, code)).toBe(Math.floor(seconds / 30));
-    setSystemTime(new Date((seconds + 90) * 1000));
-    expect(totpStep(secret, code)).toBeUndefined();
+test('stores no password, key or authenticator secret as text', async () => {
+  const { secret, recoveryCodes } = await turnOnTwoFactor();
+  const key = server.agents.addKey('claude');
+  const secrets = [PASSWORD, key, secret, server.owner.setupCode, ...recoveryCodes];
+  const files = (await readdir(join(dir, 'data'))).filter((name) => /slicer\.db|secret/.test(name));
+  expect(files).toContain('auth-secret');
+  for (const name of files) {
+    const file = join(dir, 'data', name);
+    const text = Buffer.from(await Bun.file(file).arrayBuffer()).toString('latin1');
+    for (const value of secrets) expect([name, text.includes(value)]).toEqual([name, false]);
+    expect([name, (await stat(file)).mode & 0o077]).toEqual([name, 0]);
   }
 });
 
-async function turnOnTwoFactor() {
-  const Cookie = cookieOf(await setUp());
-  expect((await asOwner(Cookie, '/security/two-factor', { password: 'wrong' })).status).toBe(400);
-  const { secret, address } = (
-    await asOwner(Cookie, '/security/two-factor', { password: PASSWORD })
-  ).body;
+test('reads no large login', async () => {
+  expect((await signIn('x'.repeat(20_000))).status).toBe(400);
+  const token = await newBrowser(PUBLIC_URL).fetch('POST', '/api/auth/oauth2/token', {
+    code: 'x'.repeat(20_000),
+  });
+  expect(token.status).toBe(400);
+});
+
+async function turnOnTwoFactor(origin = URL_BASE) {
+  const owner = await ownerAt(origin);
+  const prepare = (password: string) =>
+    owner.json('POST', '/api/security/two-factor', { password });
+  expect((await prepare('wrong')).status).toBe(400);
+  const { secret, address } = (await prepare(PASSWORD)).body;
   expect(address).toContain(`secret=${secret}`);
   // Showing the secret changes nothing yet.
-  expect((await session({ password: PASSWORD })).headers.get('Set-Cookie')).toBeTruthy();
-  const confirmed = await asOwner(Cookie, '/security/two-factor/confirm', {
-    code: codeNow(secret),
-  });
-  return { Cookie, secret, recoveryCodes: confirmed.body.recoveryCodes as string[] };
+  expect((await signIn(PASSWORD)).signedIn).toBe(true);
+  const confirm = (code: string) =>
+    owner.json('POST', '/api/security/two-factor/confirm', { code });
+  expect((await confirm('000000')).status).toBe(400);
+  const { status, body } = await confirm(codeNow(secret));
+  expect(status).toBe(200);
+  return { owner, secret: secret as string, recoveryCodes: body.recoveryCodes as string[] };
 }
 
 test('asks for a code once the second factor is on, and takes each code once', async () => {
-  const { Cookie, secret, recoveryCodes } = await turnOnTwoFactor();
-  const missing = await session({ password: PASSWORD });
-  expect([await missing.json(), missing.headers.get('Set-Cookie')]).toEqual([
-    { state: 'code-needed' },
-    null,
-  ]);
+  const { owner, secret, recoveryCodes } = await turnOnTwoFactor();
+  const missing = await signIn(PASSWORD);
+  expect([missing.body, missing.browser.cookies.size]).toEqual([{ state: 'code-needed' }, 0]);
   // A wrong password does not tell that a code is needed.
-  expect((await session({ password: 'wrong', code: codeNow(secret) })).status).toBe(400);
+  expect((await signIn('wrong', codeNow(secret))).status).toBe(400);
   // The code that turned it on is used up.
-  expect((await session({ password: PASSWORD, code: codeNow(secret) })).status).toBe(400);
+  expect((await signIn(PASSWORD, codeNow(secret))).signedIn).toBe(false);
 
-  setSystemTime(new Date(Date.now() + STEP_MS));
+  later(STEP_MS);
   const code = codeNow(secret);
-  expect((await session({ password: PASSWORD, code })).status).toBe(200);
-  expect((await session({ password: PASSWORD, code })).status).toBe(400);
+  expect((await signIn(PASSWORD, code)).signedIn).toBe(true);
+  expect((await signIn(PASSWORD, code)).signedIn).toBe(false);
 
   const [recovery = ''] = recoveryCodes;
   expect(recoveryCodes).toHaveLength(8);
-  expect((await session({ password: PASSWORD, code: recovery.toLowerCase() })).status).toBe(200);
-  expect((await session({ password: PASSWORD, code: recovery })).status).toBe(400);
-  expect((await server.access.security()).recoveryCodesLeft).toBe(7);
+  expect((await signIn(PASSWORD, recovery.toLowerCase())).signedIn).toBe(true);
+  expect((await signIn(PASSWORD, recovery)).signedIn).toBe(false);
+  expect((await owner.json('GET', '/api/security')).body.recoveryCodesLeft).toBe(7);
 
-  expect((await asOwner(Cookie, '/security/two-factor/off', { password: 'wrong' })).status).toBe(
-    400,
-  );
-  expect((await asOwner(Cookie, '/security/two-factor/off', { password: PASSWORD })).status).toBe(
-    200,
-  );
-  expect((await session({ password: PASSWORD })).headers.get('Set-Cookie')).toBeTruthy();
+  const turnOff = async (password: string) =>
+    (await owner.json('POST', '/api/security/two-factor/off', { password })).status;
+  expect(await turnOff('wrong')).toBe(400);
+  expect((await signIn(PASSWORD)).signedIn).toBe(false);
+  expect(await turnOff(PASSWORD)).toBe(200);
+  expect((await signIn(PASSWORD)).signedIn).toBe(true);
 });
 
-test('blocks codes after five wrong ones, even right ones, and longer each time', async () => {
+test('blocks codes after five wrong ones, even right ones, for a while', async () => {
   const { secret } = await turnOnTwoFactor();
-  setSystemTime(new Date(Date.now() + STEP_MS));
-  const tryCode = async (code: string) => (await session({ password: PASSWORD, code })).status;
-  for (let i = 0; i < 5; i++) expect(await tryCode('abcdef')).toBe(400);
-  expect(await tryCode(codeNow(secret))).toBe(400);
-  setSystemTime(new Date(Date.now() + 31_000));
-  expect(await tryCode('abcdef')).toBe(400);
-  setSystemTime(new Date(Date.now() + 31_000));
-  expect(await tryCode(codeNow(secret))).toBe(400);
-  setSystemTime(new Date(Date.now() + 31_000));
-  expect(await tryCode(codeNow(secret))).toBe(200);
+  later(STEP_MS);
+  for (let i = 0; i < 5; i++) expect((await signIn(PASSWORD, `00000${i}`)).status).toBe(400);
+  expect((await signIn(PASSWORD, codeNow(secret))).signedIn).toBe(false);
+  later(16 * 60 * 1000);
+  expect((await signIn(PASSWORD, codeNow(secret))).signedIn).toBe(true);
 });
 
-const PUBLIC = { Host: new URL(PUBLIC_URL).host, Origin: PUBLIC_URL };
-async function addPasskey(Cookie: string, passkey: FakePasskey) {
-  const { body } = await asOwner(
-    Cookie,
-    '/security/passkeys/options',
-    { password: PASSWORD },
-    PUBLIC_URL,
-  );
+async function addPasskey(owner: Browser, passkey: FakePasskey) {
+  const { body } = await owner.json('POST', '/api/security/passkeys/options', {
+    password: PASSWORD,
+  });
   const response = passkey.register(body.challenge);
-  const content = { response, name: 'Phone' };
-  return (await asOwner(Cookie, '/security/passkeys', content, PUBLIC_URL)).status;
+  return (await owner.json('POST', '/api/security/passkeys', { response, name: 'Phone' })).status;
 }
 async function passkeySignIn(answer: (challenge: string) => object) {
-  const options = await session({}, PUBLIC, '/passkey/options');
-  const { challenge } = (await options.json()) as { challenge: string };
-  return session({ response: answer(challenge) }, PUBLIC, '/passkey');
+  const browser = newBrowser(PUBLIC_URL);
+  const { body } = await browser.json('POST', '/api/session/passkey/options', {});
+  const response = answer(body.challenge);
+  const { status } = await browser.json('POST', '/api/session/passkey', { response });
+  const signedIn = (await browser.fetch('GET', '/api/spools')).status === 200;
+  return { status, signedIn, response, browser };
 }
 
 test('signs in with a passkey, without password and code', async () => {
-  const { Cookie } = await turnOnTwoFactor();
+  const { owner } = await turnOnTwoFactor(PUBLIC_URL);
   const [phone, laptop] = [new FakePasskey(PUBLIC_URL), new FakePasskey(PUBLIC_URL)];
-  expect(await addPasskey(Cookie, phone)).toBe(200);
-  expect(await addPasskey(Cookie, laptop)).toBe(200);
+  expect(await addPasskey(owner, phone)).toBe(200);
+  expect(await addPasskey(owner, laptop)).toBe(200);
 
-  let used: object = {};
-  const response = await passkeySignIn((challenge) => (used = phone.signIn(challenge)));
-  expect(response.headers.get('Set-Cookie')).toContain('Secure');
-  expect(await statusWith({ Cookie: cookieOf(response) })).toBe(200);
+  const used = await passkeySignIn((challenge) => phone.signIn(challenge));
+  expect([used.status, used.signedIn]).toEqual([200, true]);
   // The same answer again, and an answer to a question that was never asked.
-  expect((await session({ response: used }, PUBLIC, '/passkey')).status).toBe(400);
-  expect((await passkeySignIn(() => phone.signIn('bWFkZS11cA'))).status).toBe(400);
+  const { response } = used;
+  expect((await used.browser.json('POST', '/api/session/passkey', { response })).status).toBe(400);
+  expect((await passkeySignIn(() => response)).signedIn).toBe(false);
+  expect((await passkeySignIn(() => phone.signIn('bWFkZS11cA'))).signedIn).toBe(false);
 
-  const id = phone.id.toString('base64url');
-  const remove = (password: string) =>
-    asOwner(Cookie, '/security/passkeys/remove', { id, password });
-  expect((await remove('wrong')).status).toBe(400);
-  expect((await remove(PASSWORD)).status).toBe(200);
-  expect((await passkeySignIn((challenge) => phone.signIn(challenge))).status).toBe(400);
-  expect((await passkeySignIn((challenge) => laptop.signIn(challenge))).status).toBe(200);
+  const { passkeys } = (await owner.json('GET', '/api/security')).body;
+  expect(passkeys).toHaveLength(2);
+  const remove = async (password: string) =>
+    (await owner.json('POST', '/api/security/passkeys/remove', { id: passkeys[0].id, password }))
+      .status;
+  expect(await remove('wrong')).toBe(400);
+  expect(await remove(PASSWORD)).toBe(200);
+  expect((await passkeySignIn((challenge) => phone.signIn(challenge))).signedIn).toBe(false);
+  expect((await passkeySignIn((challenge) => laptop.signIn(challenge))).signedIn).toBe(true);
 });
 
 test('refuses passkeys of other sites, other keys and unchecked users', async () => {
-  const Cookie = cookieOf(await setUp());
+  const owner = await ownerAt(PUBLIC_URL);
   const mine = new FakePasskey(PUBLIC_URL);
-  expect(await addPasskey(Cookie, mine)).toBe(200);
-  expect(await addPasskey(Cookie, new FakePasskey('https://evil.example'))).toBe(400);
-  expect(await addPasskey(Cookie, new FakePasskey(PUBLIC_URL, false))).toBe(400);
-  expect((await server.access.security()).passkeys).toHaveLength(1);
+  expect(await addPasskey(owner, mine)).toBe(200);
+  expect(await addPasskey(owner, new FakePasskey('https://evil.example'))).toBe(400);
+  expect(await addPasskey(owner, new FakePasskey(PUBLIC_URL, false))).toBe(400);
+  expect((await owner.json('GET', '/api/security')).body.passkeys).toHaveLength(1);
 
   // Signs with another key under the id of mine.
+  const id = mine.id.toString('base64url');
   const forged = (challenge: string) => ({
     ...new FakePasskey(PUBLIC_URL).signIn(challenge),
-    id: mine.id.toString('base64url'),
-    rawId: mine.id.toString('base64url'),
+    ...{ id, rawId: id },
   });
-  expect((await passkeySignIn(forged)).status).toBe(400);
+  expect((await passkeySignIn(forged)).signedIn).toBe(false);
 
   // A question for adding a passkey cannot be used to sign in.
-  const { body } = await asOwner(
-    Cookie,
-    '/security/passkeys/options',
-    { password: PASSWORD },
-    PUBLIC_URL,
-  );
-  expect((await passkeySignIn(() => mine.signIn(body.challenge))).status).toBe(400);
+  const { body } = await owner.json('POST', '/api/security/passkeys/options', {
+    password: PASSWORD,
+  });
+  const response = mine.signIn(body.challenge);
+  expect((await owner.json('POST', '/api/session/passkey', { response })).status).toBe(400);
   // Without HTTPS there are no passkeys.
-  expect((await session({}, {}, '/passkey/options')).status).toBe(400);
+  expect((await newBrowser().json('POST', '/api/session/passkey/options', {})).status).toBe(400);
 });
 
-test('only the owner changes the login, not an agent and not a stranger', async () => {
-  await setUp();
+test('only the owner changes the login and sees the log, not an agent and not a stranger', async () => {
+  await ownerAt();
   const paths: [string, string][] = [
     ['GET', ''],
+    ['GET', '/audit'],
     ['POST', '/two-factor'],
     ['POST', '/two-factor/confirm'],
     ['POST', '/two-factor/off'],
     ['POST', '/passkeys/options'],
     ['POST', '/passkeys'],
     ['POST', '/passkeys/remove'],
+    ['POST', '/agents'],
+    ['POST', '/agents/change'],
+    ['POST', '/agents/remove'],
+    ['POST', '/agents/request'],
+    ['POST', '/agents/answer'],
   ];
   for (const [method, path] of paths) {
-    // `request` sends the token of an agent.
+    // `request` sends the key of an agent.
     const agent = await server.request(`/api/security${path}`, { method });
     const stranger = await server.anonymous(`/api/security${path}`, { method });
     expect([path, agent.status, stranger.status]).toEqual([path, 401, 401]);
   }
+});
+
+test('remembers who did what', async () => {
+  const owner = await ownerAt();
+  const add = { password: PASSWORD, name: 'claude', mayPrint: false };
+  const { key } = (await owner.json('POST', '/api/security/agents', add)).body;
+  expect(await statusWith({ Authorization: `Bearer ${key}` })).toBe(200);
+  await signIn('wrong');
+  const { entries, more } = (await owner.json('GET', '/api/security/audit')).body;
+  expect(more).toBe(false);
+  const lines = entries.map((e: Record<string, unknown>) => [e.agent, e.action, e.subject]);
+  expect(lines.slice(0, 4)).toEqual([
+    [null, 'sign-in-failed', 'The password is wrong'],
+    [null, 'agent-added', 'claude may not start prints'],
+    [null, 'password-chosen', 'With the setup code'],
+    [null, 'agent-added', 'Tester may start prints'],
+  ]);
+  const next = `/api/security/audit?before=${entries[1].id}`;
+  expect((await owner.json('GET', next)).body.entries).toHaveLength(2);
 });

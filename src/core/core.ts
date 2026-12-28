@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { type Db, openDatabase } from '../db/database.ts';
 import { SystemProfiles } from '../orca/system-profiles.ts';
 import { CrealityPrinter, type Printer } from '../printer/creality.ts';
+import { Audit } from './audit.ts';
 import { Calibrations } from './calibrations.ts';
 import { GitRepository } from './git.ts';
 import { Jobs } from './jobs.ts';
@@ -14,6 +15,7 @@ import { Spools } from './spools.ts';
 /** Everything the server can do. MCP and HTTP only translate requests into calls to this. */
 export type Core = {
   db: Db;
+  audit: Audit;
   models: Models;
   profiles: Profiles;
   jobs: Jobs;
@@ -30,13 +32,14 @@ export async function openCore(
 ): Promise<Core> {
   const system = await SystemProfiles.load(join(orcaHome, 'system-profiles.json'));
   const db = await openDatabase(dataDir);
+  const audit = new Audit(db);
   const repository = new GitRepository(join(dataDir, 'profiles'));
   await repository.open();
 
   const models = new Models(join(dataDir, 'models'));
-  const profiles = new Profiles(orcaHome, repository, system);
-  const printers = new Printers(join(dataDir, 'printers.json'), openPrinter);
-  const spools = new Spools(db, profiles);
+  const profiles = new Profiles(orcaHome, repository, system, audit);
+  const printers = new Printers(join(dataDir, 'printers.json'), openPrinter, audit);
+  const spools = new Spools(db, profiles, audit);
   const jobs = new Jobs(
     db,
     join(dataDir, 'jobs'),
@@ -47,7 +50,7 @@ export async function openCore(
     printers,
   );
   await jobs.open();
-  const prints = new Prints(jobs, printers, profiles, spools);
+  const prints = new Prints(jobs, printers, profiles, spools, audit);
   const calibrations = new Calibrations(
     db,
     join(dataDir, 'calibrations'),
@@ -57,5 +60,5 @@ export async function openCore(
     printers,
     profiles,
   );
-  return { db, models, profiles, jobs, printers, spools, prints, calibrations };
+  return { db, audit, models, profiles, jobs, printers, spools, prints, calibrations };
 }

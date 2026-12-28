@@ -1,141 +1,283 @@
+import { requireMcpAuth } from '@better-auth/mcp';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { type Access, SESSION_DAYS } from './core/access.ts';
-import { Passkeys } from './core/passkeys.ts';
+import type { Agents } from './auth/agents.ts';
+import {
+  AGENT_SCOPE,
+  AUTH_PATH,
+  allowsAgentSignIn,
+  allowsPasskeys,
+  mcpAddress,
+} from './auth/auth.ts';
+import type { Owner } from './auth/owner.ts';
+import { type Actor, type Agent, actAs } from './core/actor.ts';
+import type { Core } from './core/core.ts';
 import { RequestError } from './core/request-error.ts';
+import { oauthClient } from './db/schema.ts';
 
-const COOKIE = 'slicer_session';
 const LARGEST_BODY = 16_384;
 const NO_STORE = { 'Cache-Control': 'no-store' };
+/** What agents need to sign in through a browser. Better Auth has much more, which stays closed. */
+const OPEN_AUTH_ROUTES = new Set([
+  `GET ${AUTH_PATH}/oauth2/authorize`,
+  `POST ${AUTH_PATH}/oauth2/token`,
+  `POST ${AUTH_PATH}/oauth2/revoke`,
+  `GET ${AUTH_PATH}/jwks`,
+]);
 
 const password = z.string().max(1_000);
 const code = z.string().max(100);
 /** What the browser made. The library checks what is inside. */
 const response = z.looseObject({ id: z.string() });
 
-/** Whether this request comes from the signed-in owner, from an agent with a token, or uses a link. */
-export async function isAllowed(access: Access, request: Request): Promise<boolean> {
-  const token = /^Bearer (\S+)$/i.exec(request.headers.get('Authorization') ?? '')?.[1];
-  if (token) return access.knowsToken(token);
+export type Login = { core: Core; owner: Owner; agents: Agents };
+
+/** Who sent a request, or undefined for a stranger. */
+export async function actorOf(
+  { owner, agents }: Login,
+  request: Request,
+  origin: string,
+): Promise<Actor | undefined> {
+  const key = /^Bearer (\S+)$/i.exec(request.headers.get('Authorization') ?? '')?.[1];
+  if (key) return agents.byKey(key);
   const { pathname, searchParams } = new URL(request.url);
-  const key = searchParams.get('key');
-  if (key) return access.allowsLink(key, request.method, pathname);
-  const session = sessionOf(request);
-  return session !== undefined && access.knowsSession(session);
+  const link = searchParams.get('key');
+  if (link) return agents.byLink(link, request.method, pathname);
+  return (await owner.isSignedIn(origin, request.headers)) ? 'owner' : undefined;
 }
 
-/** Answers `/api/session` and `/api/security`: signing in, and how the owner signs in. */
-export function createLogin(access: Access) {
-  const passkeys = new Passkeys(access);
-  const signedIn = (session: string, origin: string) =>
-    answer('signed-in', cookie(session, SESSION_DAYS * 24 * 60 * 60, origin));
+/**
+ * Lets agents through to MCP: with a key, or with a token from signing in through the browser. Others
+ * get the answer that tells their program where to sign in.
+ */
+export async function forAgent(
+  { owner, agents }: Login,
+  request: Request,
+  origin: string,
+  answer: (request: Request) => Promise<Response>,
+): Promise<Response> {
+  const act = (agent: Agent) => actAs(agent, () => answer(request));
+  const bearer = /^Bearer (\S+)$/i.exec(request.headers.get('Authorization') ?? '')?.[1];
+  const agent = bearer?.startsWith('slicer_') ? agents.byKey(bearer) : undefined;
+  if (agent) return act(agent);
+  if (!allowsAgentSignIn(origin)) return signInFirst();
+  return requireMcpAuth(
+    owner.auth(origin),
+    async (_, { azp }) => {
+      const known = typeof azp === 'string' ? agents.byClient(azp) : undefined;
+      if (known) return act(known);
+      const metadata = `${origin}/.well-known/oauth-protected-resource/mcp`;
+      return signInFirst(`Bearer error="invalid_token", resource_metadata="${metadata}"`);
+    },
+    { resource: mcpAddress(origin), requiredScopes: [AGENT_SCOPE] },
+  )(request);
+}
 
+/** Answers everything about signing in, for people and for agents. */
+export function createLogin({ core, owner, agents }: Login) {
   /** The only part of the API that works without being signed in. */
   const session = async (route: string, request: Request, origin: string) => {
+    const { headers } = request;
+    const signedIn = ({ cookies }: { cookies: string[] }) => json({ state: 'signed-in' }, cookies);
     switch (route) {
       case 'GET ': {
-        const state = (await isAllowed(access, request))
-          ? 'signed-in'
-          : (await access.hasPassword())
-            ? 'signed-out'
-            : 'new';
-        return json({ state, passkeys: Passkeys.workOn(origin) });
+        const passkeys = allowsPasskeys(origin);
+        if (await owner.isSignedIn(origin, headers)) {
+          const { cookies } = await owner.stayIn(origin, headers);
+          return json({ state: 'signed-in', passkeys }, cookies);
+        }
+        return json({ state: owner.hasPassword() ? 'signed-out' : 'new', passkeys });
       }
       case 'POST ': {
         const input = await read(request, z.strictObject({ password, code: code.optional() }));
-        const result = await access.signIn(input.password, input.code);
-        return result === 'code-needed'
-          ? json({ state: 'code-needed' })
-          : signedIn(result.session, origin);
+        const result = await owner.signIn(origin, input.password, input.code);
+        return result === 'code-needed' ? json({ state: result }) : signedIn(result);
       }
       case 'POST /setup': {
         const input = await read(request, z.strictObject({ password, setupCode: code }));
-        return signedIn(await access.setUp(input.setupCode, input.password), origin);
+        return signedIn(await owner.setUp(origin, input.setupCode, input.password));
       }
-      case 'POST /passkey/options':
-        return json(await passkeys.optionsToSignIn(origin));
+      case 'POST /passkey/options': {
+        const { options, cookies } = await owner.optionsToUsePasskey(origin);
+        return json(options, cookies);
+      }
       case 'POST /passkey': {
         const input = await read(request, z.strictObject({ response }));
-        return signedIn(await passkeys.signIn(origin, input.response as never), origin);
+        return signedIn(await owner.usePasskey(origin, headers, input.response));
       }
       case 'DELETE ': {
-        const current = sessionOf(request);
-        if (current) await access.signOut(current);
-        return answer('signed-out', cookie('', 0, origin));
+        const { cookies } = await owner.signOut(origin, headers);
+        return json({ state: 'signed-out' }, cookies);
       }
     }
   };
 
-  /** Only for the signed-in owner. A token of an agent cannot change the login. */
+  /** Only for the signed-in owner. An agent cannot change the login. */
   const security = async (route: string, request: Request, origin: string) => {
-    const current = sessionOf(request);
-    if (!current || !(await access.knowsSession(current))) return signInFirst();
+    const { headers } = request;
     switch (route) {
       case 'GET ':
-        return json(await access.security());
+        return json({ ...(await owner.security(origin)), agents: agents.list() });
+      case 'GET /audit':
+        return json(core.audit.list(new URL(request.url).searchParams.get('before') ?? undefined));
       case 'POST /two-factor': {
         const input = await read(request, z.strictObject({ password }));
-        return json(await access.prepareTwoFactor(input.password, new URL(origin).hostname));
+        return json(await owner.prepareTwoFactor(origin, headers, input.password));
       }
       case 'POST /two-factor/confirm': {
         const input = await read(request, z.strictObject({ code }));
-        return json({ recoveryCodes: await access.confirmTwoFactor(input.code) });
+        const { recoveryCodes, cookies } = await owner.confirmTwoFactor(
+          origin,
+          headers,
+          input.code,
+        );
+        return json({ recoveryCodes }, cookies);
       }
-      case 'POST /two-factor/off':
-        await access.turnOffTwoFactor((await read(request, z.strictObject({ password }))).password);
-        return json({});
+      case 'POST /two-factor/off': {
+        const input = await read(request, z.strictObject({ password }));
+        return json({}, (await owner.turnOffTwoFactor(origin, headers, input.password)).cookies);
+      }
       case 'POST /passkeys/options': {
         const input = await read(request, z.strictObject({ password }));
-        return json(await passkeys.optionsToAdd(origin, input.password));
+        const { options, cookies } = await owner.optionsToAddPasskey(
+          origin,
+          headers,
+          input.password,
+        );
+        return json(options, cookies);
       }
       case 'POST /passkeys': {
         const input = await read(request, z.strictObject({ response, name: z.string().max(60) }));
-        await passkeys.add(origin, input.response as never, input.name);
+        await owner.addPasskey(origin, headers, input.response, input.name);
         return json({});
       }
       case 'POST /passkeys/remove': {
         const input = await read(request, z.strictObject({ password, id: z.string() }));
-        await access.removePasskey(input.id, input.password);
+        await owner.removePasskey(input.id, input.password);
         return json({});
+      }
+      case 'POST /agents': {
+        const input = await read(
+          request,
+          z.strictObject({ password, name: z.string(), mayPrint: z.boolean() }),
+        );
+        await owner.checkPassword(input.password);
+        return json({ key: agents.addKey(input.name, input.mayPrint) });
+      }
+      case 'POST /agents/change': {
+        const input = await read(
+          request,
+          z.strictObject({ id: z.string(), mayPrint: z.boolean() }),
+        );
+        agents.change(input.id, input.mayPrint);
+        return json({});
+      }
+      case 'POST /agents/remove': {
+        agents.remove((await read(request, z.strictObject({ id: z.string() }))).id);
+        return json({});
+      }
+      case 'POST /agents/request': {
+        const { query } = await read(request, z.strictObject({ query: z.string() }));
+        return json(describeRequest(new URLSearchParams(query)));
+      }
+      case 'POST /agents/answer': {
+        const input = await read(
+          request,
+          z.strictObject({ query: z.string(), allow: z.boolean(), mayPrint: z.boolean() }),
+        );
+        return json({ url: await answerAgent(origin, headers, input) });
       }
     }
   };
 
+  /** What the owner sees about an agent before letting it in. */
+  const describeRequest = (query: URLSearchParams) => {
+    const clientId = query.get('client_id') ?? '';
+    const client = core.db
+      .select()
+      .from(oauthClient)
+      .where(eq(oauthClient.clientId, clientId))
+      .get();
+    if (!client) throw new RequestError('This agent is not known. Start again from the agent');
+    return {
+      name: client.name ?? 'An agent',
+      // The agent chose its name, but these two are what they say.
+      site: hostOf(clientId),
+      returnsTo: hostOf(query.get('redirect_uri') ?? ''),
+    };
+  };
+
+  /** Returns the address to go back to. Better Auth checks its signature on the request. */
+  const answerAgent = async (
+    origin: string,
+    headers: Headers,
+    { query, allow, mayPrint }: { query: string; allow: boolean; mayPrint: boolean },
+  ) => {
+    if (!allowsAgentSignIn(origin)) throw new RequestError('Agents sign in on the HTTPS address');
+    const answer = await owner
+      .auth(origin)
+      .api.oauth2Consent({
+        body: { accept: allow, oauth_query: query },
+        headers: new Headers({ Cookie: headers.get('Cookie') ?? '' }),
+      })
+      .catch(() => {
+        throw new RequestError('This took too long. Start again from the agent');
+      });
+    const clientId = new URLSearchParams(query).get('client_id') ?? '';
+    if (allow) agents.connect(clientId, describeRequest(new URLSearchParams(query)).name, mayPrint);
+    return answer.url;
+  };
+
+  /** Returns undefined for requests that are not about signing in. */
   return async (request: Request, origin: string): Promise<Response | undefined> => {
-    const [, area, rest = ''] =
-      /^\/api\/(session|security)(\/.*)?$/.exec(new URL(request.url).pathname) ?? [];
+    const { pathname } = new URL(request.url);
+    if (isForAuth(request.method, pathname)) {
+      if (!allowsAgentSignIn(origin)) return json({ error: 'Not found' }, [], 404);
+      const body = request.method === 'POST' ? await readText(request) : undefined;
+      const { method, headers } = request;
+      return owner.auth(origin).handler(
+        new Request(`${origin}${pathname}${new URL(request.url).search}`, {
+          method,
+          headers,
+          body,
+        }),
+      );
+    }
+    const [, area, rest = ''] = /^\/api\/(session|security)(\/.*)?$/.exec(pathname) ?? [];
     if (!area) return undefined;
-    const handle = area === 'session' ? session : security;
+    const route = `${request.method} ${rest}`;
+    if (area === 'session') {
+      return (await session(route, request, origin)) ?? json({ error: 'Not found' }, [], 404);
+    }
+    if (!(await owner.isSignedIn(origin, request.headers))) return signInFirst();
     return (
-      (await handle(`${request.method} ${rest}`, request, origin)) ??
-      json({ error: 'Not found' }, 404)
+      (await actAs('owner', () => security(route, request, origin))) ??
+      json({ error: 'Not found' }, [], 404)
     );
   };
 }
 
-export function signInFirst(): Response {
+function isForAuth(method: string, pathname: string): boolean {
+  return pathname.startsWith('/.well-known/')
+    ? ['GET', 'HEAD'].includes(method)
+    : OPEN_AUTH_ROUTES.has(`${method} ${pathname}`);
+}
+
+export function signInFirst(challenge = 'Bearer'): Response {
   return Response.json(
     { error: 'Sign in first' },
-    { status: 401, headers: { ...NO_STORE, 'WWW-Authenticate': 'Bearer' } },
+    { status: 401, headers: { ...NO_STORE, 'WWW-Authenticate': challenge } },
   );
 }
 
-function json(content: object, status = 200): Response {
-  return Response.json(content, { status, headers: NO_STORE });
+function hostOf(address: string): string | undefined {
+  return URL.canParse(address) ? new URL(address).host || undefined : undefined;
 }
 
-function answer(state: string, setCookie: string): Response {
-  return Response.json({ state }, { headers: { ...NO_STORE, 'Set-Cookie': setCookie } });
-}
-
-function cookie(value: string, maxAge: number, origin: string): string {
-  const secure = origin.startsWith('https:');
-  const parts = [`${COOKIE}=${value}`, 'Path=/', `Max-Age=${maxAge}`, 'HttpOnly', 'SameSite=Lax'];
-  return [...parts, ...(secure ? ['Secure'] : [])].join('; ');
-}
-
-function sessionOf(request: Request): string | undefined {
-  const cookies = request.headers.get('Cookie') ?? '';
-  return new RegExp(`(?:^|;\\s*)${COOKIE}=([\\w-]+)`).exec(cookies)?.[1];
+function json(content: unknown, cookies: string[] = [], status = 200): Response {
+  const headers = new Headers(NO_STORE);
+  for (const cookie of cookies) headers.append('Set-Cookie', cookie);
+  return Response.json(content, { status, headers });
 }
 
 /** Strangers can send this, so it never reads more than a login needs. */

@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Access } from '../src/core/access.ts';
+import { openLogin } from '../src/auth/open.ts';
 import { openCore } from '../src/core/core.ts';
 import { createFetchHandler } from '../src/http.ts';
 import { FakePrinter } from './fake-printer.ts';
@@ -25,11 +25,12 @@ if (!(await Bun.file(printers).exists())) {
 const printer = new FakePrinter();
 const idle = printer.status;
 const core = await openCore(ORCA_HOME, dataDir, () => printer.connect());
-const access = new Access(join(dataDir, 'access.json'));
-if (!(await access.hasPassword())) await access.setUp(access.setupCode, 'slicer-development');
+const login = await openLogin(core, dataDir);
+if (!login.owner.hasPassword()) {
+  await login.owner.setUp(DEV_URL, login.owner.setupCode, 'slicer-development');
+}
 const handle = createFetchHandler(
-  core,
-  access,
+  login,
   [DEV_URL],
   join(import.meta.dir, '../web/dist/web/browser'),
 );

@@ -7,6 +7,7 @@
     "build": "docker build -t slicer-server .",
     "build:web": "cd web && bun install --frozen-lockfile && bun run build",
     "check": "biome check . && tsc --noEmit",
+    "db:auth": "bun x --bun auth@1.7.32 generate --config scripts/auth-schema.ts --adapter drizzle --dialect sqlite --output src/db/auth-schema.ts -y",
     "db:generate": "drizzle-kit generate",
     "dev": "docker build --target test -t slicer-server:test . && docker run --rm -p 127.0.0.1:8790:8765 -v ./web/dist:/app/web/dist:ro slicer-server:test bun test/dev-server.ts",
     "format": "biome check --write .",
@@ -22,8 +23,13 @@
     "typescript": "7.1.2"
   },
   "dependencies": {
+    "@better-auth/cimd": "1.7.32",
+    "@better-auth/drizzle-adapter": "1.7.32",
+    "@better-auth/mcp": "1.7.32",
+    "@better-auth/oauth-provider": "1.7.32",
+    "@better-auth/passkey": "1.7.32",
     "@modelcontextprotocol/server": "2.6.0",
-    "@simplewebauthn/server": "14.2.1",
+    "better-auth": "1.7.32",
     "drizzle-orm": "0.45.4",
     "zod": "4.6.7"
   }

@@ -1,6 +1,7 @@
 import { asc, eq } from 'drizzle-orm';
 import { type Db, withoutNulls } from '../db/database.ts';
 import { spoolPrints, spools } from '../db/schema.ts';
+import type { Audit } from './audit.ts';
 import type { Profiles } from './profiles.ts';
 import { RequestError } from './request-error.ts';
 
@@ -23,6 +24,7 @@ export class Spools {
   constructor(
     private readonly db: Db,
     private readonly profiles: Profiles,
+    private readonly audit: Audit,
   ) {}
 
   async list(): Promise<Spool[]> {
@@ -52,6 +54,7 @@ export class Spools {
       .insert(spools)
       .values({ id, ...details })
       .run();
+    this.audit.add('spool-added', details.name);
     return this.get(id);
   }
 
@@ -63,7 +66,9 @@ export class Spools {
     await this.get(id);
     const given = Object.values(details).some((value) => value !== undefined);
     if (given) this.db.update(spools).set(details).where(eq(spools.id, id)).run();
-    return this.get(id);
+    const spool = await this.get(id);
+    if (given) this.audit.add('spool-changed', `${spool.name}, ${spool.remainingGrams} g left`);
+    return spool;
   }
 
   /** Records a started print and subtracts what it uses. */

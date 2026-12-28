@@ -24,11 +24,19 @@ export function createMcpServer(core: Core, link: MakeLink, pages: string): McpS
   const server = new McpServer(
     { name: 'slicer-server', version: '0.1.0' },
     {
-      instructions: `Slices STL files with OrcaSlicer and keeps the shared printer profiles.
+      instructions: `The user's own 3D printing server: slices STL files with OrcaSlicer, and knows their printers, filament spools and profiles.
 
-To slice: call get_upload_command and run it, which returns the model id. Call slice, then get_job.
+Use it when the user wants to 3D print or slice something, asks how a print is going or what filament is
+left, or wants to change or calibrate print settings. It does not make or edit models: bring a finished STL
+file, in millimeters.
+
+Before slicing: list_printers gives the machine profile, build plate and state, list_spools the filament
+that is there and its profile. Do not guess profile names, and ask the user when several spools fit.
+To slice: call get_upload_command and run it, which returns the model id. Call slice, then get_job. Tell the
+user the print time and the filament use.
 To print: call start_print and give the user the link from its answer. The print starts only when the user
 confirms it there. get_print_request waits for that and tells how it went.
+To change settings: save_profile changes them for every later print, so do it only when the user wants that.
 To calibrate a filament: start_calibration slices a test print, which prints like any other job. The user
 adds photos in the web interface or gives them to you: send those as JPEG without location data with
 the command from get_upload_command. Look at them with get_calibration, call suggest_calibration, and save the value with accept_calibration.`,

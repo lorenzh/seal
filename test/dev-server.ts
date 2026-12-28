@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Access } from '../src/core/access.ts';
 import { openCore } from '../src/core/core.ts';
 import { createFetchHandler } from '../src/http.ts';
 import { FakePrinter } from './fake-printer.ts';
@@ -24,7 +25,14 @@ if (!(await Bun.file(printers).exists())) {
 const printer = new FakePrinter();
 const idle = printer.status;
 const core = await openCore(ORCA_HOME, dataDir, () => printer.connect());
-const handle = createFetchHandler(core, DEV_URL, join(import.meta.dir, '../web/dist/web/browser'));
+const access = new Access(join(dataDir, 'access.json'));
+if (!(await access.hasPassword())) await access.setUp(access.setupCode, 'slicer-development');
+const handle = createFetchHandler(
+  core,
+  access,
+  [DEV_URL],
+  join(import.meta.dir, '../web/dist/web/browser'),
+);
 
 Bun.serve({
   port: 8765,
@@ -38,6 +46,8 @@ Bun.serve({
     return new Response('ok');
   },
 });
-console.log(`Open ${DEV_URL}. /dev/printing and /dev/idle switch the simulated printer.`);
+console.log(
+  `Open ${DEV_URL}, the password is slicer-development. /dev/printing and /dev/idle switch the simulated printer.`,
+);
 process.on('SIGTERM', () => process.exit(0));
 process.on('SIGINT', () => process.exit(0));

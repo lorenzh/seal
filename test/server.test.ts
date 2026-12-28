@@ -41,7 +41,7 @@ describe.skipIf(!ORCA_HOME)('server with Orca', () => {
     expect(job).toMatchObject({
       status: 'done',
       modelName: 'bracket.stl',
-      gcodeUrl: `${URL_BASE}/jobs/${id}/gcode`,
+      gcodeUrl: expect.stringContaining(`${URL_BASE}/jobs/${id}/gcode?key=`),
       profileCommit: (await gitLog('-1', '--format=%H')).trim(),
       result: { orcaVersion: desktop.orcaVersion, bedTemperature: desktop.bedTemperature },
     });

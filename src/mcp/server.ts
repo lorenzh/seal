@@ -14,21 +14,22 @@ const JOB_WAIT_MS = 20_000;
 const kind = z.enum(PROFILE_KINDS).describe('machine is a printer with its nozzle size');
 const settingValue = z.union([z.string(), z.array(z.string())]);
 
-/** Builds the MCP server for one request. `url` is where agents reach this server. */
-export function createMcpServer(core: Core, url: string): McpServer {
-  const upload = `curl --fail-with-body --data-binary @part.stl "${url}/models?name=part.stl"`;
+/** Makes an address that works without a login for an hour, for this kind of request only. */
+type MakeLink = (method: string, path: string, query?: Record<string, string>) => string;
+
+/** Builds the MCP server for one request. */
+export function createMcpServer(core: Core, link: MakeLink): McpServer {
   const server = new McpServer(
     { name: 'slicer-server', version: '0.1.0' },
     {
       instructions: `Slices STL files with OrcaSlicer and keeps the shared printer profiles.
 
-To slice: upload the STL with \`${upload}\`, which returns the model id. Call slice, then get_job.
+To slice: call get_upload_command and run it, which returns the model id. Call slice, then get_job.
 To print: call start_print without a code, show its question to the user and wait for the answer. Call
 it again with the code only after the user said yes to this print. Never answer for the user.
 To calibrate a filament: start_calibration slices a test print, which prints like any other job. The user
-adds photos in the web interface or gives them to you: send those as JPEG without location data to
-POST ${url}/api/calibrations/<id>/photos with Content-Type image/jpeg. Look at them with
-get_calibration, call suggest_calibration, and save the value with accept_calibration.`,
+adds photos in the web interface or gives them to you: send those as JPEG without location data with
+the command from get_upload_command. Look at them with get_calibration, call suggest_calibration, and save the value with accept_calibration.`,
     },
   );
 
@@ -81,9 +82,34 @@ get_calibration, call suggest_calibration, and save the value with accept_calibr
   );
 
   server.registerTool(
+    'get_upload_command',
+    {
+      description:
+        'Returns the curl command that uploads an STL file, or a photo when you pass a calibration. It needs no login and works for one hour. Put your file after the @.',
+      inputSchema: z.object({
+        name: z.string().optional().describe('File name of the model, like bracket.stl'),
+        calibrationId: z.string().optional().describe('Upload a JPEG photo to this calibration'),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    ({ name = 'part.stl', calibrationId }) =>
+      answer(async () => {
+        if (calibrationId === undefined) {
+          const to = link('POST', '/models', { name });
+          return { command: `curl --fail-with-body --data-binary @part.stl '${to}'` };
+        }
+        const { id } = await core.calibrations.get(calibrationId);
+        const to = link('POST', `/api/calibrations/${id}/photos`);
+        const type = "-H 'Content-Type: image/jpeg'";
+        return { command: `curl --fail-with-body ${type} --data-binary @photo.jpg '${to}'` };
+      }),
+  );
+
+  server.registerTool(
     'slice',
     {
-      description: `Starts slicing an uploaded STL and returns the job. Upload first: ${upload}`,
+      description:
+        'Starts slicing an uploaded STL and returns the job. Upload first with get_upload_command.',
       inputSchema: z.object({
         modelId: z.string().describe('Id returned by the upload'),
         printer: z.string().describe('Name of a machine profile'),
@@ -97,7 +123,7 @@ get_calibration, call suggest_calibration, and save the value with accept_calibr
           ),
       }),
     },
-    (request) => answer(async () => describeJob(await core.jobs.start(request), url)),
+    (request) => answer(async () => describeJob(await core.jobs.start(request), link)),
   );
 
   server.registerTool(
@@ -108,7 +134,7 @@ get_calibration, call suggest_calibration, and save the value with accept_calibr
       inputSchema: z.object({ id: z.string() }),
       annotations: { readOnlyHint: true },
     },
-    ({ id }) => answer(async () => describeJob(await core.jobs.get(id, JOB_WAIT_MS), url)),
+    ({ id }) => answer(async () => describeJob(await core.jobs.get(id, JOB_WAIT_MS), link)),
   );
 
   server.registerTool(
@@ -278,8 +304,8 @@ function jpeg(photo: Uint8Array) {
   return { type: 'image' as const, data: photo.toBase64(), mimeType: 'image/jpeg' };
 }
 
-function describeJob(job: Job, url: string) {
-  return job.status === 'done' ? { ...job, gcodeUrl: `${url}/jobs/${job.id}/gcode` } : job;
+function describeJob(job: Job, link: MakeLink) {
+  return job.status === 'done' ? { ...job, gcodeUrl: link('GET', `/jobs/${job.id}/gcode`) } : job;
 }
 
 async function answer(call: () => unknown) {

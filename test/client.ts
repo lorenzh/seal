@@ -1,10 +1,13 @@
 import { join } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { Access } from '../src/core/access.ts';
 import { openCore } from '../src/core/core.ts';
 import { createFetchHandler } from '../src/http.ts';
 import type { Printer } from '../src/printer/creality.ts';
 
 export const URL_BASE = 'http://slicer.test:8765';
+/** A second address, behind a proxy that adds HTTPS. */
+export const PUBLIC_URL = 'https://slicer.example';
 export const FIXTURES = join(import.meta.dir, 'fixtures');
 
 /** Opens the server on a data directory and connects a real MCP client to it, without a socket. */
@@ -15,11 +18,20 @@ export async function connect(
   webDir?: string,
 ) {
   const core = await openCore(orcaHome, dataDir, openPrinter);
-  const handle = createFetchHandler(core, URL_BASE, webDir);
-  const request = (path: string, init: RequestInit = {}) => {
+  const access = new Access(join(dataDir, 'access.json'), 0);
+  const token = await access.addToken(crypto.randomUUID());
+  const handle = createFetchHandler(core, access, [URL_BASE, PUBLIC_URL], webDir);
+  /** Sends a request as nobody, with no login of any kind. */
+  const anonymous = (path: string, init: RequestInit = {}) => {
     const headers = new Headers(init.headers);
     if (!headers.has('Host')) headers.set('Host', new URL(URL_BASE).host);
+    if (typeof init.body === 'string') headers.set('Content-Length', String(init.body.length));
     return handle(new Request(new URL(path, URL_BASE).href, { ...init, headers }));
+  };
+  const request = (path: string, init: RequestInit = {}) => {
+    const headers = new Headers(init.headers);
+    headers.set('Authorization', `Bearer ${token}`);
+    return anonymous(path, { ...init, headers });
   };
 
   const client = new Client({ name: 'test', version: '1.0.0' });
@@ -58,5 +70,5 @@ export async function connect(
     return { status: response.status, body: JSON.parse(await response.text()) };
   };
 
-  return { client, request, call, upload, api };
+  return { client, access, anonymous, request, call, upload, api };
 }

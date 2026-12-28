@@ -33,6 +33,7 @@ test('offers all tools', async () => {
     'get_camera_photo',
     'get_job',
     'get_profile',
+    'get_upload_command',
     'list_calibrations',
     'list_printers',
     'list_profiles',

@@ -57,7 +57,7 @@ export type Question = {
       @if (question().mayPrint) {
         <label class="flex min-h-11 items-center gap-3">
           <hlm-checkbox [checked]="mayPrint()" (checkedChange)="mayPrint.set($event)" />
-          May start prints
+          May ask for prints
         </label>
       }
       @if (question().password) {

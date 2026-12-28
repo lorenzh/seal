@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
 import { HlmToaster } from '@spartan-ng/helm/sonner';
 import { ConnectPage } from './account/connect-page';
 import { Login } from './api/login';
+import { Notifications } from './api/notifications';
 import { LoginPage } from './layout/login-page';
 import { Shell } from './layout/shell';
 import { Daylight } from './sky/daylight';
@@ -39,5 +40,10 @@ export class App {
 
   constructor() {
     this.login.check();
+    const notifications = inject(Notifications);
+    effect(() => {
+      if (this.login.state() !== 'signed-in') return;
+      notifications.start().catch(() => notifications.state.set('unsupported'));
+    });
   }
 }

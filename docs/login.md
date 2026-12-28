@@ -12,7 +12,7 @@ are open, see `src/login.ts`. Nobody can register a second account.
 | | Signs in with | May |
 | --- | --- | --- |
 | Owner | Password, plus a code when the authenticator app is on. Or a passkey alone | Everything |
-| Agent | A sign-in that the owner allowed, or a key | Everything except changing the login. Starting prints only when the owner ticked it |
+| Agent | A sign-in that the owner allowed, or a key | Everything except changing the login and starting prints. It may ask for prints when the owner ticked it |
 | Link from an agent tool | `?key=` in the address | One kind of request to one path, for an hour |
 
 - A passkey counts as two factors, because the device always checks a fingerprint, face or PIN.
@@ -31,8 +31,26 @@ sign-in is valid only for the address it was made on.
 **Key.** For scripts, and for agents that use the address at home without HTTPS. Create one on the Account
 page or with the command below. It is shown once.
 
-The right to print is looked up at every call. Changing it or removing an agent on the Account page works
-at once. `start_print` still asks its question first, see [printing](printing.md).
+The right to ask for prints is looked up at every call. Changing it or removing an agent on the Account page
+works at once, and drops the requests that still wait.
+
+## Prints that agents ask for
+
+`start_print` starts nothing. It makes a request in `src/core/print-requests.ts`, and only the signed-in owner
+can confirm it. An open browser is not enough for that: the owner proves again that they are there, with a
+passkey, or with a code when the authenticator app is on, or else with the password. This keeps an agent
+from claiming a yes that nobody gave.
+
+- A request is good for one print and 30 minutes. When the printer is not ready, it keeps waiting. After a
+  start that failed halfway, the agent has to ask again.
+- Requests are in memory and gone after a restart.
+- An agent can have five waiting requests. Asking for the same print again sends no second notification.
+
+## Notifications
+
+`src/push/` sends them through the push service of the browser maker, encrypted for the device. The service
+sees when one is sent, but not what it says. The server sends only to the services of Google, Mozilla, Apple
+and Microsoft. Signing out turns them off on that device.
 
 ## Activity
 
@@ -46,6 +64,8 @@ New actions belong in the log: call `Audit` in the core, not in the API or the M
 - Passwords have at least 12 characters and are checked one after the other. A wrong one costs a second, and
   more than five waiting attempts are refused.
 - After five wrong codes in a row, codes are refused for 15 minutes. Passkeys still work meanwhile.
+- When confirming a print, wrong codes are counted separately with the same limit. Better Auth counts them only
+  while signing in.
 - A code works once. So does each of the eight recovery codes.
 
 A stranger can slow down the password login by trying all the time, but not passkeys, open browsers and
@@ -85,7 +105,7 @@ there too when that matters.
 ## Keys and a lost password
 
 ```bash
-docker compose exec slicer-server bun src/access-cli.ts key add claude --may-print
+docker compose exec slicer-server bun src/access-cli.ts key add claude --may-print   # may ask for prints
 docker compose exec slicer-server bun src/access-cli.ts key list
 docker compose exec slicer-server bun src/access-cli.ts key remove claude
 docker compose exec slicer-server bun src/access-cli.ts reset
@@ -99,4 +119,5 @@ restart the log shows a new setup code.
 
 `data/slicer.db` holds the password hash, the hashes of the keys and the encrypted secret of the
 authenticator app. `data/auth-secret` is the key to that. Without it, open browsers, sign-ins of agents and
-the authenticator app stop working. Never put either of them in a shared or online backup.
+the authenticator app stop working. `data/push-keys.json` signs
+notifications. Never put any of them in a shared or online backup.

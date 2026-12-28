@@ -9,8 +9,9 @@ import {
 } from '@angular/core';
 import { toast } from '@spartan-ng/brain/sonner';
 import { firstValueFrom } from 'rxjs';
-import { Login } from './login';
+import { Login, type Proof } from './login';
 import type {
+  AskedPrints,
   Calibration,
   CalibrationRequest,
   Job,
@@ -39,9 +40,16 @@ export class Slicer {
   private readonly jobsResource = httpResource<Job[]>(() => '/api/jobs');
   private readonly spoolsResource = httpResource<Spool[]>(() => '/api/spools');
 
+  private readonly askedResource = httpResource<AskedPrints>(() => '/api/security/prints');
+
   readonly printers = lastValue(this.printersResource, []);
   readonly jobs = lastValue(this.jobsResource, []);
   readonly spools = lastValue(this.spoolsResource, []);
+  /** Prints that agents ask for. */
+  readonly askedPrints = lastValue(this.askedResource, { requests: [], prove: [] });
+  readonly waitingPrints = computed(() =>
+    this.askedPrints().requests.filter(({ state }) => state === 'waiting'),
+  );
   readonly loaded = computed(() => this.jobs.known() && this.spools.known());
   readonly unreachable = computed(() => this.jobsResource.status() === 'error');
 
@@ -58,6 +66,7 @@ export class Slicer {
       if (all) {
         this.printersResource.reload();
         this.spoolsResource.reload();
+        this.askedResource.reload();
       }
     }, TICK_MS);
     const refresh = () => !document.hidden && this.refresh();
@@ -72,6 +81,7 @@ export class Slicer {
     this.printersResource.reload();
     this.jobsResource.reload();
     this.spoolsResource.reload();
+    this.askedResource.reload();
   }
 
   upload(file: File): Promise<{ id: string; name: string }> {
@@ -111,6 +121,15 @@ export class Slicer {
 
   startPrint(request: PrintRequest, confirmationCode: string): Promise<unknown> {
     return this.change(this.http.post('/api/prints', { ...request, confirmationCode }));
+  }
+
+  /** Starts a print that an agent asked for. */
+  confirmPrint(id: string, proof: Proof): Promise<unknown> {
+    return this.change(this.http.post('/api/security/prints/confirm', { id, proof }));
+  }
+
+  refusePrint(id: string): Promise<unknown> {
+    return this.change(this.http.post('/api/security/prints/refuse', { id }));
   }
 
   startCalibration(request: CalibrationRequest): Promise<Calibration> {

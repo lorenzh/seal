@@ -6,9 +6,11 @@ import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { renderSVG } from 'uqr';
 import { Login, type Security } from '../api/login';
+import { Notifications } from '../api/notifications';
 import { errorText, showError } from '../api/slicer';
 import { day } from '../ui/format';
 import { AgentsSection } from './agents-section';
+import { AppSection } from './app-section';
 import { type Question, QuestionForm, valuesOf } from './question-form';
 
 type Area = 'passkeys' | 'two-factor';
@@ -17,7 +19,7 @@ type Area = 'passkeys' | 'two-factor';
 @Component({
   selector: 'app-account-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AgentsSection, HlmButton, HlmInput, HlmLabel, QuestionForm, RouterLink],
+  imports: [AgentsSection, AppSection, HlmButton, HlmInput, HlmLabel, QuestionForm, RouterLink],
   host: { class: 'flex min-h-0 flex-1 flex-col' },
   template: `
     <div class="pane-bar">
@@ -144,6 +146,8 @@ type Area = 'passkeys' | 'two-factor';
             }
           </section>
 
+          <app-app-section />
+
           <app-agents-section [agents]="security.agents" (changed)="reload()" />
 
           <section class="grid grid-cols-[minmax(0,1fr)] gap-3 py-5" aria-labelledby="activity">
@@ -166,6 +170,7 @@ type Area = 'passkeys' | 'two-factor';
 })
 export class AccountPage {
   protected readonly login = inject(Login);
+  private readonly notifications = inject(Notifications);
   protected readonly day = day;
   protected readonly security = signal<Security | undefined>(undefined);
   protected readonly asked = signal<{ area: Area; question: Question } | undefined>(undefined);
@@ -256,8 +261,10 @@ export class AccountPage {
     link.click();
   }
 
-  protected signOut(): Promise<void> {
-    return this.login.signOut().catch(showError);
+  protected async signOut(): Promise<void> {
+    // Signing out matters more than a push service that does not answer.
+    await this.notifications.turnOff().catch(() => undefined);
+    await this.login.signOut().catch(showError);
   }
 
   private ask(area: Area, question: Question): void {

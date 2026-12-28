@@ -32,11 +32,11 @@ import { SkyStrip } from '../sky/sky-strip';
           <div class="grid grid-cols-[minmax(0,1fr)] gap-1">
             <p>
               It can see everything here, slice models, and change profiles and spools. It cannot change
-              how you sign in.
+              how you sign in, and no print starts without you.
             </p>
             <label class="flex min-h-11 items-center gap-3">
               <hlm-checkbox [checked]="mayPrint()" (checkedChange)="mayPrint.set($event)" />
-              It may also start prints
+              It may also ask you for prints
             </label>
           </div>
           @if (problem(); as text) {

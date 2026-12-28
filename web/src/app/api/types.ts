@@ -94,6 +94,18 @@ export type ProfileChange = {
 export type Commit = { revision: string; date: string; reason: string };
 
 export type PrintRequest = { jobId: string; printer: string; spoolId: string };
+/** A print that an agent asks for. */
+export type AskedPrint = PrintRequest & {
+  id: string;
+  agent: string;
+  title: string;
+  askedAt: string;
+  expiresAt: string;
+  state: 'waiting' | 'starting' | 'started' | 'refused' | 'expired' | 'failed';
+  problem?: string;
+};
+/** All of them, and how the owner can prove here that they are present. */
+export type AskedPrints = { requests: AskedPrint[]; prove: ('passkey' | 'code' | 'password')[] };
 export type PrintPlan = { started: false; question: string; confirmationCode: string };
 
 export const CALIBRATION_TESTS = ['temperature', 'pressure_advance', 'flow'] as const;

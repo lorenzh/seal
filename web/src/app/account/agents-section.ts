@@ -55,7 +55,7 @@ import { type Question, QuestionForm } from './question-form';
                     [checked]="agent.mayPrint"
                     (checkedChange)="change(agent, $event)"
                   />
-                  <span>May start prints<span class="sr-only">, {{ agent.name }}</span></span>
+                  <span>May ask for prints<span class="sr-only">, {{ agent.name }}</span></span>
                 </label>
               }
             </li>

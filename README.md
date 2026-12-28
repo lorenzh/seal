@@ -42,6 +42,9 @@ Open the address in `SLICER_URL`. It is made for the phone first and works on la
 an STL, choose a spool and a layer height, slice, look at the layers, print. Light and dark follow the
 sun. "Print…" opens the question that an agent would ask you in the chat.
 
+On its HTTPS address you can install slicer as an app and turn on notifications, both on the Account page. An
+iPhone needs the app first: tap Share, then "Add to Home Screen".
+
 ## Connect an agent
 
 On an HTTPS address or `localhost`, give the agent the address. It opens a page that asks you:
@@ -65,7 +68,7 @@ claude mcp add --scope user --transport http slicer http://192.0.2.10:8765/mcp \
 codex mcp add slicer --url http://192.0.2.10:8765/mcp --bearer-token-env-var SLICER_KEY
 ```
 
-A new agent may not start prints. Tick "May start prints" on the Account page to allow it. The page also
+A new agent may not ask for prints. Tick "May ask for prints" on the Account page to allow it. The page also
 removes agents and shows what each one did.
 
 The agent uploads models with `curl`, so it needs permission to run that. Codex also needs network
@@ -92,10 +95,10 @@ plate does not print. Change it here or on the printer page when you change the 
 
 ## Print
 
-`start_print` takes two calls. The first one checks the job and returns a question for you. Only the
-second one, with the code from the first, starts the printer. The code works once, for 30 minutes and for
-that print only. The server cannot tell whether a person or the agent said yes, so do not allow
-`start_print` permanently in the agent.
+An agent cannot start the printer. `start_print` checks the job and asks you: you get a notification and
+the agent gets a link. The page shows the print and the camera, and you confirm with a passkey or a code of
+your authenticator app. Without both, your password does. The request waits for 30 minutes and is good for
+that print only. In the web interface you start your own prints with two ticks.
 
 It refuses when the printer is busy or reports an error, when the job is for another printer, plate or
 filament profile, and when the spool does not hold enough. It subtracts the filament once the printer
@@ -122,6 +125,7 @@ Everything lives in `data/`. Back up this folder.
 | `data/printers.json` | Printers and their addresses. You write this file, the server only changes `plate` |
 | `data/calibrations/` | One folder per calibration, with its photos |
 | `data/auth-secret` | Protects the login in the database. Keep it private |
+| `data/push-keys.json` | Signs notifications. Without it every device has to turn them on again. Keep it private |
 
 To bring profiles from desktop Orca, copy the JSON files from `user/default/` in its configuration
 folder to `machine/`, `process/` and `filament/` in `data/profiles/`, then restart the server. It

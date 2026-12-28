@@ -51,6 +51,11 @@ export const routes: Routes = [
     title: 'Activity · slicer',
     loadComponent: () => import('./account/log-page').then((m) => m.LogPage),
   },
+  {
+    path: 'prints/:id',
+    title: 'Print request · slicer',
+    loadComponent: () => import('./prints/print-request-page').then((m) => m.PrintRequestPage),
+  },
   // Shown by App without the shell. Known here so the address survives signing in.
   { path: 'connect', children: [] },
   { path: '**', redirectTo: 'jobs' },

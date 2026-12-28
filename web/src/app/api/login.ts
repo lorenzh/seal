@@ -38,6 +38,9 @@ export type LogEntry = {
   subject: string;
   times: number;
 };
+/** What proves that the owner is here now. */
+export type Proof =
+  { passkey: AuthenticationResponseJSON } | { code: string } | { password: string };
 type Session = { state: LoginState | 'code-needed'; passkeys?: boolean };
 
 const RETRY_MS = 3_000;
@@ -82,6 +85,15 @@ export class Login {
     const response: AuthenticationResponseJSON = await startAuthentication({ optionsJSON });
     await this.post('/api/session/passkey', { response });
     startAgain();
+  }
+
+  /** Asks for a passkey although this browser is signed in already. */
+  async askPasskey(): Promise<AuthenticationResponseJSON> {
+    const optionsJSON = await this.post<PublicKeyCredentialRequestOptionsJSON>(
+      '/api/security/prints/passkey',
+      {},
+    );
+    return startAuthentication({ optionsJSON });
   }
 
   async signOut(): Promise<void> {

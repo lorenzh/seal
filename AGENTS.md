@@ -48,6 +48,7 @@ Create a folder with its first file, not before.
 | `src/printer/` | The only code that talks to a printer. Starts with the stock Creality interface |
 | `src/mcp/` | MCP tools. Each one checks its input and calls the core |
 | `src/auth/` | Who may use the server: owner, agents and the only code that calls Better Auth |
+| `src/push/` | The only code that talks to push services |
 | `src/login.ts` | Sign-in routes, and who sent a request. The rules are in `src/auth/` |
 | `src/api.ts` | The JSON API of the web interface. Checks its input and calls the core |
 | `src/http.ts` | Routes for MCP, the API, uploads, downloads and the web interface |
@@ -65,6 +66,7 @@ Example: a new `duplicate_profile` tool gets its rule and test in `src/core/`, a
 - Pin the exact OrcaSlicer version. An upgrade is its own change and compares G-code before and after.
 - Record the Orca version and profile commit with every job.
 - Never start a print without the user's explicit yes for that job. Tests use `test/fake-printer.ts`.
+- Agents only ask for prints. Every new way to start the printer needs `requireOwner` in the core.
 - Every new route is private unless it is a page of the web interface. `PRIVATE` in `src/http.ts` decides.
 - Write every change by a person or agent to the activity log, with `Audit` in the core.
 - Never edit a migration that was deployed. Add a new one.

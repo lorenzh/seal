@@ -11,6 +11,8 @@ const DONE: Record<string, string> = {
   'agent-added': 'gave an agent access',
   'agent-changed': 'changed what an agent may do',
   'agent-removed': 'removed an agent',
+  'print-asked': 'asked for a print',
+  'print-refused': 'refused a print',
   'print-started': 'started a print',
   'plate-changed': 'changed the build plate',
   'profile-saved': 'saved a profile',

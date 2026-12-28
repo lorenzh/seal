@@ -32,7 +32,7 @@ an agent and the web interface always get the same answer.
 3. The core resolves the profiles, runs Orca headless and stores the job: G-code, print time,
    filament use, Orca version, profile commit and model hash.
 4. The agent reads the result with `get_job`. A failed job carries Orca's error output.
-5. After the user says yes in the chat, the agent calls `start_print`.
+5. The agent calls `start_print`. The user gets a notification and confirms the print in the web interface.
 
 ### Profiles
 
@@ -53,7 +53,8 @@ an agent and the web interface always get the same answer.
 | `save_spool` | Add or correct a spool |
 | `slice` | Slice a model with chosen profiles |
 | `get_job` | Read status, result or error |
-| `start_print` | Send a finished job to the printer and start it |
+| `start_print` | Ask the owner to print a finished job |
+| `get_print_request` | Read what became of that request |
 | `start_calibration` | Slice a calibration print for a filament profile |
 | `list_calibrations` | Show the calibrations of a filament profile |
 | `get_camera_photo` | Show what the camera of a printer sees |
@@ -91,8 +92,8 @@ Each one is useful by itself.
    Done when one filament went through all three on the real printer.
    **Done.** One PLA went through all three on the real printer. An agent read the photos and saved the
    values. Retraction and the maximum flow come later. See [calibration](calibration.md).
-6. **Access from outside.** Login with second factor and passkeys, sign-in for agents, an activity log, and
-   SQLite instead of JSON files.
+6. **Access from outside.** Login with second factor and passkeys, sign-in for agents, prints that the
+   owner confirms, notifications, an installable app, an activity log, and SQLite instead of JSON files.
    Done when the owner and an agent use the server through a proxy from outside the home network.
    **Built** and tested in a browser, with the identity of Claude Code. Open: a real agent and phone through
    a real proxy. See [login](login.md).

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideBox, lucideDisc3, lucideSlidersHorizontal, lucideUserRound } from '@ng-icons/lucide';
 import { Slicer } from '../api/slicer';
@@ -37,6 +37,19 @@ import { NowPrinting } from './now-printing';
             The server cannot be reached. This page keeps trying.
           </p>
         }
+        @for (asked of slicer.waitingPrints(); track asked.id) {
+          @if (!isOpen(asked.id)) {
+            <a
+              [routerLink]="['/prints', asked.id]"
+              class="flex min-h-11 flex-wrap items-center gap-x-3 border-b bg-muted px-4 py-2 outline-none focus-visible:ring-3 focus-visible:ring-inset"
+            >
+              <span class="min-w-0 flex-1 basis-40 wrap-anywhere">
+                {{ asked.agent }} wants to print {{ asked.title }}
+              </span>
+              <span class="font-medium text-blue">Answer</span>
+            </a>
+          }
+        }
         <router-outlet />
       </main>
 
@@ -66,6 +79,7 @@ import { NowPrinting } from './now-printing';
 })
 export class Shell {
   protected readonly slicer = inject(Slicer);
+  private readonly router = inject(Router);
   protected readonly items = computed(() => [
     { path: '/jobs', name: 'Jobs', icon: 'lucideBox', count: this.slicer.jobs().length },
     { path: '/printer', name: 'Printers', icon: 'printer3d', count: 0 },
@@ -73,4 +87,9 @@ export class Shell {
     { path: '/profiles', name: 'Profiles', icon: 'lucideSlidersHorizontal', count: 0 },
     { path: '/account', name: 'Account', icon: 'lucideUserRound', count: 0 },
   ]);
+
+  /** The page of a request needs no hint that leads to it. */
+  protected isOpen(id: string): boolean {
+    return this.router.lastSuccessfulNavigation()?.finalUrl?.toString() === `/prints/${id}`;
+  }
 }

@@ -9,7 +9,6 @@ import {
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
-import { HlmToggleGroup, HlmToggleGroupItem } from '@spartan-ng/helm/toggle-group';
 import { Slicer } from '../api/slicer';
 import { ColorDot } from '../ui/color-dot';
 import { grams, shortName } from '../ui/format';
@@ -21,6 +20,7 @@ import {
   SORTS,
   type Sort,
   sortSpools,
+  withColors,
 } from './sorting';
 
 const FULL_SPOOL_GRAMS = 1000;
@@ -35,8 +35,6 @@ const SORT_KEY = 'spools.sort';
     HlmButton,
     HlmNativeSelect,
     HlmNativeSelectOption,
-    HlmToggleGroup,
-    HlmToggleGroupItem,
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
@@ -50,30 +48,50 @@ const SORT_KEY = 'spools.sort';
       </div>
       @if (slicer.spools().length > 1) {
         <div class="flex flex-wrap items-center gap-2 border-b px-4 py-2">
-          <div
-            hlmToggleGroup
-            type="single"
-            [nullable]="false"
-            [value]="color()"
-            (valueChange)="chosenColor.set($any($event))"
-            aria-label="Color"
-            class="flex w-full min-w-0 flex-1 basis-64 gap-1 overflow-x-auto p-0.5 lg:flex-wrap"
-          >
-            <button hlmToggleGroupItem class="flex-none rounded-lg! px-3!" value="all">All</button>
+          <div role="group" aria-label="Colors" class="flex min-w-0 flex-[1_1_18rem] flex-wrap">
             @for (option of colors(); track option.name) {
-              <button hlmToggleGroupItem class="flex-none gap-1.5 rounded-lg! px-2.5!" [value]="option.name">
-                <app-color-dot [color]="option.dot" />{{ option.name }}
+              <button
+                type="button"
+                class="grid h-[44px] max-w-[52px] flex-[1_0_40px] place-items-center rounded-lg outline-none hover:bg-muted focus-visible:ring-3"
+                [attr.aria-label]="option.name"
+                [attr.aria-pressed]="option.chosen"
+                [title]="option.name"
+                (click)="toggle(option.name)"
+              >
+                <app-color-dot
+                  class="size-[28px]! transition-transform"
+                  [class]="
+                    option.chosen
+                      ? 'ring-2 ring-blue ring-offset-3 ring-offset-background'
+                      : chosen().size
+                        ? 'scale-72'
+                        : ''
+                  "
+                  [color]="option.dot"
+                />
               </button>
             }
           </div>
-          <label class="flex flex-none flex-wrap items-center gap-2 max-sm:w-full">
-            <span class="text-sm text-muted-foreground">Sort by</span>
-            <hlm-native-select class="flex-[1_1_8rem]" selectId="sort" [value]="sort()" (valueChange)="sort.set($any($event))">
+          <div class="flex min-h-11 min-w-0 flex-[1_1_18rem] flex-wrap items-center gap-x-1 lg:justify-end">
+            <p class="min-w-0 flex-1 px-1 text-sm text-muted-foreground lg:text-right" aria-live="polite">
+              {{ summary() }}
+            </p>
+            @if (chosen().size) {
+              <button hlmBtn variant="ghost" class="px-3 text-blue" (click)="chosenColors.set(none)">Clear</button>
+            }
+            <hlm-native-select
+              class="w-36 max-w-full flex-none"
+              selectClass="border-transparent! bg-transparent! text-muted-foreground"
+              selectId="sort"
+              [value]="sort()"
+              (valueChange)="sort.set($any($event))"
+            >
               @for (option of sorts; track option[0]) {
                 <option hlmNativeSelectOption [value]="option[0]" [selected]="option[0] === sort()">{{ option[1] }}</option>
               }
             </hlm-native-select>
-          </label>
+            <label for="sort" class="sr-only">Sort by</label>
+          </div>
         </div>
       }
       <ul class="scroll-area p-2">
@@ -113,24 +131,31 @@ export class SpoolsPage {
   protected readonly open = signal(false);
   protected readonly sorts = Object.entries(SORTS);
   protected readonly sort = signal<Sort>(savedSort());
-  protected readonly chosenColor = signal<ColorName | 'all'>('all');
+  protected readonly none: ReadonlySet<ColorName> = new Set();
+  protected readonly chosenColors = signal(this.none);
   /** Only colors there are. */
-  protected readonly colors = computed(() => {
+  private readonly present = computed(() => {
     const names = new Set(this.slicer.spools().map((spool) => colorName(spool.color)));
     return COLORS.filter(({ name }) => names.has(name));
   });
   /** The last spool of a color may go away while it is chosen. */
-  protected readonly color = computed(() => {
-    const chosen = this.chosenColor();
-    return this.colors().some(({ name }) => name === chosen) ? chosen : 'all';
-  });
-  private readonly shown = computed(() => {
-    const color = this.color();
-    const spools = this.slicer.spools();
-    return sortSpools(
-      color === 'all' ? spools : spools.filter((spool) => colorName(spool.color) === color),
-      this.sort(),
-    );
+  protected readonly chosen = computed(
+    () =>
+      new Set(
+        this.present()
+          .map(({ name }) => name)
+          .filter((name) => this.chosenColors().has(name)),
+      ),
+  );
+  protected readonly colors = computed(() =>
+    this.present().map((color) => ({ ...color, chosen: this.chosen().has(color.name) })),
+  );
+  private readonly shown = computed(() =>
+    sortSpools(withColors(this.slicer.spools(), this.chosen()), this.sort()),
+  );
+  protected readonly summary = computed(() => {
+    const all = this.slicer.spools().length;
+    return this.chosen().size ? `${this.shown().length} of ${all} spools` : `${all} spools`;
   });
   protected readonly spools = computed(() => {
     const firstEmpty = this.shown().find(isEmpty)?.id;
@@ -154,6 +179,12 @@ export class SpoolsPage {
         // Private windows may not store anything. The order then lasts as long as the page.
       }
     });
+  }
+
+  protected toggle(color: ColorName): void {
+    const colors = new Set(this.chosen());
+    if (!colors.delete(color)) colors.add(color);
+    this.chosenColors.set(colors);
   }
 }
 

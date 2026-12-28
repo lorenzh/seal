@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Spool } from '../api/types';
-import { colorName, type Sort, sortSpools } from './sorting';
+import { type ColorName, colorName, type Sort, sortSpools, withColors } from './sorting';
 
 const spool = (name: string, remainingGrams: number, color: string): Spool => ({
   ...{ id: name, name, remainingGrams, color, filamentProfile: 'PLA', prints: [] },
@@ -22,6 +22,14 @@ describe('spools', () => {
     };
     for (const [hex, name] of Object.entries(colors)) expect(colorName(hex), hex).toBe(name);
     expect(colorName('')).toBeUndefined();
+  });
+
+  it('shows several colors at once, and all without a choice', () => {
+    const shown = (...colors: ColorName[]) =>
+      withColors([...SPOOLS, spool('Unknown', 500, '')], new Set(colors)).map(({ name }) => name);
+    expect(shown('Black', 'Blue')).toEqual(['Blue', 'Black']);
+    expect(shown('Red')).toEqual([]);
+    expect(shown()).toHaveLength(5);
   });
 
   it('keeps empty spools at the end in every order', () => {

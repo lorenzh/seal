@@ -35,7 +35,7 @@ thin lines, one blue accent, and a small sky that shows how far the print is. Th
 - The dialog that starts a print uses the same two steps as `start_print`. Do not add a shorter way.
 - Every printer in `data/printers.json` gets its own card. A printer that does not answer is asked again
   in the background, so it does not slow down the others.
-- Spools can be filtered by colour and sorted. Empty spools (less than 1 g) always come last. The names
+- Spools can be filtered by one or more colours and sorted. Empty spools (less than 1 g) always come last. The names
   of the colours come from the hex value, see `web/src/app/spools/sorting.ts`.
 - The pictures in the job list come from `/models/<id>/preview.png`. The server draws them in grey from
   the STL and keeps them in memory (`src/core/preview.ts`), the page adds the colour of the filament.

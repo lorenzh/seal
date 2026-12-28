@@ -52,6 +52,15 @@ export function colorName(hex = ''): ColorName | undefined {
   return light > 0.75 && hue > 290 ? 'Pink' : 'Purple';
 }
 
+/** The spools in one of these colors, or all of them when none is chosen. */
+export function withColors(spools: Spool[], colors: ReadonlySet<ColorName>): Spool[] {
+  if (!colors.size) return spools;
+  return spools.filter((spool) => {
+    const name = colorName(spool.color);
+    return name !== undefined && colors.has(name);
+  });
+}
+
 /** Less than a gram is nothing to print with. */
 export const isEmpty = (spool: Spool) => spool.remainingGrams < 1;
 

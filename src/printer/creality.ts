@@ -82,7 +82,7 @@ export class CrealityPrinter {
 
   private async upload(gcodeFile: string, name: string): Promise<void> {
     const form = new FormData();
-    form.append('path', '');
+    // Only this field: the firmware writes the headers of a second one into the file.
     form.append('file', Bun.file(gcodeFile), name);
     // Large files over a weak Wi-Fi connection take minutes.
     await this.request(

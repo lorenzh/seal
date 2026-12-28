@@ -4,9 +4,14 @@ import recorded from './fixtures/printer-status.json';
 
 const GCODE_DIR = '/usr/data/printer_data/gcodes';
 
+/** The firmware takes everything after the headers of the first form field as the file. */
+function firstField(form: string): string {
+  return form.slice(form.indexOf('\r\n\r\n') + 4, form.lastIndexOf('\r\n--'));
+}
+
 /**
- * Stands in for an Ender-3 V3 KE. The status was recorded from a real one while it printed. Upload,
- * file list and start follow Orca's CrealityPrint.cpp and were not recorded.
+ * Stands in for an Ender-3 V3 KE. The status was recorded from a real one while it printed. The
+ * upload and file list behave as seen on the real one. The start follows Orca's CrealityPrint.cpp.
  */
 export class FakePrinter {
   readonly commands: Record<string, unknown>[] = [];
@@ -27,8 +32,9 @@ export class FakePrinter {
       if (request.method !== 'POST' || !pathname.startsWith('/upload/')) {
         return new Response(null, { status: 404 });
       }
-      const file = (await request.formData()).get('file') as File;
-      if (this.fault !== 'loses upload') this.uploads.set(file.name, await file.text());
+      const name = decodeURIComponent(pathname.slice('/upload/'.length));
+      const content = firstField(await request.text());
+      if (this.fault !== 'loses upload') this.uploads.set(name, content);
       if (this.fault === 'busy after upload') this.status = { ...recorded };
       return Response.json({ code: 200 });
     },

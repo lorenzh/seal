@@ -10,11 +10,14 @@ a recording of our own printer.
 | --- | --- | --- |
 | Check the model | `GET /info` returns `"model":"F005"` | Yes |
 | Read the state | Connect to `ws://<host>:9999/`. It sends everything once, then only changes | Yes, firmware 1.1.0.17 |
-| Upload | `POST /upload/<name>` with the form fields `path` (empty) and `file` | No |
-| Check the upload | `{"method":"get","params":{"reqGcodeFile":1}}` lists names and sizes | No |
+| Upload | `POST /upload/<name>` with the form field `file` and no other | Yes |
+| Check the upload | `{"method":"get","params":{"reqGcodeFile":1}}` lists names and sizes | Yes |
 | Start | `{"method":"set","params":{"opGcodeFile":"printprt:/usr/data/printer_data/gcodes/<name>"}}` | No |
 
 - `get` reads and `set` changes something. Reading the state sends neither.
+- Orca also sends an empty field `path` with the upload. The KE then writes the form headers of `file`
+  into the G-code, 182 bytes on our first try. The size check caught it. The printer's own web page sends
+  only `file`.
 - The printer does not confirm a start and may close the connection. The start counts only when the
   state shows that this file is printing. If it does not within 30 seconds, nothing is subtracted and
   the user has to look at the printer.
@@ -22,5 +25,5 @@ a recording of our own printer.
   during a job, so `deviceState` must be 0 too.
 - Some numbers arrive as strings.
 
-`test/fake-printer.ts` answers with the recorded state. Its upload, list and start only follow the
-sources above, so the tests cannot prove that the real printer accepts them.
+`test/fake-printer.ts` answers with the recorded state. Its upload and list behave as the
+real printer did. Its start only follows the sources above.

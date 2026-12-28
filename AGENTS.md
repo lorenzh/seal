@@ -23,6 +23,7 @@ called, [docs/printing.md](docs/printing.md) before changing how the printer is 
 | `bun run test:orca` | All tests in the container, against the pinned Orca |
 | `bun run build:web` | Install and build the web interface |
 | `bun run test:web` | Tests of the web interface |
+| `bun run db:generate` | Write a migration after a change to `src/db/schema.ts` |
 | `bun run dev` | The server with real slicing, a simulated printer and throwaway data on port 8790 |
 | `bun run build` | Build the `slicer-server` image |
 | `docker compose up -d --build` | Run the server on port 8765 |
@@ -41,6 +42,7 @@ Create a folder with its first file, not before.
 | Path | Holds |
 | --- | --- |
 | `src/core/` | Rules for profiles, jobs, spools and printers. Knows nothing about MCP or HTTP |
+| `src/db/` | Tables, migrations, and the takeover of the old JSON files |
 | `src/orca/` | The only code that starts the Orca CLI |
 | `src/printer/` | The only code that talks to a printer. Starts with the stock Creality interface |
 | `src/mcp/` | MCP tools. Each one checks its input and calls the core |
@@ -62,6 +64,7 @@ Example: a new `duplicate_profile` tool gets its rule and test in `src/core/`, a
 - Record the Orca version and profile commit with every job.
 - Never start a print without the user's explicit yes for that job. Tests use `test/fake-printer.ts`.
 - Every new route is private unless it is a page of the web interface. `PRIVATE` in `src/http.ts` decides.
+- Never edit a migration that was deployed. Add a new one.
 - Keep profiles, models, G-code, spools, photos and printer addresses in the data volume, never in this
   repository.
 - Write code, documentation and commit messages in English.

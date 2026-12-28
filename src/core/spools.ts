@@ -1,4 +1,6 @@
-import { writeJson } from './json-file.ts';
+import { asc, eq } from 'drizzle-orm';
+import { type Db, withoutNulls } from '../db/database.ts';
+import { spoolPrints, spools } from '../db/schema.ts';
 import type { Profiles } from './profiles.ts';
 import { RequestError } from './request-error.ts';
 
@@ -18,16 +20,23 @@ export type Spool = SpoolDetails & {
 
 /** Filament spools and what is left on them. */
 export class Spools {
-  private lastTask: Promise<unknown> = Promise.resolve();
-
   constructor(
-    private readonly file: string,
+    private readonly db: Db,
     private readonly profiles: Profiles,
   ) {}
 
   async list(): Promise<Spool[]> {
-    const file = Bun.file(this.file);
-    return (await file.exists()) ? file.json() : [];
+    const prints = Map.groupBy(
+      this.db.select().from(spoolPrints).orderBy(asc(spoolPrints.position)).all(),
+      (print) => print.spoolId,
+    );
+    const rows = this.db.select().from(spools).orderBy(asc(spools.position)).all();
+    return rows.map(({ position: _, ...spool }) => ({
+      ...withoutNulls(spool),
+      prints: (prints.get(spool.id) ?? []).map(({ jobId, grams, startedAt }) => ({
+        ...{ jobId, grams, startedAt },
+      })),
+    }));
   }
 
   async get(id: string): Promise<Spool> {
@@ -38,11 +47,12 @@ export class Spools {
 
   async add(details: SpoolDetails): Promise<Spool> {
     await this.profiles.systemProfile('filament', details.filamentProfile);
-    return this.exclusively(async () => {
-      const spool: Spool = { id: crypto.randomUUID(), ...details, prints: [] };
-      await writeJson(this.file, [...(await this.list()), spool]);
-      return spool;
-    });
+    const id = crypto.randomUUID();
+    this.db
+      .insert(spools)
+      .values({ id, ...details })
+      .run();
+    return this.get(id);
   }
 
   /** Changes the given details. The others stay as they are. */
@@ -50,33 +60,22 @@ export class Spools {
     if (details.filamentProfile) {
       await this.profiles.systemProfile('filament', details.filamentProfile);
     }
-    return this.update(id, (spool) => ({ ...spool, ...details }));
+    await this.get(id);
+    const given = Object.values(details).some((value) => value !== undefined);
+    if (given) this.db.update(spools).set(details).where(eq(spools.id, id)).run();
+    return this.get(id);
   }
 
   /** Records a started print and subtracts what it uses. */
-  subtract(id: string, jobId: string, grams: number): Promise<Spool> {
-    return this.update(id, (spool) => ({
-      ...spool,
-      remainingGrams: Math.max(0, Math.round((spool.remainingGrams - grams) * 100) / 100),
-      prints: [...spool.prints, { jobId, grams, startedAt: new Date().toISOString() }],
-    }));
-  }
-
-  private update(id: string, change: (spool: Spool) => Spool): Promise<Spool> {
-    return this.exclusively(async () => {
-      const changed = change(await this.get(id));
-      const spools = await this.list();
-      await writeJson(
-        this.file,
-        spools.map((spool) => (spool.id === id ? changed : spool)),
-      );
-      return changed;
+  async subtract(id: string, jobId: string, grams: number): Promise<Spool> {
+    this.db.transaction((tx) => {
+      const spool = tx.select().from(spools).where(eq(spools.id, id)).get();
+      if (!spool) throw new RequestError(`There is no spool with the id "${id}"`);
+      const remainingGrams = Math.max(0, Math.round((spool.remainingGrams - grams) * 100) / 100);
+      tx.update(spools).set({ remainingGrams }).where(eq(spools.id, id)).run();
+      const startedAt = new Date().toISOString();
+      tx.insert(spoolPrints).values({ spoolId: id, jobId, grams, startedAt }).run();
     });
-  }
-
-  private exclusively<T>(task: () => Promise<T>): Promise<T> {
-    const result = this.lastTask.then(task);
-    this.lastTask = result.catch(() => undefined);
-    return result;
+    return this.get(id);
   }
 }

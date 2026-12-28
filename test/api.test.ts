@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { jobs } from '../src/db/schema.ts';
 import type { SystemProfileIndex } from '../src/orca/system-profiles.ts';
 import { connect } from './client.ts';
 import { FakePrinter } from './fake-printer.ts';
@@ -20,10 +21,16 @@ const OTHER = { ...PRINTER, name: 'Second' };
 const SPOOL = { name: 'White', filamentProfile: 'PLA 50% & more', remainingGrams: 500 };
 const job = (last: string, name: string) => ({
   id: `01a2b935-ce53-7357-8795-74b305ab589${last}`,
-  status: 'done',
+  status: 'done' as const,
+  createdAt: '2026-12-01T10:00:00.000Z',
+  profileCommit: 'abc',
   modelName: name,
-  request: { printer: 'KE', process: 'Standard', filament: 'PLA 50% & more', plate: 'Cool Plate' },
+  request: {
+    ...{ modelId: 'm', printer: 'KE', process: 'Standard', filament: 'PLA 50% & more' },
+    plate: 'Cool Plate' as const,
+  },
   result: {
+    ...{ orcaVersion: '2.5.5', modelSha256: 'abc', layerHeight: 0.2, filamentMillimeters: 800 },
     printSeconds: 60,
     filamentGrams: 2,
     nozzleTemperature: { firstLayer: 220, otherLayers: 220 },
@@ -39,14 +46,15 @@ beforeEach(async () => {
   printer = new FakePrinter();
   await Bun.write(join(dir, 'orca/system-profiles.json'), JSON.stringify(INDEX));
   await Bun.write(join(dir, 'data/printers.json'), JSON.stringify([PRINTER, OTHER]));
-  for (const { id, ...rest } of [job('1', 'old.stl'), job('2', 'new.stl')]) {
-    await Bun.write(join(dir, 'data/jobs', id, 'job.json'), JSON.stringify({ id, ...rest }));
-    await Bun.write(join(dir, 'data/jobs', id, rest.modelName.replace('stl', 'gcode')), 'G28\n');
+  const sliced = [job('1', 'old.stl'), job('2', 'new.stl')];
+  for (const { id, modelName } of sliced) {
+    await Bun.write(join(dir, 'data/jobs', id, modelName.replace('stl', 'gcode')), 'G28\n');
   }
   await Bun.write(join(dir, 'web/index.html'), '<title>slicer</title>');
   await Bun.write(join(dir, 'web/main-ABCD1234.js'), 'app');
   const [orca, data, web] = [join(dir, 'orca'), join(dir, 'data'), join(dir, 'web')];
   server = await connect(orca, data, () => printer.connect(), web);
+  server.core.db.insert(jobs).values(sliced).run();
 });
 afterEach(async () => {
   printer.stop();

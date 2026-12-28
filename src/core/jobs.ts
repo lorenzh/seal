@@ -1,17 +1,17 @@
-import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { desc, eq, inArray } from 'drizzle-orm';
+import { type Db, withoutNulls } from '../db/database.ts';
+import { jobs } from '../db/schema.ts';
 import { OrcaError } from '../orca/cli.ts';
 import type { Plate } from '../orca/plates.ts';
 import type { GitRepository } from './git.ts';
-import { writeJson } from './json-file.ts';
 import type { Models } from './models.ts';
 import type { Printers } from './printers.ts';
 import type { ProfileChoice, Profiles } from './profiles.ts';
 import { RequestError } from './request-error.ts';
 import { type SliceResult, type SliceSetup, slice } from './slice.ts';
-
-const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 export type JobRequest = ProfileChoice & { modelId: string; plate: Plate };
 
@@ -32,12 +32,13 @@ export type Job = {
   | { status: 'failed'; finishedAt: string; error: string }
 );
 
-/** Slicing jobs, run one after the other. Each has a directory with its record and G-code. */
+/** Slicing jobs, run one after the other. Each has a directory with its G-code. */
 export class Jobs {
   private readonly unfinished = new Map<string, Promise<void>>();
   private lastRun: Promise<void> = Promise.resolve();
 
   constructor(
+    private readonly db: Db,
     private readonly dir: string,
     private readonly orcaHome: string,
     private readonly models: Models,
@@ -49,11 +50,13 @@ export class Jobs {
   /** Marks jobs as failed that were cut off when the server stopped. */
   async open(): Promise<void> {
     await mkdir(this.dir, { recursive: true });
-    for (const id of await readdir(this.dir)) {
-      const job = await this.load(id);
-      if (job?.status === 'queued' || job?.status === 'running') {
-        await this.fail(job, 'The server stopped before this job was finished');
-      }
+    const cutOff = this.db
+      .select()
+      .from(jobs)
+      .where(inArray(jobs.status, ['queued', 'running']))
+      .all();
+    for (const row of cutOff) {
+      this.fail(asJob(row), 'The server stopped before this job was finished');
     }
   }
 
@@ -74,7 +77,7 @@ export class Jobs {
       profileCommit: await this.profiles.prepareSlice(request),
       ...(setup && { setup }),
     };
-    await this.store(job);
+    this.store(job);
 
     const run = this.lastRun.then(() => this.run(job, modelFile));
     this.lastRun = run.catch((error) => console.error(`Job ${job.id} was not recorded:`, error));
@@ -85,22 +88,14 @@ export class Jobs {
 
   /** The newest jobs first. */
   async list(limit = 100): Promise<Job[]> {
-    // The ids start with the time.
-    const ids = (await readdir(this.dir)).filter((id) => ID.test(id)).sort();
-    const jobs = await Promise.all(
-      ids
-        .reverse()
-        .slice(0, limit)
-        .map((id) => this.load(id)),
-    );
-    return jobs.filter((job) => job !== undefined);
+    return this.db.select().from(jobs).orderBy(desc(jobs.id)).limit(limit).all().map(asJob);
   }
 
   /** Returns a job. Waits up to `waitMs` for an unfinished one. */
   async get(id: string, waitMs = 0): Promise<Job> {
     const unfinished = this.unfinished.get(id);
     if (unfinished && waitMs > 0) await Promise.race([unfinished, Bun.sleep(waitMs)]);
-    const job = await this.load(id);
+    const job = this.load(id);
     if (!job) throw new RequestError(`There is no job with the id "${id}"`);
     return job;
   }
@@ -113,7 +108,7 @@ export class Jobs {
   }
 
   private async run(job: Job, modelFile: string): Promise<void> {
-    await this.store({ ...job, status: 'running' });
+    this.store({ ...job, status: 'running' });
     const profilesDir = await mkdtemp(join(tmpdir(), 'profiles-'));
     try {
       // The profiles may have changed since. The job uses the commit it records.
@@ -122,26 +117,31 @@ export class Jobs {
         { ...job.request, modelFile, setup: job.setup },
         { orcaHome: this.orcaHome, profilesDir, outputDir: join(this.dir, job.id) },
       );
-      await this.store({ ...job, status: 'done', finishedAt: new Date().toISOString(), result });
+      this.store({ ...job, status: 'done', finishedAt: new Date().toISOString(), result });
     } catch (error) {
       const expected = error instanceof RequestError || error instanceof OrcaError;
       if (!expected) console.error(`Job ${job.id} failed:`, error);
-      await this.fail(job, expected ? error.message : 'The server failed. See its log');
+      this.fail(job, expected ? error.message : 'The server failed. See its log');
     } finally {
       await rm(profilesDir, { recursive: true, force: true });
     }
   }
 
-  private fail(job: Job, error: string): Promise<void> {
-    return this.store({ ...job, status: 'failed', finishedAt: new Date().toISOString(), error });
+  private fail(job: Job, error: string): void {
+    this.store({ ...job, status: 'failed', finishedAt: new Date().toISOString(), error });
   }
 
-  private async load(id: string): Promise<Job | undefined> {
-    const file = Bun.file(join(this.dir, id, 'job.json'));
-    return ID.test(id) && (await file.exists()) ? file.json() : undefined;
+  private load(id: string): Job | undefined {
+    const row = this.db.select().from(jobs).where(eq(jobs.id, id)).get();
+    return row && asJob(row);
   }
 
-  private store(job: Job): Promise<void> {
-    return writeJson(join(this.dir, job.id, 'job.json'), job);
+  private store(job: Job): void {
+    this.db.insert(jobs).values(job).onConflictDoUpdate({ target: jobs.id, set: job }).run();
   }
+}
+
+/** The columns are wider than the type: the status decides which of them are filled. */
+function asJob(row: typeof jobs.$inferSelect): Job {
+  return withoutNulls(row) as Job;
 }

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { jobs } from '../src/db/schema.ts';
 import type { SystemProfileIndex } from '../src/orca/system-profiles.ts';
 import { connect } from './client.ts';
 
@@ -91,8 +92,12 @@ test('has no job or G-code for an unknown id', async () => {
 
 test('marks jobs as failed that a restart cut off', async () => {
   const id = Bun.randomUUIDv7();
-  const file = join(dir, 'data/jobs', id, 'job.json');
-  await Bun.write(file, JSON.stringify({ id, status: 'running', modelName: 'a.stl' }));
+  const request = { modelId: 'm', ...REQUEST, plate: 'High Temp Plate' as const };
+  const createdAt = new Date().toISOString();
+  server.core.db
+    .insert(jobs)
+    .values({ id, status: 'running', createdAt, modelName: 'a.stl', request, profileCommit: 'abc' })
+    .run();
   const restarted = await connect(join(dir, 'orca'), join(dir, 'data'));
   expect(await restarted.call('get_job', { id })).toMatchObject({
     status: 'failed',

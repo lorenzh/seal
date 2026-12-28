@@ -1,5 +1,8 @@
-import { mkdir, readdir, rm } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { desc, eq } from 'drizzle-orm';
+import { type Db, withoutNulls } from '../db/database.ts';
+import { calibrations } from '../db/schema.ts';
 import {
   type CalibrationTest,
   HOW_TO_READ,
@@ -9,13 +12,11 @@ import {
   type Scale,
 } from './calibration-tests.ts';
 import type { Jobs } from './jobs.ts';
-import { writeJson } from './json-file.ts';
 import type { Models } from './models.ts';
 import type { Printers } from './printers.ts';
 import type { Profiles } from './profiles.ts';
 import { RequestError } from './request-error.ts';
 
-const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const PHOTO = /^[0-9a-f-]{36}\.jpg$/;
 const PHOTO_BYTES = 8 * 1024 * 1024;
 const PHOTO_LIMIT = 6;
@@ -49,6 +50,8 @@ export class Calibrations {
   private lastTask: Promise<unknown> = Promise.resolve();
 
   constructor(
+    private readonly db: Db,
+    /** Holds the photos, in one directory per calibration. */
     private readonly dir: string,
     private readonly testModels: string,
     private readonly models: Models,
@@ -84,24 +87,25 @@ export class Calibrations {
       jobId: job.id,
       ...{ before: plan.before, scale: plan.scale, howToRead: HOW_TO_READ[test], photos: [] },
     };
-    await this.store(calibration);
+    this.store(calibration);
     return calibration;
   }
 
   /** The newest first. */
   async list(filament?: string): Promise<Calibration[]> {
-    await mkdir(this.dir, { recursive: true });
-    const ids = (await readdir(this.dir)).filter((id) => ID.test(id)).sort();
-    const all = await Promise.all(ids.reverse().map((id) => this.load(id)));
-    return all.filter(
-      (entry) => entry !== undefined && (!filament || entry.filament === filament),
-    ) as Calibration[];
+    return this.db
+      .select()
+      .from(calibrations)
+      .where(filament ? eq(calibrations.filament, filament) : undefined)
+      .orderBy(desc(calibrations.id))
+      .all()
+      .map(withoutNulls);
   }
 
   async get(id: string): Promise<Calibration> {
-    const calibration = await this.load(id);
-    if (!calibration) throw new RequestError(`There is no calibration with the id "${id}"`);
-    return calibration;
+    const row = this.db.select().from(calibrations).where(eq(calibrations.id, id)).get();
+    if (!row) throw new RequestError(`There is no calibration with the id "${id}"`);
+    return withoutNulls(row);
   }
 
   async addPhoto(id: string, photo: Uint8Array<ArrayBuffer>): Promise<Calibration> {
@@ -179,20 +183,21 @@ export class Calibrations {
   ): Promise<Calibration> {
     const result = this.lastTask.then(async () => {
       const changed = await edit(await this.get(id));
-      await this.store(changed);
+      this.store(changed);
       return changed;
     });
     this.lastTask = result.catch(() => undefined);
     return result;
   }
 
-  private async load(id: string): Promise<Calibration | undefined> {
-    const file = Bun.file(join(this.dir, id, 'calibration.json'));
-    return ID.test(id) && (await file.exists()) ? file.json() : undefined;
-  }
-
-  private store(calibration: Calibration): Promise<void> {
-    return writeJson(join(this.dir, calibration.id, 'calibration.json'), calibration);
+  private store({ suggestion, ...calibration }: Calibration): void {
+    // A missing suggestion has to overwrite the old one.
+    const row = { ...calibration, suggestion: suggestion ?? null };
+    this.db
+      .insert(calibrations)
+      .values(row)
+      .onConflictDoUpdate({ target: calibrations.id, set: row })
+      .run();
   }
 }
 

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { jobs } from '../src/db/schema.ts';
 import type { SystemProfileIndex } from '../src/orca/system-profiles.ts';
 import { readStatus } from '../src/printer/creality.ts';
 import { connect } from './client.ts';
@@ -21,10 +22,16 @@ const INDEX: SystemProfileIndex = {
 const JOB_ID = '01a2b935-ce53-7357-8795-74b305ab5897';
 const JOB = {
   id: JOB_ID,
-  status: 'done',
+  status: 'done' as const,
+  createdAt: '2026-12-01T10:00:00.000Z',
+  profileCommit: 'abc',
   modelName: 'My part ü.stl',
-  request: { printer: 'KE', process: 'Standard', filament: 'PLA', plate: 'Textured PEI Plate' },
+  request: {
+    ...{ modelId: 'm', printer: 'KE', process: 'Standard', filament: 'PLA' },
+    plate: 'Textured PEI Plate' as const,
+  },
   result: {
+    ...{ orcaVersion: '2.5.5', modelSha256: 'abc', layerHeight: 0.2, filamentMillimeters: 800 },
     printSeconds: 448.7,
     filamentGrams: 2.5593,
     nozzleTemperature: { firstLayer: 220, otherLayers: 210 },
@@ -39,8 +46,6 @@ let printer: FakePrinter;
 let server: Awaited<ReturnType<typeof connect>>;
 let spoolId: string;
 
-const writeJob = (changes: object = {}) =>
-  Bun.write(join(dir, 'data/jobs', JOB_ID, 'job.json'), JSON.stringify({ ...JOB, ...changes }));
 const writePrinters = (...printers: object[]) =>
   Bun.write(join(dir, 'data/printers.json'), JSON.stringify(printers));
 const startPrint = (changes: object = {}) =>
@@ -56,9 +61,9 @@ beforeEach(async () => {
   printer = new FakePrinter();
   await Bun.write(join(dir, 'orca/system-profiles.json'), JSON.stringify(INDEX));
   await writePrinters(PRINTER);
-  await writeJob();
   await Bun.write(join(dir, 'data/jobs', JOB_ID, 'My part ü.gcode'), 'G28\n');
   server = await connect(join(dir, 'orca'), join(dir, 'data'), () => printer.connect());
+  server.core.db.insert(jobs).values(JOB).run();
   const spool = { filamentProfile: 'PLA', remainingGrams: 500 };
   spoolId = (await server.call('save_spool', { name: 'White', ...spool })).id;
   await server.call('save_spool', { name: 'Black', ...spool });
@@ -140,7 +145,11 @@ test('never touches a printer that is working', async () => {
 });
 
 test.each([
-  ['the job is not done', () => writeJob({ status: 'failed', error: 'x' }), 'it is failed'],
+  [
+    'the job is not done',
+    () => server.core.db.update(jobs).set({ status: 'failed' }).run(),
+    'it is failed',
+  ],
   ['the job is for another printer', () => writePrinters({ ...PRINTER, profile: 'K1' }), 'not for'],
   [
     'the plate was changed',

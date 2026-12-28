@@ -69,5 +69,5 @@ export async function connect(
     return { status: response.status, body: JSON.parse(await response.text()) };
   };
 
-  return { client, access, anonymous, request, call, upload, api };
+  return { client, core, access, anonymous, request, call, upload, api };
 }

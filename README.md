@@ -107,11 +107,11 @@ Everything lives in `data/`. Back up this folder.
 | --- | --- |
 | `data/profiles/` | User profiles as a Git repository. `git log` shows every change and its reason |
 | `data/models/` | Uploaded STL files |
-| `data/jobs/` | One folder per job, with its record and G-code |
+| `data/slicer.db` | SQLite database with spools, jobs and calibrations |
+| `data/jobs/` | One folder per job, with its G-code |
 | `data/printers.json` | Printers and their addresses. You write this file, the server only changes `plate` |
-| `data/calibrations/` | One folder per calibration, with its record and photos |
+| `data/calibrations/` | One folder per calibration, with its photos |
 | `data/access.json` | The login: hashes of the password and tokens, and the secret of the authenticator app. Keep it private |
-| `data/spools.json` | Spools with their remaining weight and prints |
 
 To bring profiles from desktop Orca, copy the JSON files from `user/default/` in its configuration
 folder to `machine/`, `process/` and `filament/` in `data/profiles/`, then restart the server. It

@@ -7,7 +7,15 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!.claude", "!**/*.md", "!web/libs", "!web/public", "!web/bun.lock"]
+    "includes": [
+      "**",
+      "!.claude",
+      "!**/*.md",
+      "!web/libs",
+      "!web/public",
+      "!web/bun.lock",
+      "!src/db/migrations"
+    ]
   },
   "formatter": {
     "indentStyle": "space",

@@ -41,6 +41,10 @@ export class Printers {
     private readonly audit: Audit,
   ) {}
 
+  async hasAny(): Promise<boolean> {
+    return (await this.configs()).length > 0;
+  }
+
   async list(): Promise<PrinterOverview[]> {
     const configs = await this.configs();
     return Promise.all(

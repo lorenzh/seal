@@ -123,8 +123,8 @@ test('adds and corrects spools', async () => {
 
 async function ownerBrowser() {
   const owner = new Browser(server.anonymous, URL_BASE);
-  const { setupCode } = server.owner;
-  await owner.json('POST', '/api/session/setup', { setupCode, password: 'correct horse battery' });
+  await server.owner.choosePassword('correct horse battery');
+  await owner.json('POST', '/api/session', { password: 'correct horse battery' });
   return owner;
 }
 

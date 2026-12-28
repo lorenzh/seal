@@ -22,8 +22,7 @@ beforeEach(async () => {
   await Bun.write(join(dir, 'orca/system-profiles.json'), JSON.stringify(index));
   server = await connect(join(dir, 'orca'), join(dir, 'data'));
   owner = new Browser(server.anonymous, PUBLIC_URL);
-  const { setupCode } = server.owner;
-  await owner.json('POST', '/api/session/setup', { setupCode, password: PASSWORD });
+  await owner.json('POST', '/api/session/setup', { password: PASSWORD });
   await addClient();
 });
 afterEach(async () => {

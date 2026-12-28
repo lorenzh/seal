@@ -35,9 +35,7 @@ const later = (ms: number) => setSystemTime(new Date(Date.now() + ms));
 /** The owner's browser after choosing the password. */
 async function ownerAt(origin = URL_BASE) {
   const browser = newBrowser(origin);
-  const { setupCode } = server.owner;
   const answer = await browser.json('POST', '/api/session/setup', {
-    setupCode,
     password: PASSWORD,
   });
   expect(answer).toEqual({ status: 200, body: { state: 'signed-in' } });
@@ -113,34 +111,54 @@ test('keeps everything of Better Auth closed that nobody needs', async () => {
   expect(owner.cookieHeader).toBe(cookieHeader);
 });
 
-test('lets only the reader of the log choose the first password', async () => {
+test('lets someone choose the password only while there is no user', async () => {
   const browser = newBrowser();
   const state = async () => (await browser.json('GET', '/api/session')).body.state;
-  const setUp = async (setupCode: string, password: string) =>
-    (await browser.json('POST', '/api/session/setup', { setupCode, password })).status;
-  const { setupCode } = server.owner;
+  const setUp = async (password: string) =>
+    (await browser.json('POST', '/api/session/setup', { password })).status;
   expect(await state()).toBe('new');
-  expect(await setUp('guess', PASSWORD)).toBe(400);
-  expect(await setUp(setupCode, 'short')).toBe(400);
+  expect(await setUp('short')).toBe(400);
   expect(await state()).toBe('new');
 
   const owner = await ownerAt();
   expect(await state()).toBe('signed-out');
   expect((await owner.json('GET', '/api/session')).body.state).toBe('signed-in');
 
-  // The code is worth nothing once there is a password.
-  expect(await setUp(setupCode, 'another password')).toBe(400);
+  expect(await setUp('another password')).toBe(400);
   expect((await signIn('another password')).signedIn).toBe(false);
 });
 
 test('two people cannot both choose the first password', async () => {
-  const { setupCode } = server.owner;
   const answers = await Promise.all(
     [PASSWORD, 'another password'].map((password) =>
-      newBrowser().json('POST', '/api/session/setup', { setupCode, password }),
+      newBrowser().json('POST', '/api/session/setup', { password }),
     ),
   );
   expect(answers.map(({ status }) => status).sort()).toEqual([200, 400]);
+});
+
+test.each([
+  [
+    'a printer',
+    'printers.json',
+    '[{"name":"KE","host":"192.0.2.1","profile":"KE","plate":"Cool Plate"}]',
+  ],
+  ['a broken list of printers', 'printers.json', '[{'],
+  ['a profile', 'profiles/filament/Mine.json', '{"name":"Mine"}'],
+])('nobody can register on a server with %s', async (_, file, content) => {
+  await Bun.write(join(dir, 'data', file), content);
+  const browser = newBrowser();
+  expect((await browser.json('GET', '/api/session')).body.state).toBe('closed');
+  const { status } = await browser.json('POST', '/api/session/setup', { password: PASSWORD });
+  expect(status).toBe(400);
+
+  // Someone on the server itself can choose the password, but not a bad one.
+  const { owner } = server;
+  await expect(owner.choosePassword('short')).rejects.toThrow('at least 12');
+  await owner.choosePassword(PASSWORD);
+  expect((await signIn(PASSWORD)).signedIn).toBe(true);
+  await expect(owner.choosePassword('short')).rejects.toThrow('at least 12');
+  expect((await signIn(PASSWORD)).signedIn).toBe(true);
 });
 
 test('signs in and out', async () => {
@@ -156,7 +174,7 @@ test('signs in and out', async () => {
   expect(await statusWith({ Cookie: cookieHeader })).toBe(401);
   expect((await laptop.browser.fetch('GET', '/api/spools')).status).toBe(200);
 
-  server.owner.reset();
+  await server.owner.choosePassword('another password');
   expect((await laptop.browser.fetch('GET', '/api/spools')).status).toBe(401);
   expect((await signIn(PASSWORD)).signedIn).toBe(false);
 });
@@ -254,7 +272,7 @@ test('the links of an agent end with its access', async () => {
 
 test('slows down guessing', async () => {
   const { owner } = await openLogin(server.core, join(dir, 'data'), 200);
-  await owner.setUp(URL_BASE, owner.setupCode, PASSWORD);
+  await owner.choosePassword(PASSWORD);
   const started = performance.now();
   const guesses = await Promise.allSettled(
     Array.from({ length: 8 }, (_, i) => owner.signIn(URL_BASE, `guess ${i}`)),
@@ -274,7 +292,7 @@ test('slows down guessing', async () => {
 test('stores no password, key or authenticator secret as text', async () => {
   const { secret, recoveryCodes } = await turnOnTwoFactor();
   const key = server.agents.addKey('claude');
-  const secrets = [PASSWORD, key, secret, server.owner.setupCode, ...recoveryCodes];
+  const secrets = [PASSWORD, key, secret, ...recoveryCodes];
   const files = (await readdir(join(dir, 'data'))).filter((name) => /slicer\.db|secret/.test(name));
   expect(files).toContain('auth-secret');
   for (const name of files) {
@@ -453,7 +471,7 @@ test('remembers who did what', async () => {
   expect(lines.slice(0, 4)).toEqual([
     [null, 'sign-in-failed', 'The password is wrong'],
     [null, 'agent-added', 'claude may not ask for prints'],
-    [null, 'password-chosen', 'With the setup code'],
+    [null, 'password-chosen', 'On the first visit'],
     [null, 'agent-added', 'Tester may ask for prints'],
   ]);
   const next = `/api/security/audit?before=${entries[1].id}`;

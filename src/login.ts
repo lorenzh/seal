@@ -93,7 +93,8 @@ export function createLogin({ core, owner, agents, push }: Login) {
           const { cookies } = await owner.stayIn(origin, headers);
           return json({ state: 'signed-in', passkeys }, cookies);
         }
-        return json({ state: owner.hasPassword() ? 'signed-out' : 'new', passkeys });
+        const state = owner.hasUser() ? 'signed-out' : (await owner.isOpen()) ? 'new' : 'closed';
+        return json({ state, passkeys });
       }
       case 'POST ': {
         const input = await read(request, z.strictObject({ password, code: code.optional() }));
@@ -101,8 +102,8 @@ export function createLogin({ core, owner, agents, push }: Login) {
         return result === 'code-needed' ? json({ state: result }) : signedIn(result);
       }
       case 'POST /setup': {
-        const input = await read(request, z.strictObject({ password, setupCode: code }));
-        return signedIn(await owner.setUp(origin, input.setupCode, input.password));
+        const input = await read(request, z.strictObject({ password }));
+        return signedIn(await owner.setUp(origin, input.password));
       }
       case 'POST /passkey/options': {
         const { options, cookies } = await owner.optionsToUsePasskey(origin);

@@ -1,11 +1,9 @@
-import { randomBytes } from 'node:crypto';
 import { APIError } from 'better-auth/api';
 import { count, eq, isNull } from 'drizzle-orm';
 import type { Audit } from '../core/audit.ts';
 import { RequestError } from '../core/request-error.ts';
 import type { Db } from '../db/database.ts';
 import { account, agents, passkey, pushDevices, user } from '../db/schema.ts';
-import { sameText } from './agents.ts';
 import { type Auth, allowsPasskeys, createAuth, SHORTEST_PASSWORD } from './auth.ts';
 
 /** Better Auth knows users by mail address. There is one user, and this never gets mail. */
@@ -34,8 +32,6 @@ type Cookies = { cookies: string[] };
  * which hold the cookies of the browser.
  */
 export class Owner {
-  /** Proves that whoever chooses the first password can read the log of the server. */
-  readonly setupCode = randomBytes(16).toString('hex');
   private lastAttempt: Promise<unknown> = Promise.resolve();
   private attempts = 0;
   private readonly auths = new Map<string, Auth>();
@@ -46,6 +42,8 @@ export class Owner {
     private readonly db: Db,
     private readonly audit: Audit,
     private readonly secret: string,
+    /** Whether there are profiles or printers already. */
+    private readonly isInUse: () => Promise<boolean>,
     private readonly wrongDelayMs = 1_000,
   ) {}
 
@@ -56,38 +54,47 @@ export class Owner {
     return auth;
   }
 
-  hasPassword(): boolean {
+  hasUser(): boolean {
     return (this.db.select({ users: count() }).from(user).get()?.users ?? 0) > 0;
   }
 
-  /** Chooses the first password and signs in. Works only while there is no password. */
-  setUp(origin: string, setupCode: string, password: string): Promise<Cookies> {
+  /** Whether the first visitor may make the user: only on a server that nobody has used yet. */
+  async isOpen(): Promise<boolean> {
+    return !this.hasUser() && !(await this.isInUse());
+  }
+
+  /** Makes the user and signs in. Runs in turn, so that two people cannot both do it. */
+  setUp(origin: string, password: string): Promise<Cookies> {
     return this.attempt(async () => {
-      if (this.hasPassword()) throw new RequestError('There is a password already. Sign in');
-      if (!sameText(setupCode.trim(), this.setupCode)) return undefined;
-      if (password.length < SHORTEST_PASSWORD) {
-        throw new RequestError(`Use at least ${SHORTEST_PASSWORD} characters`);
+      if (this.hasUser()) throw new RequestError('There is a user already. Sign in');
+      if (!(await this.isOpen())) {
+        throw new RequestError('This server is in use. Choose the password on the server itself');
       }
-      const { internalAdapter, password: passwords } = await this.auth(origin).$context;
-      const hash = await passwords.hash(password);
-      const created = await internalAdapter.createUser(
-        { email: OWNER, name: 'slicer', emailVerified: true },
-        { method: 'email-password' },
-      );
-      await internalAdapter.linkAccount({
-        userId: created.id,
-        providerId: 'credential',
-        accountId: created.id,
-        password: hash,
-      });
-      this.audit.add('password-chosen', 'With the setup code');
+      await this.createUser(password);
+      this.audit.add('password-chosen', 'On the first visit');
       const { headers } = await this.auth(origin).api.signInEmail({
         body: { email: OWNER, password },
         headers: new Headers(),
         returnHeaders: true,
       });
       return { cookies: headers.getSetCookie() };
-    }, 'This is not the setup code');
+    }, 'The password was not saved');
+  }
+
+  /**
+   * For someone with access to the server itself. Makes the user, or replaces it: the second factor,
+   * passkeys, open browsers, devices and agents that signed in through a browser are forgotten. Agents
+   * with a key stay.
+   */
+  async choosePassword(password: string): Promise<void> {
+    checkLength(password);
+    this.db.transaction((tx) => {
+      tx.delete(user).run();
+      tx.delete(pushDevices).run();
+      tx.delete(agents).where(isNull(agents.keyHash)).run();
+    });
+    await this.createUser(password);
+    this.audit.add('password-chosen', 'On the server itself');
   }
 
   /** Checks the password, and the code when a second factor is on. */
@@ -275,15 +282,21 @@ export class Owner {
     return { cookies };
   }
 
-  /**
-   * Forgets the password, second factor, passkeys and devices, and signs out every browser. Agents that signed
-   * in through one are forgotten too, the ones with a key stay.
-   */
-  reset(): void {
-    this.db.transaction((tx) => {
-      tx.delete(user).run();
-      tx.delete(pushDevices).run();
-      tx.delete(agents).where(isNull(agents.keyHash)).run();
+  private async createUser(password: string): Promise<void> {
+    checkLength(password);
+    // Users are the same for every address, and this one brings nothing for agents along.
+    const { internalAdapter, password: passwords } =
+      await this.auth('http://slicer.invalid').$context;
+    const hash = await passwords.hash(password);
+    const created = await internalAdapter.createUser(
+      { email: OWNER, name: 'slicer', emailVerified: true },
+      { method: 'email-password' },
+    );
+    await internalAdapter.linkAccount({
+      userId: created.id,
+      providerId: 'credential',
+      accountId: created.id,
+      password: hash,
     });
   }
 
@@ -385,6 +398,12 @@ export class Owner {
     } finally {
       this.attempts--;
     }
+  }
+}
+
+function checkLength(password: string): void {
+  if (password.length < SHORTEST_PASSWORD) {
+    throw new RequestError(`Use at least ${SHORTEST_PASSWORD} characters`);
   }
 }
 

@@ -11,7 +11,15 @@ import {
 } from '@simplewebauthn/browser';
 import { firstValueFrom, tap } from 'rxjs';
 
-export type LoginState = 'loading' | 'unreachable' | 'new' | 'signed-out' | 'signed-in';
+export type LoginState =
+  | 'loading'
+  | 'unreachable'
+  /** Nobody has used this server yet. The first visitor chooses the password. */
+  | 'new'
+  /** There is no user, but there is data. Only someone on the server itself can make one. */
+  | 'closed'
+  | 'signed-out'
+  | 'signed-in';
 export type Security = {
   twoFactor: boolean;
   recoveryCodesLeft: number;
@@ -72,8 +80,8 @@ export class Login {
     return false;
   }
 
-  async setUp(setupCode: string, password: string): Promise<void> {
-    await this.post('/api/session/setup', { setupCode, password });
+  async setUp(password: string): Promise<void> {
+    await this.post('/api/session/setup', { password });
     startAgain();
   }
 

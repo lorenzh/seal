@@ -21,9 +21,10 @@ const server = Bun.serve({
   idleTimeout: 60,
 });
 console.log(`slicer-server listens on port ${server.port}, open ${url}, agents use ${url}/mcp`);
-if (!login.owner.hasPassword()) {
-  console.log(`There is no password yet. Open ${url} and choose one with the setup code:`);
-  console.log(login.owner.setupCode);
+if (await login.owner.isOpen()) {
+  console.log(`There is no user yet. Whoever opens ${url} first chooses the password`);
+} else if (!login.owner.hasUser()) {
+  console.log('There is no user yet. Choose the password with: bun src/access-cli.ts password');
 }
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => process.exit(0));

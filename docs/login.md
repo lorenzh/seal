@@ -5,7 +5,10 @@ gets in: only the files of the web interface are public, and they hold no data.
 
 [Better Auth](https://better-auth.com) does the cryptography: passwords, codes, passkeys, sessions and the
 sign-in of agents. `src/auth/` holds our rules around it. Only the few Better Auth routes that agents need
-are open, see `src/login.ts`. Nobody can register a second account.
+are open, see `src/login.ts`.
+
+There is one user. The first visitor can make it by choosing a password, but only while there is no user, no
+printer and no own profile. After that only the `password` command on the server helps, see below.
 
 ## Who can do what
 
@@ -108,12 +111,11 @@ there too when that matters.
 docker compose exec slicer-server bun src/access-cli.ts key add claude --may-print   # may ask for prints
 docker compose exec slicer-server bun src/access-cli.ts key list
 docker compose exec slicer-server bun src/access-cli.ts key remove claude
-docker compose exec slicer-server bun src/access-cli.ts reset
-docker compose restart slicer-server
+docker compose exec slicer-server bun src/access-cli.ts password
 ```
 
-`reset` forgets the password, the second factor, the passkeys and every open browser. Agents stay. After the
-restart the log shows a new setup code.
+`password` asks for a new password. It makes the user when there is none, and otherwise forgets the second
+factor, the passkeys, every open browser and the agents that signed in through one. Agents with a key stay.
 
 ## Files to keep private
 

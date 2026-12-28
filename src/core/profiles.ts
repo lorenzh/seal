@@ -1,7 +1,13 @@
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readWithOrca, type SettingValue } from '../orca/cli.ts';
-import { OrcaDataDir, PROFILE_VERSION, type ProfileKind, SYSTEM_SUFFIX } from '../orca/data-dir.ts';
+import {
+  OrcaDataDir,
+  PROFILE_KINDS,
+  PROFILE_VERSION,
+  type ProfileKind,
+  SYSTEM_SUFFIX,
+} from '../orca/data-dir.ts';
 import type { SystemProfiles } from '../orca/system-profiles.ts';
 import type { Audit } from './audit.ts';
 import type { Commit, GitRepository } from './git.ts';
@@ -281,6 +287,12 @@ export class Profiles {
       if (file.compatible_printers?.length) return file.compatible_printers;
     }
     return this.system.find(kind, names.at(-1) ?? '')?.compatiblePrinters ?? [];
+  }
+
+  /** Whether someone made a profile here already. */
+  async hasOwn(): Promise<boolean> {
+    const names = await Promise.all(PROFILE_KINDS.map((kind) => this.userProfileNames(kind)));
+    return names.some(({ length }) => length > 0);
   }
 
   private async userProfileNames(kind: ProfileKind): Promise<string[]> {

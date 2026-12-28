@@ -25,10 +25,12 @@ SLICER_BIND=0.0.0.0
 SLICER_URL=http://192.0.2.10:8765
 ```
 
-Then open the address and choose a password. The page asks for a setup code, which is in the log:
+Then open the address and choose a password. This works once, for the first visitor. As soon as there is a
+user, a printer or a profile of your own, nobody can register any more. On such a server choose the password
+with this command:
 
 ```bash
-docker compose logs slicer-server
+docker compose exec slicer-server bun src/access-cli.ts password
 ```
 
 Without a login nobody sees or changes anything. The server also refuses requests that use a host name

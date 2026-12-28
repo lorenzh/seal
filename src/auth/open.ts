@@ -5,6 +5,15 @@ import { Agents } from './agents.ts';
 import { authSecret } from './auth.ts';
 import { Owner } from './owner.ts';
 
+async function isInUse({ printers, profiles }: Core): Promise<boolean> {
+  try {
+    return (await printers.hasAny()) || (await profiles.hasOwn());
+  } catch {
+    // For example a mistake in printers.json. Someone wrote it, so the server is not new.
+    return true;
+  }
+}
+
 /** Opens who may use the server. `wrongDelayMs` is how long a wrong password takes. */
 export async function openLogin(
   core: Core,
@@ -13,7 +22,7 @@ export async function openLogin(
   sendPush?: Parameters<typeof Push.open>[2],
 ): Promise<Login> {
   const { db, audit, printRequests } = core;
-  const owner = new Owner(db, audit, await authSecret(dataDir), wrongDelayMs);
+  const owner = new Owner(db, audit, await authSecret(dataDir), () => isInUse(core), wrongDelayMs);
   const agents = new Agents(db, audit);
   const push = await Push.open(db, dataDir, sendPush);
   agents.onRightLost = (id) => printRequests.withdraw(id);

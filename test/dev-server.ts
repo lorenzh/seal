@@ -26,8 +26,8 @@ const printer = new FakePrinter();
 const idle = printer.status;
 const core = await openCore(ORCA_HOME, dataDir, () => printer.connect());
 const login = await openLogin(core, dataDir);
-if (!login.owner.hasPassword()) {
-  await login.owner.setUp(DEV_URL, login.owner.setupCode, 'slicer-development');
+if (!login.owner.hasUser()) {
+  await login.owner.choosePassword('slicer-development');
 }
 const handle = createFetchHandler(
   login,

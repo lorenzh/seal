@@ -72,8 +72,8 @@ beforeEach(async () => {
   const spoolId = (await server.call('save_spool', spool)).id;
   print = { jobId: JOB_ID, printer: 'Ender', spoolId };
   owner = new Browser(server.anonymous, PUBLIC_URL);
-  const { setupCode } = server.owner;
-  await owner.json('POST', '/api/session/setup', { setupCode, password: PASSWORD });
+  await server.owner.choosePassword(PASSWORD);
+  await owner.json('POST', '/api/session', { password: PASSWORD });
 });
 afterEach(async () => {
   setSystemTime();

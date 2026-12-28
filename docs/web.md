@@ -34,6 +34,8 @@ thin lines, one blue accent, and a small sky that shows how far the print is. Th
   printer. A print always checks the printer itself.
 - `Login` in `web/src/app/api/login.ts` knows who is signed in. Any answer with status 401 shows the login
   page. See [login](login.md).
+- `/connect` is the page that asks whether an agent may connect. `App` shows it without the navigation. Its
+  address carries the signed request, so it has to survive signing in.
 - The dialog that starts a print uses the same two steps as `start_print`. Do not add a shorter way.
 - Every printer in `data/printers.json` gets its own card. A printer that does not answer is asked again
   in the background, so it does not slow down the others.

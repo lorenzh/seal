@@ -24,6 +24,7 @@ called, [docs/printing.md](docs/printing.md) before changing how the printer is 
 | `bun run build:web` | Install and build the web interface |
 | `bun run test:web` | Tests of the web interface |
 | `bun run db:generate` | Write a migration after a change to `src/db/schema.ts` |
+| `bun run db:auth` | Write `src/db/auth-schema.ts` again after a Better Auth upgrade or option. Then run `db:generate` |
 | `bun run dev` | The server with real slicing, a simulated printer and throwaway data on port 8790 |
 | `bun run build` | Build the `slicer-server` image |
 | `docker compose up -d --build` | Run the server on port 8765 |
@@ -46,7 +47,8 @@ Create a folder with its first file, not before.
 | `src/orca/` | The only code that starts the Orca CLI |
 | `src/printer/` | The only code that talks to a printer. Starts with the stock Creality interface |
 | `src/mcp/` | MCP tools. Each one checks its input and calls the core |
-| `src/login.ts` | Sign-in routes, cookies and tokens. The rules are in `src/core/access.ts` |
+| `src/auth/` | Who may use the server: owner, agents and the only code that calls Better Auth |
+| `src/login.ts` | Sign-in routes, and who sent a request. The rules are in `src/auth/` |
 | `src/api.ts` | The JSON API of the web interface. Checks its input and calls the core |
 | `src/http.ts` | Routes for MCP, the API, uploads, downloads and the web interface |
 | `scripts/` | Steps of the image build |
@@ -64,6 +66,7 @@ Example: a new `duplicate_profile` tool gets its rule and test in `src/core/`, a
 - Record the Orca version and profile commit with every job.
 - Never start a print without the user's explicit yes for that job. Tests use `test/fake-printer.ts`.
 - Every new route is private unless it is a page of the web interface. `PRIVATE` in `src/http.ts` decides.
+- Write every change by a person or agent to the activity log, with `Audit` in the core.
 - Never edit a migration that was deployed. Add a new one.
 - Keep profiles, models, G-code, spools, photos and printer addresses in the data volume, never in this
   repository.

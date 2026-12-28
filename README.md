@@ -44,19 +44,29 @@ sun. "Print…" opens the question that an agent would ask you in the chat.
 
 ## Connect an agent
 
-Every agent gets a token of its own:
+On an HTTPS address or `localhost`, give the agent the address. It opens a page that asks you:
 
 ```bash
-docker compose exec slicer-server bun src/access-cli.ts token add claude
+claude mcp add --scope user --transport http slicer https://slicer.example.org/mcp
+codex mcp add slicer --url https://slicer.example.org/mcp
 ```
 
-It is shown once. Give it to the agent as `SLICER_TOKEN`:
+At home without HTTPS, and for scripts, the agent needs a key. Create it on the Account page or here:
+
+```bash
+docker compose exec slicer-server bun src/access-cli.ts key add claude
+```
+
+It is shown once. Give it to the agent as `SLICER_KEY`:
 
 ```bash
 claude mcp add --scope user --transport http slicer http://192.0.2.10:8765/mcp \
-  --header "Authorization: Bearer $SLICER_TOKEN"
-codex mcp add slicer --url http://192.0.2.10:8765/mcp --bearer-token-env-var SLICER_TOKEN
+  --header "Authorization: Bearer $SLICER_KEY"
+codex mcp add slicer --url http://192.0.2.10:8765/mcp --bearer-token-env-var SLICER_KEY
 ```
+
+A new agent may not start prints. Tick "May start prints" on the Account page to allow it. The page also
+removes agents and shows what each one did.
 
 The agent uploads models with `curl`, so it needs permission to run that. Codex also needs network
 access in its sandbox.
@@ -107,11 +117,11 @@ Everything lives in `data/`. Back up this folder.
 | --- | --- |
 | `data/profiles/` | User profiles as a Git repository. `git log` shows every change and its reason |
 | `data/models/` | Uploaded STL files |
-| `data/slicer.db` | SQLite database with spools, jobs and calibrations |
+| `data/slicer.db` | SQLite database with spools, jobs, calibrations, the login and the activity log. Keep it private |
 | `data/jobs/` | One folder per job, with its G-code |
 | `data/printers.json` | Printers and their addresses. You write this file, the server only changes `plate` |
 | `data/calibrations/` | One folder per calibration, with its photos |
-| `data/access.json` | The login: hashes of the password and tokens, and the secret of the authenticator app. Keep it private |
+| `data/auth-secret` | Protects the login in the database. Keep it private |
 
 To bring profiles from desktop Orca, copy the JSON files from `user/default/` in its configuration
 folder to `machine/`, `process/` and `filament/` in `data/profiles/`, then restart the server. It

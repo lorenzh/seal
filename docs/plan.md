@@ -6,8 +6,9 @@ Orca profiles are copied between computers by hand today. The server becomes the
 agents slice through it from any computer on the home network.
 
 In scope first: profiles, slicing, printers, filament spools and an MCP interface.
-Since milestone 4 also a web interface. Since milestone 5 also guided calibration. Later: a second printer. Out of scope: WebMCP, access from outside the home
-network, and a slicer of our own.
+Since milestone 4 also a web interface. Since milestone 5 also guided calibration. Since milestone 6 also
+access from outside the home network. Later: a second printer. Out of scope: WebMCP and a slicer of our
+own.
 
 ## Design
 
@@ -86,10 +87,15 @@ Each one is useful by itself.
    prints. The user uploads a photo of each result, and the value found is saved to the profile with a
    reason.
    Decided: temperature, pressure advance and flow, in this order. An agent reads the photo over MCP and
-   suggests a value, the user confirms it in the web interface. The server itself uses no AI.
+   suggests a value and saves it, or the user does in the web interface. The server itself uses no AI.
    Done when one filament went through all three on the real printer.
-   **Built** and tested against real slicing and a simulated printer. Open: the real prints. Retraction
-   and the maximum flow come later. See [calibration](calibration.md).
+   **Done.** One PLA went through all three on the real printer. An agent read the photos and saved the
+   values. Retraction and the maximum flow come later. See [calibration](calibration.md).
+6. **Access from outside.** Login with second factor and passkeys, sign-in for agents, an activity log, and
+   SQLite instead of JSON files.
+   Done when the owner and an agent use the server through a proxy from outside the home network.
+   **Built** and tested in a browser, with the identity of Claude Code. Open: a real agent and phone through
+   a real proxy. See [login](login.md).
 
 ## Risks
 

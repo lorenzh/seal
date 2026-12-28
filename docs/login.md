@@ -1,32 +1,58 @@
 # Login and access from outside
 
-One owner uses the server, with a password or passkeys. Agents have tokens. Nothing else gets in: only the
-files of the web interface are public, and they hold no data.
+One owner uses the server, with a password or passkeys. Agents have an access of their own. Nothing else
+gets in: only the files of the web interface are public, and they hold no data.
+
+[Better Auth](https://better-auth.com) does the cryptography: passwords, codes, passkeys, sessions and the
+sign-in of agents. `src/auth/` holds our rules around it. Only the few Better Auth routes that agents need
+are open, see `src/login.ts`. Nobody can register a second account.
 
 ## Who can do what
 
 | | Signs in with | May |
 | --- | --- | --- |
 | Owner | Password, plus a code when the authenticator app is on. Or a passkey alone | Everything |
-| Agent | `Authorization: Bearer <token>` | Everything except changing the login |
+| Agent | A sign-in that the owner allowed, or a key | Everything except changing the login. Starting prints only when the owner ticked it |
 | Link from an agent tool | `?key=` in the address | One kind of request to one path, for an hour |
 
 - A passkey counts as two factors, because the device always checks a fingerprint, face or PIN.
 - Changing the login asks for the password again, so an open browser is not enough.
 - A browser stays signed in until it was not used for 30 days.
-- `curl` commands of agents use links, because an agent does not know its own token. Links stop working when
+- `curl` commands of agents use links, because an agent does not know its own key. Links stop working when
   the server restarts.
+
+## Agents
+
+**Sign-in.** On an HTTPS address or `localhost` an agent needs only the address of `/mcp`. It opens a page
+that names the agent, its website and where the answer goes, and asks the owner. This is OAuth. Agents
+identify themselves by the address of a document on their website, so there is no open registration. A
+sign-in is valid only for the address it was made on.
+
+**Key.** For scripts, and for agents that use the address at home without HTTPS. Create one on the Account
+page or with the command below. It is shown once.
+
+The right to print is looked up at every call. Changing it or removing an agent on the Account page works
+at once. `start_print` still asks its question first, see [printing](printing.md).
+
+## Activity
+
+"Show activity" on the Account page lists sign-ins, prints and changes, with "You" or the name of the
+agent. Failed sign-ins in a row are counted in one entry. Entries are deleted after a year.
+
+New actions belong in the log: call `Audit` in the core, not in the API or the MCP tools.
 
 ## Against guessing
 
 - Passwords have at least 12 characters and are checked one after the other. A wrong one costs a second, and
   more than five waiting attempts are refused.
-- After five wrong codes in a row, codes are refused for 30 seconds, then longer each time, up to an hour.
-  Passkeys still work meanwhile.
+- After five wrong codes in a row, codes are refused for 15 minutes. Passkeys still work meanwhile.
 - A code works once. So does each of the eight recovery codes.
 
 A stranger can slow down the password login by trying all the time, but not passkeys, open browsers and
 agents. Limit requests in the proxy when that happens.
+
+`.github/workflows/audit.yml` checks every day whether a package that ships has a known security hole.
+GitHub sends an email when it fails.
 
 ## Behind a proxy
 
@@ -38,7 +64,7 @@ SLICER_BIND=0.0.0.0
 SLICER_URL=https://slicer.example.org,http://192.0.2.10:8765
 ```
 
-The proxy has to pass on the `Host` header, allow large uploads, and wait 60 seconds for an answer. For
+The proxy has to pass on every path, also `/.well-known/`, and the `Host` header, allow large uploads, and wait 60 seconds for an answer. For
 nginx:
 
 ```nginx
@@ -56,14 +82,21 @@ Caddy needs only `reverse_proxy 192.0.2.10:8765`. An answer "Invalid Host" means
 At home over plain HTTP the password travels unprotected through your own network. Use the public address
 there too when that matters.
 
-## Tokens and a lost password
+## Keys and a lost password
 
 ```bash
-docker compose exec slicer-server bun src/access-cli.ts token list
-docker compose exec slicer-server bun src/access-cli.ts token remove claude
+docker compose exec slicer-server bun src/access-cli.ts key add claude --may-print
+docker compose exec slicer-server bun src/access-cli.ts key list
+docker compose exec slicer-server bun src/access-cli.ts key remove claude
 docker compose exec slicer-server bun src/access-cli.ts reset
 docker compose restart slicer-server
 ```
 
-`reset` forgets the password, the second factor, the passkeys and every open browser. Tokens stay. After the
+`reset` forgets the password, the second factor, the passkeys and every open browser. Agents stay. After the
 restart the log shows a new setup code.
+
+## Files to keep private
+
+`data/slicer.db` holds the password hash, the hashes of the keys and the encrypted secret of the
+authenticator app. `data/auth-secret` is the key to that. Without it, open browsers, sign-ins of agents and
+the authenticator app stop working. Never put either of them in a shared or online backup.

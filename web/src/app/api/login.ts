@@ -16,7 +16,27 @@ export type Security = {
   twoFactor: boolean;
   recoveryCodesLeft: number;
   passkeys: { id: string; name: string; addedAt: string }[];
-  tokens: { name: string; addedAt: string }[];
+  agents: AgentAccess[];
+};
+export type AgentAccess = {
+  id: string;
+  name: string;
+  /** It has a key instead of signing in through the browser. */
+  hasKey: boolean;
+  mayPrint: boolean;
+  addedAt: string;
+  lastUsedAt: string | null;
+};
+/** An agent that waits for the owner's yes. The hosts are missing when they are not known. */
+export type AgentRequest = { name: string; site?: string; returnsTo?: string };
+export type LogEntry = {
+  id: string;
+  at: string;
+  /** Null is the owner. */
+  agent: string | null;
+  action: string;
+  subject: string;
+  times: number;
 };
 type Session = { state: LoginState | 'code-needed'; passkeys?: boolean };
 
@@ -100,6 +120,38 @@ export class Login {
 
   turnOffTwoFactor(password: string): Promise<unknown> {
     return this.post('/api/security/two-factor/off', { password });
+  }
+
+  async addAgentKey(password: string, name: string, mayPrint: boolean): Promise<string> {
+    const content = { password, name, mayPrint };
+    return (await this.post<{ key: string }>('/api/security/agents', content)).key;
+  }
+
+  changeAgent(id: string, mayPrint: boolean): Promise<unknown> {
+    return this.post('/api/security/agents/change', { id, mayPrint });
+  }
+
+  removeAgent(id: string): Promise<unknown> {
+    return this.post('/api/security/agents/remove', { id });
+  }
+
+  /** Reads what the agent asks for in the address of the page. */
+  agentRequest(query: string): Promise<AgentRequest> {
+    return this.post('/api/security/agents/request', { query });
+  }
+
+  /** Returns the address that takes the answer back to the agent. */
+  async answerAgent(query: string, allow: boolean, mayPrint: boolean): Promise<string> {
+    const content = { query, allow, mayPrint };
+    return (await this.post<{ url: string }>('/api/security/agents/answer', content)).url;
+  }
+
+  log(before?: string): Promise<{ entries: LogEntry[]; more: boolean }> {
+    return firstValueFrom(
+      this.http.get<{ entries: LogEntry[]; more: boolean }>('/api/security/audit', {
+        params: before ? { before } : {},
+      }),
+    );
   }
 
   private post<T>(url: string, content: object): Promise<T> {

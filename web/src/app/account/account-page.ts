@@ -1,29 +1,23 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { renderSVG } from 'uqr';
-import { Login, type Security, wasCancelled } from '../api/login';
+import { Login, type Security } from '../api/login';
 import { errorText, showError } from '../api/slicer';
 import { day } from '../ui/format';
+import { AgentsSection } from './agents-section';
+import { type Question, QuestionForm, valuesOf } from './question-form';
 
-/** A change that needs the password once more. */
-type Question = {
-  area: 'passkeys' | 'two-factor';
-  title: string;
-  button: string;
-  /** Asks for a name too, with this suggestion. */
-  name?: string;
-  run: (password: string, name: string) => Promise<unknown>;
-};
+type Area = 'passkeys' | 'two-factor';
 
 /** How the owner signs in, and who else may use the server. */
 @Component({
   selector: 'app-account-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmButton, HlmInput, HlmLabel, NgTemplateOutlet],
+  imports: [AgentsSection, HlmButton, HlmInput, HlmLabel, QuestionForm, RouterLink],
   host: { class: 'flex min-h-0 flex-1 flex-col' },
   template: `
     <div class="pane-bar">
@@ -62,8 +56,8 @@ type Question = {
                 }
               </ul>
             }
-            @if (question()?.area === 'passkeys') {
-              <ng-container [ngTemplateOutlet]="confirm" />
+            @if (askedIn('passkeys'); as asked) {
+              <app-question-form [question]="asked.question" (closed)="close($event)" />
             } @else if (login.passkeysWork()) {
               <button hlmBtn variant="outline" class="h-auto min-h-11 max-w-full justify-self-start whitespace-normal lg:min-h-9" (click)="addPasskey()">
                 Add a passkey
@@ -101,8 +95,8 @@ type Question = {
                   <button hlmBtn (click)="recoveryCodes.set([])">I have saved them</button>
                 </div>
               </div>
-            } @else if (question()?.area === 'two-factor') {
-              <ng-container [ngTemplateOutlet]="confirm" />
+            } @else if (askedIn('two-factor'); as asked) {
+              <app-question-form [question]="asked.question" (closed)="close($event)" />
             } @else if (setup(); as setup) {
               <form class="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-xl bg-muted p-4" (submit)="confirmTwoFactor($event)">
                 <p>Scan this with your authenticator app, then type the code it shows.</p>
@@ -150,78 +144,31 @@ type Question = {
             }
           </section>
 
-          <section class="grid grid-cols-[minmax(0,1fr)] gap-3 py-5" aria-labelledby="agents">
+          <app-agents-section [agents]="security.agents" (changed)="reload()" />
+
+          <section class="grid grid-cols-[minmax(0,1fr)] gap-3 py-5" aria-labelledby="activity">
             <div class="grid grid-cols-[minmax(0,1fr)] gap-1">
-              <h2 id="agents" class="text-lg tracking-tight">Agents</h2>
+              <h2 id="activity" class="text-lg tracking-tight">Activity</h2>
               <p class="text-muted-foreground">
-                Each one has a token of its own. Add and remove them on the server.
+                Sign-ins, prints and changes, by you and by your agents.
               </p>
             </div>
-            <ul class="grid grid-cols-[minmax(0,1fr)] gap-2">
-              @for (token of security.tokens; track token.name) {
-                <li class="wrap-anywhere">
-                  <span class="font-medium">{{ token.name }}</span>
-                  <span class="text-muted-foreground">, added {{ day(token.addedAt) }}</span>
-                </li>
-              } @empty {
-                <li>No agent has access.</li>
-              }
-            </ul>
+            <a hlmBtn variant="outline" class="h-auto min-h-11 max-w-full justify-self-start whitespace-normal lg:min-h-9" routerLink="/account/activity">
+              Show activity
+            </a>
           </section>
         </div>
       } @else if (problem(); as text) {
         <p role="alert" class="p-4 text-destructive">{{ text }}</p>
       }
     </div>
-
-    <ng-template #confirm>
-      @if (question(); as question) {
-        <form class="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-xl bg-muted p-4" (submit)="answer($event, question)">
-          <h3 class="font-medium">{{ question.title }}</h3>
-          @if (question.name !== undefined) {
-            <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
-              <label hlmLabel for="name">Name of this device</label>
-              <input
-                hlmInput
-                id="name"
-                name="name"
-                class="bg-background"
-                maxlength="60"
-                autocomplete="off"
-                [value]="question.name"
-              />
-            </div>
-          }
-          <input class="hidden" name="username" autocomplete="username" value="slicer" readonly />
-          <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
-            <label hlmLabel for="password">Your password</label>
-            <input
-              hlmInput
-              id="password"
-              name="password"
-              type="password"
-              class="bg-background"
-              autocomplete="current-password"
-              required
-            />
-          </div>
-          @if (problem(); as text) {
-            <p role="alert" class="text-destructive">{{ text }}</p>
-          }
-          <div class="flex flex-wrap gap-2">
-            <button hlmBtn type="submit" [disabled]="busy()">{{ question.button }}</button>
-            <button hlmBtn type="button" variant="ghost" (click)="ask(undefined)">Cancel</button>
-          </div>
-        </form>
-      }
-    </ng-template>
   `,
 })
 export class AccountPage {
   protected readonly login = inject(Login);
   protected readonly day = day;
   protected readonly security = signal<Security | undefined>(undefined);
-  protected readonly question = signal<Question | undefined>(undefined);
+  protected readonly asked = signal<{ area: Area; question: Question } | undefined>(undefined);
   protected readonly setup = signal<
     { secret: string; address: string; picture: string; cancel: () => void } | undefined
   >(undefined);
@@ -233,20 +180,17 @@ export class AccountPage {
     this.load().catch((error) => this.problem.set(errorText(error)));
   }
 
-  protected ask(question: Question | undefined): void {
-    this.problem.set('');
-    this.setup.set(undefined);
-    this.question.set(question);
-    if (question) setTimeout(() => document.getElementById('password')?.focus());
+  protected askedIn(area: Area) {
+    const asked = this.asked();
+    return asked?.area === area ? asked : undefined;
   }
 
   protected addPasskey(): void {
-    this.ask({
-      area: 'passkeys',
+    this.ask('passkeys', {
       title: 'Add a passkey',
       button: 'Continue',
-      name: deviceName(),
-      run: async (password, name) => {
+      name: { label: 'Name of this device', value: deviceName() },
+      run: async ({ password, name }) => {
         await this.login.addPasskey(password, name);
         toast.success('Passkey added');
       },
@@ -254,20 +198,18 @@ export class AccountPage {
   }
 
   protected removePasskey({ id, name }: { id: string; name: string }): void {
-    this.ask({
-      area: 'passkeys',
+    this.ask('passkeys', {
       title: `Remove ${name}?`,
       button: 'Remove',
-      run: (password) => this.login.removePasskey(id, password),
+      run: ({ password }) => this.login.removePasskey(id, password),
     });
   }
 
   protected turnOn(): void {
-    this.ask({
-      area: 'two-factor',
+    this.ask('two-factor', {
       title: 'Set up an authenticator app',
       button: 'Continue',
-      run: async (password) => {
+      run: async ({ password }) => {
         const { secret, address } = await this.login.prepareTwoFactor(password);
         const picture = `data:image/svg+xml,${encodeURIComponent(renderSVG(address, { border: 3 }))}`;
         this.setup.set({ secret, address, picture, cancel: () => this.setup.set(undefined) });
@@ -276,28 +218,35 @@ export class AccountPage {
   }
 
   protected turnOff(): void {
-    this.ask({
-      area: 'two-factor',
+    this.ask('two-factor', {
       title: 'Turn off the authenticator app?',
       button: 'Turn off',
-      run: (password) => this.login.turnOffTwoFactor(password),
+      run: ({ password }) => this.login.turnOffTwoFactor(password),
     });
   }
 
-  protected answer(event: Event, question: Question): Promise<void> {
-    const values = valuesOf(event);
-    return this.run(async () => {
-      await question.run(values('password'), values('name'));
-      this.question.set(undefined);
-    });
+  protected close(done: boolean): void {
+    this.asked.set(undefined);
+    if (done) this.reload();
   }
 
-  protected confirmTwoFactor(event: Event): Promise<void> {
+  protected reload(): void {
+    this.load().catch(showError);
+  }
+
+  protected async confirmTwoFactor(event: Event): Promise<void> {
     const values = valuesOf(event);
-    return this.run(async () => {
+    this.busy.set(true);
+    this.problem.set('');
+    try {
       this.recoveryCodes.set(await this.login.confirmTwoFactor(values('code')));
       this.setup.set(undefined);
-    });
+      this.reload();
+    } catch (error) {
+      this.problem.set(errorText(error));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   protected saveCodes(): void {
@@ -311,28 +260,15 @@ export class AccountPage {
     return this.login.signOut().catch(showError);
   }
 
-  private async run(task: () => Promise<void>): Promise<void> {
-    this.busy.set(true);
+  private ask(area: Area, question: Question): void {
     this.problem.set('');
-    try {
-      await task();
-      await this.load();
-    } catch (error) {
-      if (!wasCancelled(error)) this.problem.set(errorText(error));
-    } finally {
-      this.busy.set(false);
-    }
+    this.setup.set(undefined);
+    this.asked.set({ area, question: { password: true, ...question } });
   }
 
   private async load(): Promise<void> {
     this.security.set(await this.login.security());
   }
-}
-
-function valuesOf(event: Event): (name: string) => string {
-  event.preventDefault();
-  const values = new FormData(event.target as HTMLFormElement);
-  return (name) => String(values.get(name) ?? '');
 }
 
 function deviceName(): string {

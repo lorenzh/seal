@@ -35,6 +35,9 @@ import { SkyStrip } from '../sky/sky-strip';
                 <input hlmInput id="setup-code" name="setup-code" autocomplete="off" required />
               </div>
             }
+            @if (connecting) {
+              <p>Sign in to decide whether an agent may connect.</p>
+            }
             <!-- Password managers want a name to save the password under. -->
             <input class="hidden" name="username" autocomplete="username" value="slicer" readonly />
             <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5" [class.hidden]="codeNeeded()">
@@ -99,6 +102,7 @@ import { SkyStrip } from '../sky/sky-strip';
 export class LoginPage {
   protected readonly login = inject(Login);
   protected readonly isNew = computed(() => this.login.state() === 'new');
+  protected readonly connecting = location.pathname === '/connect';
   protected readonly codeNeeded = signal(false);
   protected readonly problem = signal('');
   protected readonly busy = signal(false);

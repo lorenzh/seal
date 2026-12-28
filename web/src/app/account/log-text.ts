@@ -1,0 +1,27 @@
+import type { LogEntry } from '../api/login';
+
+/** What someone did, to go behind their name. */
+const DONE: Record<string, string> = {
+  'signed-in': 'signed in',
+  'password-chosen': 'chose the password',
+  'two-factor-on': 'turned on two-factor sign-in',
+  'two-factor-off': 'turned off two-factor sign-in',
+  'passkey-added': 'added a passkey',
+  'passkey-removed': 'removed a passkey',
+  'agent-added': 'gave an agent access',
+  'agent-changed': 'changed what an agent may do',
+  'agent-removed': 'removed an agent',
+  'print-started': 'started a print',
+  'plate-changed': 'changed the build plate',
+  'profile-saved': 'saved a profile',
+  'spool-added': 'added a spool',
+  'spool-changed': 'changed a spool',
+};
+
+export function actionText({ agent, action, times }: LogEntry): string {
+  // Nobody knows who that was.
+  if (action === 'sign-in-failed') {
+    return times > 1 ? `${times} failed sign-ins` : 'A failed sign-in';
+  }
+  return `${agent ?? 'You'} ${DONE[action] ?? action}`;
+}

@@ -46,5 +46,12 @@ export const routes: Routes = [
     title: 'Account · slicer',
     loadComponent: () => import('./account/account-page').then((m) => m.AccountPage),
   },
+  {
+    path: 'account/activity',
+    title: 'Activity · slicer',
+    loadComponent: () => import('./account/log-page').then((m) => m.LogPage),
+  },
+  // Shown by App without the shell. Known here so the address survives signing in.
+  { path: 'connect', children: [] },
   { path: '**', redirectTo: 'jobs' },
 ];

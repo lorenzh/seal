@@ -3,7 +3,8 @@ services:
     build: .
     restart: unless-stopped
     environment:
-      # The address other computers use, for example http://192.0.2.10:8765
+      # The address other computers use, for example http://192.0.2.10:8765. Several are separated by
+      # commas, the main one first: https://slicer.example.org,http://192.0.2.10:8765
       SLICER_URL: ${SLICER_URL:-http://localhost:8765}
     ports:
       # Only this computer by default. SLICER_BIND=0.0.0.0 opens it to the home network.

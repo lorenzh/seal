@@ -10,7 +10,8 @@ Milestone 5 is built: upload, slicing, profiles, spools, printing and guided cal
 the web interface.
 Printing works on a real Ender-3 V3 KE. Read [docs/slicing.md](docs/slicing.md) before changing how Orca is
 called, [docs/printing.md](docs/printing.md) before changing how the printer is called,
-[docs/calibration.md](docs/calibration.md) before changing the calibration prints, and
+[docs/calibration.md](docs/calibration.md) before changing the calibration prints,
+[docs/login.md](docs/login.md) before changing who may do what, and
 [docs/web.md](docs/web.md) before changing the web interface.
 
 | Command | Does |
@@ -43,6 +44,7 @@ Create a folder with its first file, not before.
 | `src/orca/` | The only code that starts the Orca CLI |
 | `src/printer/` | The only code that talks to a printer. Starts with the stock Creality interface |
 | `src/mcp/` | MCP tools. Each one checks its input and calls the core |
+| `src/login.ts` | Sign-in routes, cookies and tokens. The rules are in `src/core/access.ts` |
 | `src/api.ts` | The JSON API of the web interface. Checks its input and calls the core |
 | `src/http.ts` | Routes for MCP, the API, uploads, downloads and the web interface |
 | `scripts/` | Steps of the image build |
@@ -59,6 +61,7 @@ Example: a new `duplicate_profile` tool gets its rule and test in `src/core/`, a
 - Pin the exact OrcaSlicer version. An upgrade is its own change and compares G-code before and after.
 - Record the Orca version and profile commit with every job.
 - Never start a print without the user's explicit yes for that job. Tests use `test/fake-printer.ts`.
+- Every new route is private unless it is a page of the web interface. `PRIVATE` in `src/http.ts` decides.
 - Keep profiles, models, G-code, spools, photos and printer addresses in the data volume, never in this
   repository.
 - Write code, documentation and commit messages in English.

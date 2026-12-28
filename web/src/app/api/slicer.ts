@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { toast } from '@spartan-ng/brain/sonner';
 import { firstValueFrom } from 'rxjs';
+import { Login } from './login';
 import type {
   Calibration,
   CalibrationRequest,
@@ -45,9 +46,10 @@ export class Slicer {
   readonly unreachable = computed(() => this.jobsResource.status() === 'error');
 
   constructor() {
+    const login = inject(Login);
     let ticks = 0;
     const timer = setInterval(() => {
-      if (document.hidden) return;
+      if (document.hidden || login.state() === 'signed-out') return;
       const all = ++ticks % REFRESH_TICKS === 0;
       const slicing = this.jobs().some(
         (job) => job.status === 'queued' || job.status === 'running',

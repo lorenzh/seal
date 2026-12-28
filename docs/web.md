@@ -11,7 +11,7 @@ bun run dev         # http://localhost:8790
 ```
 
 `dev` runs the real server with real slicing and `test/fake-printer.ts`. It never connects to a real
-printer, and its data is gone when it stops. `/dev/printing` and `/dev/idle` switch what the simulated
+printer, and its data is gone when it stops. The password is `slicer-development`. `/dev/printing` and `/dev/idle` switch what the simulated
 printer does. After a change, run `build:web` again and reload.
 
 ## Design
@@ -32,6 +32,8 @@ thin lines, one blue accent, and a small sky that shows how far the print is. Th
   few seconds, because agents change them too. Choices on a page must survive that.
 - The server answers printer states from a cache of 5 seconds, so that open pages do not flood the
   printer. A print always checks the printer itself.
+- `Login` in `web/src/app/api/login.ts` knows who is signed in. Any answer with status 401 shows the login
+  page. See [login](login.md).
 - The dialog that starts a print uses the same two steps as `start_print`. Do not add a shorter way.
 - Every printer in `data/printers.json` gets its own card. A printer that does not answer is asked again
   in the background, so it does not slow down the others.

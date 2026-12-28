@@ -308,7 +308,9 @@ export class Access {
         access.totp.lastStep = step;
         return true;
       }
-      const hash = hashOf(code.replace('-', '').toUpperCase());
+      // The codes have no 0 and no 1, so these are misread letters.
+      const letters = code.replaceAll('-', '').replaceAll('0', 'O').replaceAll('1', 'I');
+      const hash = hashOf(letters.toUpperCase());
       const kept = access.totp.recoveryHashes.filter((entry) => entry !== hash);
       const known = kept.length < access.totp.recoveryHashes.length;
       access.totp.recoveryHashes = kept;

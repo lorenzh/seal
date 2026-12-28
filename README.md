@@ -25,8 +25,16 @@ SLICER_BIND=0.0.0.0
 SLICER_URL=http://192.0.2.10:8765
 ```
 
-There is no login: everyone in the home network can then upload models, change profiles and print. The server
-refuses requests that use another host name than the one in `SLICER_URL`, and requests from websites.
+Then open the address and choose a password. The page asks for a setup code, which is in the log:
+
+```bash
+docker compose logs slicer-server
+```
+
+Without a login nobody sees or changes anything. The server also refuses requests that use a host name
+which is not in `SLICER_URL`, and requests from other websites. "Account" in the web interface adds
+passkeys and an authenticator app. To reach the server from outside, put a proxy with HTTPS in front of
+it, see [login and access from outside](docs/login.md).
 
 ## Web interface
 
@@ -36,9 +44,18 @@ sun. "Print…" opens the question that an agent would ask you in the chat.
 
 ## Connect an agent
 
+Every agent gets a token of its own:
+
 ```bash
-claude mcp add --scope user --transport http slicer http://192.0.2.10:8765/mcp
-codex mcp add slicer --url http://192.0.2.10:8765/mcp
+docker compose exec slicer-server bun src/access-cli.ts token add claude
+```
+
+It is shown once. Give it to the agent as `SLICER_TOKEN`:
+
+```bash
+claude mcp add --scope user --transport http slicer http://192.0.2.10:8765/mcp \
+  --header "Authorization: Bearer $SLICER_TOKEN"
+codex mcp add slicer --url http://192.0.2.10:8765/mcp --bearer-token-env-var SLICER_TOKEN
 ```
 
 The agent uploads models with `curl`, so it needs permission to run that. Codex also needs network
@@ -93,6 +110,7 @@ Everything lives in `data/`. Back up this folder.
 | `data/jobs/` | One folder per job, with its record and G-code |
 | `data/printers.json` | Printers and their addresses. You write this file, the server only changes `plate` |
 | `data/calibrations/` | One folder per calibration, with its record and photos |
+| `data/access.json` | The login: hashes of the password and tokens, and the secret of the authenticator app. Keep it private |
 | `data/spools.json` | Spools with their remaining weight and prints |
 
 To bring profiles from desktop Orca, copy the JSON files from `user/default/` in its configuration

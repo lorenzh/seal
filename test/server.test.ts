@@ -133,10 +133,12 @@ describe.skipIf(!ORCA_HOME)('server with Orca', () => {
     const { revision } = await save(null, '201');
     // Two agents that read the same revision and save at the same time.
     const results = await Promise.allSettled([save(revision, '202'), save(revision, '203')]);
-    expect(results.map((result) => result.status)).toEqual(['fulfilled', 'rejected']);
+    // Either one may come first, but only one may win.
+    const winner = results.findIndex((result) => result.status === 'fulfilled');
+    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
     await expect(save(null, '204')).rejects.toThrow('Read it again');
     const profile = await server.call('get_profile', { kind: 'filament', name: 'Shared PLA' });
-    expect(profile.settings.nozzle_temperature).toEqual(['202']);
+    expect(profile.settings.nozzle_temperature).toEqual([['202', '203'][winner] ?? '']);
   });
 
   test.each([

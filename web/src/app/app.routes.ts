@@ -41,5 +41,10 @@ export const routes: Routes = [
       },
     ],
   },
+  {
+    path: 'account',
+    title: 'Account · slicer',
+    loadComponent: () => import('./account/account-page').then((m) => m.AccountPage),
+  },
   { path: '**', redirectTo: 'jobs' },
 ];

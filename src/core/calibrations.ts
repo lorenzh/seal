@@ -38,9 +38,9 @@ export type Calibration = CalibrationRequest & {
   howToRead: string;
   /** File names, the oldest first. */
   photos: string[];
-  /** What somebody read from the photos. It changes nothing until the user accepts it. */
+  /** What somebody read from the photos. It changes nothing until it is accepted. */
   suggestion?: { value: number; reason: string; at: string };
-  /** What the user chose, and the profile commit that holds it. */
+  /** What was saved, and the profile commit that holds it. */
   result?: { value: number; revision: string | null; at: string };
 };
 
@@ -142,6 +142,13 @@ export class Calibrations {
       const at = new Date().toISOString();
       return { ...calibration, suggestion: { value, reason: reason.trim(), at } };
     });
+  }
+
+  /** For agents: only a value with a reason from the photos gets into the profile. */
+  async acceptSuggestion(id: string): Promise<Calibration> {
+    const { suggestion } = await this.get(id);
+    if (!suggestion) throw new RequestError('Call suggest_calibration first');
+    return this.accept(id, suggestion.value);
   }
 
   /** Writes the value into the filament profile. */

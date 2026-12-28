@@ -26,8 +26,9 @@ To slice: upload the STL with \`${upload}\`, which returns the model id. Call sl
 To print: call start_print without a code, show its question to the user and wait for the answer. Call
 it again with the code only after the user said yes to this print. Never answer for the user.
 To calibrate a filament: start_calibration slices a test print, which prints like any other job. The user
-adds photos in the web interface. Then look at them with get_calibration and call suggest_calibration. The
-user accepts the value in the web interface.`,
+adds photos in the web interface or gives them to you: send those as JPEG without location data to
+POST ${url}/api/calibrations/<id>/photos with Content-Type image/jpeg. Look at them with
+get_calibration, call suggest_calibration, and save the value with accept_calibration.`,
     },
   );
 
@@ -248,7 +249,7 @@ user accepts the value in the web interface.`,
     'suggest_calibration',
     {
       description:
-        'Records the value you read from the photos, for the user to accept. It does not change the profile. If the photos do not show enough, do not guess: ask the user for a better one.',
+        'Records the value you read from the photos and why. It does not change the profile, accept_calibration does. If the photos do not show enough, do not guess: ask the user for a better one.',
       inputSchema: z.object({
         id: z.string(),
         value: z
@@ -258,6 +259,16 @@ user accepts the value in the web interface.`,
       }),
     },
     ({ id, value, reason }) => answer(() => core.calibrations.suggest(id, value, reason)),
+  );
+
+  server.registerTool(
+    'accept_calibration',
+    {
+      description:
+        'Saves the suggested value to the filament profile. Tell the user the value and why. When the photos leave real doubt, ask the user before you save.',
+      inputSchema: z.object({ id: z.string() }),
+    },
+    ({ id }) => answer(() => core.calibrations.acceptSuggestion(id)),
   );
 
   return server;

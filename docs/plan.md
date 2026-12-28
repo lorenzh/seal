@@ -57,7 +57,8 @@ an agent and the web interface always get the same answer.
 | `list_calibrations` | Show the calibrations of a filament profile |
 | `get_camera_photo` | Show what the camera of a printer sees |
 | `get_calibration` | Read one calibration with its photos |
-| `suggest_calibration` | Suggest a value for the user to confirm |
+| `suggest_calibration` | Suggest a value with a reason |
+| `accept_calibration` | Save the suggestion to the profile |
 
 ## Milestones
 

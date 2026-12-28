@@ -17,12 +17,12 @@ again when the profile got a new value in the meantime. Only user profiles can b
 ## From print to value
 
 1. The server slices the test as an ordinary job. It prints like any other, with the same question.
-2. The user adds photos. The browser shrinks them and sends JPEG, which also drops the place and the
+2. The user adds photos, or an agent sends them to `POST /api/calibrations/<id>/photos`. The browser shrinks them and sends JPEG, which also drops the place and the
    camera data.
 3. An agent can read them with `get_calibration` and call `suggest_calibration` with a reason. A new or
    removed photo clears the suggestion, because it no longer belongs to what the page shows.
-4. The user chooses the value and saves it. The commit names the test, the value and the reason. No MCP
-   tool can do this step.
+4. The user saves a value on the page, or the agent saves its suggestion with `accept_calibration`. The
+   commit names the test, the value and the reason. An agent cannot save a value without a suggestion.
 
 ## How Orca slices them
 

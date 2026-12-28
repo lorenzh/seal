@@ -97,8 +97,10 @@ describe.skipIf(!ORCA_HOME)('calibration', () => {
     await server.call('suggest_calibration', { id, value: 210, reason });
     expect((await filament('Mine @KE')).settings.nozzle_temperature).toEqual(['220']);
 
-    const { status } = await server.api('POST', `/calibrations/${id}/result`, { value: 210 });
-    expect(status).toBe(200);
+    expect(server.call('accept_calibration', { id: neighbor })).rejects.toThrow(
+      'suggest_calibration first',
+    );
+    await server.call('accept_calibration', { id });
     const changed = await filament('Mine @KE');
     expect(changed.ownSettings).toMatchObject({
       nozzle_temperature: ['210'],
@@ -118,6 +120,8 @@ describe.skipIf(!ORCA_HOME)('calibration', () => {
     const { id } = await server.call('start_calibration', start);
     await addPhoto(id, JPEG);
     await server.call('suggest_calibration', { id, value: 0.046, reason: 'Sharp at 23 mm' });
+    const saved = await server.api('POST', `/calibrations/${id}/result`, { value: 0.044 });
+    expect(saved.body.result.value).toBe(0.044);
     const { suggestion, photos } = JSON.parse(await (await addPhoto(id, JPEG)).text());
     expect([suggestion, photos.length]).toEqual([undefined, 2]);
     const removed = await server.api('DELETE', `/calibrations/${id}/photos/${photos[0]}`);

@@ -79,8 +79,8 @@ reports the print. A print that fails later still counts as fully used: correct 
 
 Open one of your filament profiles in the web interface and choose "Calibrate". It leads through three
 test prints: temperature, pressure advance and flow. Print each one, add a photo, and choose the best
-part. You can also ask an agent to look at the photo: its suggestion appears on the page. Only you save
-the value to the profile. See [calibration](docs/calibration.md).
+part. Or give the photo to an agent: it uploads it, reads the value, and saves it to the profile with its
+reason. See [calibration](docs/calibration.md).
 
 ## Data
 

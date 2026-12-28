@@ -224,13 +224,15 @@ export function createLogin({ core, owner, agents, push }: Login) {
           request,
           z.strictObject({ device: deviceAddress, isNew: z.boolean() }),
         );
+        // Its push service gave it up. Only a new address from the browser works again.
+        if (!input.isNew && !push.knows(input.device.endpoint)) return json({ known: false });
         push.add(input.device, origin);
         if (input.isNew) {
           const hello = { title: 'slicer', body: 'Notifications work on this device' };
           const { endpoint } = input.device;
           push.send({ ...hello, path: '/account', id: 'hello', seconds: 60 }, endpoint);
         }
-        return json({});
+        return json({ known: true });
       }
       case 'POST /devices/remove': {
         push.remove((await read(request, z.strictObject({ endpoint: z.string() }))).endpoint);

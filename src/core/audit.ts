@@ -15,6 +15,7 @@ export type AuditAction =
   | 'agent-added'
   | 'agent-changed'
   | 'agent-removed'
+  | 'device-lost'
   | 'print-asked'
   | 'print-refused'
   | 'print-started'

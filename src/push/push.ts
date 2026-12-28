@@ -30,6 +30,9 @@ type Send = typeof sendNotification;
 
 /** Shows notifications on the devices of the owner. The only code that talks to push services. */
 export class Push {
+  /** A push service said that a device is gone, for example because slicer was installed again. */
+  onLost: () => void = () => {};
+
   private constructor(
     private readonly db: Db,
     private readonly keys: z.infer<typeof pushKeys>,
@@ -69,6 +72,10 @@ export class Push {
     }
   }
 
+  knows(endpoint: string): boolean {
+    return !!this.db.select().from(pushDevices).where(eq(pushDevices.endpoint, endpoint)).get();
+  }
+
   remove(endpoint: string): void {
     this.db.delete(pushDevices).where(eq(pushDevices.endpoint, endpoint)).run();
   }
@@ -90,8 +97,10 @@ export class Push {
           } catch (error) {
             const status = (error as { statusCode?: number }).statusCode;
             // The device turned notifications off or is gone.
-            if (status === 404 || status === 410) this.remove(endpoint);
-            else console.error(`A notification was not sent: ${status ?? error}`);
+            if (status === 404 || status === 410) {
+              this.remove(endpoint);
+              this.onLost();
+            } else console.error(`A notification was not sent: ${status ?? error}`);
           }
         }),
     );

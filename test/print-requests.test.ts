@@ -274,6 +274,15 @@ test('notifies every device once per request', async () => {
   await owner.json('POST', '/api/security/prints/refuse', { id: open[0].id });
   await ask();
   expect(sent).toHaveLength(5);
+  const { body: log } = await owner.json('GET', '/api/security/audit');
+  expect(log.entries.filter((e: { action: string }) => e.action === 'device-lost')).toHaveLength(1);
+
+  // The browser still has the old address. Only a new one brings notifications back.
+  expect((await add(DEVICE)).body).toEqual({ known: false });
+  const endpoint = `${DEVICE.endpoint}-new`;
+  expect((await add({ ...DEVICE, endpoint }, true)).body).toEqual({ known: true });
+  expect((await add({ ...DEVICE, endpoint })).body).toEqual({ known: true });
+  expect(sent.slice(5)).toMatchObject([{ endpoint, notice: { id: 'hello' } }]);
 });
 
 test('sends nothing to addresses that are no push service', async () => {

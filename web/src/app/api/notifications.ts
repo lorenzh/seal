@@ -40,7 +40,10 @@ export class Notifications {
     });
   }
 
-  /** Call it once someone is signed in. Tells the server again about a device that is on. */
+  /**
+   * Call it once someone is signed in. Tells the server again about a device that is on, and signs it up
+   * again when the server had to forget it.
+   */
   async start(): Promise<void> {
     if (!isSecureContext) return this.state.set('insecure');
     if (!('serviceWorker' in navigator)) return this.state.set('unsupported');
@@ -51,7 +54,13 @@ export class Notifications {
     }
     if (Notification.permission === 'denied') return this.state.set('blocked');
     const device = await worker.pushManager.getSubscription();
-    if (device && Notification.permission === 'granted') await this.tell(device, false);
+    if (device && Notification.permission === 'granted' && !(await this.tell(device, false))) {
+      try {
+        await this.subscribe();
+      } catch {
+        return this.state.set('off');
+      }
+    }
     this.state.set(device ? 'on' : 'off');
   }
 
@@ -62,6 +71,12 @@ export class Notifications {
       this.state.set(permission === 'denied' ? 'blocked' : 'off');
       return;
     }
+    await this.subscribe();
+    this.state.set('on');
+  }
+
+  /** Gets a new address from the browser. The server sends a notification to it as a test. */
+  private async subscribe(): Promise<void> {
     const { publicKey } = await firstValueFrom(
       this.http.get<{ publicKey: string }>('/api/security/devices'),
     );
@@ -73,7 +88,6 @@ export class Notifications {
       applicationServerKey: publicKey,
     });
     await this.tell(device, true);
-    this.state.set('on');
   }
 
   /** Also before signing out, so that this device learns nothing any more. */
@@ -89,9 +103,13 @@ export class Notifications {
     this.state.set('off');
   }
 
-  private async tell(device: PushSubscription, isNew: boolean): Promise<void> {
+  /** Returns whether the server sends to this device. */
+  private async tell(device: PushSubscription, isNew: boolean): Promise<boolean> {
     const { endpoint, keys } = device.toJSON();
     const content = { device: { endpoint, keys }, isNew };
-    await firstValueFrom(this.http.post('/api/security/devices', content));
+    const { known } = await firstValueFrom(
+      this.http.post<{ known: boolean }>('/api/security/devices', content),
+    );
+    return known;
   }
 }

@@ -26,5 +26,7 @@ export function actionText({ agent, action, times }: LogEntry): string {
   if (action === 'sign-in-failed') {
     return times > 1 ? `${times} failed sign-ins` : 'A failed sign-in';
   }
+  // The push service did that, while an agent asked for a print.
+  if (action === 'device-lost') return 'Notifications stopped on a device';
   return `${agent ?? 'You'} ${DONE[action] ?? action}`;
 }

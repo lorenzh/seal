@@ -54,6 +54,9 @@ from claiming a yes that nobody gave.
 sees when one is sent, but not what it says. The server sends only to the services of Google, Mozilla, Apple
 and Microsoft. Signing out turns them off on that device.
 
+When a push service says that a device is gone, the server forgets it and notes that in the activity. The next
+time slicer opens there it signs the device up again and sends a test notification.
+
 ## Activity
 
 "Show activity" on the Account page lists sign-ins, prints and changes, with "You" or the name of the

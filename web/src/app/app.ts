@@ -68,7 +68,7 @@ export class App {
   protected readonly daylight = inject(Daylight);
   protected readonly items = computed(() => [
     { path: '/jobs', name: 'Jobs', icon: 'lucideBox', count: this.slicer.jobs().length },
-    { path: '/printer', name: 'Printer', icon: 'lucidePrinter', count: 0 },
+    { path: '/printer', name: 'Printers', icon: 'lucidePrinter', count: 0 },
     { path: '/spools', name: 'Spools', icon: 'lucideDisc3', count: this.slicer.spools().length },
     { path: '/profiles', name: 'Profiles', icon: 'lucideSlidersHorizontal', count: 0 },
   ]);

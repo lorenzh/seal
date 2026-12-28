@@ -32,32 +32,51 @@ export class NowPrinting {
   private readonly slicer = inject(Slicer);
   private readonly daylight = inject(Daylight);
 
-  /** The printer that works, or else the first one. */
-  private readonly printer = computed(() => {
-    const printers = this.slicer.printers();
-    return printers.find((p) => p.online && p.status.state === 'printing') ?? printers[0];
-  });
+  /** The printers that work, the one that is done first in front. */
+  private readonly working = computed(() =>
+    this.slicer
+      .printers()
+      .flatMap((printer) => (printer.online ? [printer.status] : []))
+      .filter(({ state }) => state === 'printing' || state === 'paused')
+      .sort((a, b) => a.secondsLeft - b.secondsLeft),
+  );
 
   protected readonly progress = computed(() => {
-    const printer = this.printer();
-    return printer?.online && ['printing', 'paused'].includes(printer.status.state)
-      ? printer.status.progressPercent / 100
-      : undefined;
+    const [next] = this.working();
+    return next && next.progressPercent / 100;
   });
 
   protected readonly text = computed(() => {
-    const printer = this.printer();
-    if (!printer) return undefined;
-    if (!printer.online) return { title: printer.name, share: '', detail: 'Not reachable' };
-    const { state, file, progressPercent, secondsLeft, ready } = printer.status;
-    if (this.progress() !== undefined) {
-      const end = new Date(this.daylight.now().getTime() + secondsLeft * 1000);
+    const [next, ...others] = this.working();
+    if (next) {
+      const end = clock(new Date(this.daylight.now().getTime() + next.secondsLeft * 1000));
+      if (others.length) {
+        const title = `${others.length + 1} prints running`;
+        return { title, share: '', detail: `Next one done at ${end}` };
+      }
       return {
-        title: modelTitle(file),
-        share: `${progressPercent} %`,
-        detail: state === 'paused' ? 'Paused' : `Done at ${clock(end)}`,
+        title: modelTitle(next.file),
+        share: `${next.progressPercent} %`,
+        detail: next.state === 'paused' ? 'Paused' : `Done at ${end}`,
       };
     }
-    return { title: printer.name, share: '', detail: ready ? 'Ready' : 'Needs attention' };
+    const printers = this.slicer.printers();
+    const [printer] = printers;
+    if (!printer) return undefined;
+    if (printers.length > 1) {
+      const ready = printers.filter((p) => p.online && p.status.ready).length;
+      const attention = printers.find((p) => p.online && !p.status.ready);
+      return {
+        title: `${ready} of ${printers.length} printers ready`,
+        share: '',
+        detail: attention ? `${attention.name} needs attention` : 'Nothing is printing',
+      };
+    }
+    const detail = !printer.online
+      ? 'Not reachable'
+      : printer.status.ready
+        ? 'Ready'
+        : 'Needs attention';
+    return { title: printer.name, share: '', detail };
   });
 }

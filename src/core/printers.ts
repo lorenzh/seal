@@ -22,9 +22,11 @@ export type PrinterOverview = Omit<PrinterConfig, 'host'> &
 /** How long a status stays good enough to show. Every reading opens a connection to the printer. */
 const STATUS_MS = 5_000;
 
+type Reading = { at: number; shown: Promise<PrinterStatus>; failed: boolean };
+
 /** The printers listed in `printers.json` in the data volume. */
 export class Printers {
-  private readonly readings = new Map<string, { at: number; status: Promise<PrinterStatus> }>();
+  private readonly readings = new Map<string, Reading>();
 
   constructor(
     private readonly file: string,
@@ -45,13 +47,24 @@ export class Printers {
     );
   }
 
-  /** Only to show. A print checks the printer itself. */
+  /**
+   * Only to show. A print checks the printer itself. A printer that is off takes seconds to fail, so
+   * its last answer stays until the next one is there. Otherwise all printers would wait for it.
+   */
   private recentStatus(host: string): Promise<PrinterStatus> {
     const last = this.readings.get(host);
-    if (last && Date.now() - last.at < STATUS_MS) return last.status;
+    if (last && Date.now() - last.at < STATUS_MS) return last.shown;
     const status = this.open(host).status();
-    this.readings.set(host, { at: Date.now(), status });
-    return status;
+    const reading: Reading = {
+      ...{ at: Date.now(), shown: last?.failed ? last.shown : status, failed: !!last?.failed },
+    };
+    const settle = (failed: boolean) => Object.assign(reading, { shown: status, failed });
+    status.then(
+      () => settle(false),
+      () => settle(true),
+    );
+    this.readings.set(host, reading);
+    return reading.shown;
   }
 
   async get(name: string): Promise<PrinterConfig & { connection: Printer }> {

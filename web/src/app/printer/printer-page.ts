@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucidePrinter } from '@ng-icons/lucide';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
 import { HlmProgress, HlmProgressIndicator } from '@spartan-ng/helm/progress';
@@ -27,71 +29,106 @@ const STATES = {
     HlmNativeSelectOption,
     HlmProgress,
     HlmProgressIndicator,
+    NgIcon,
     RouterLink,
   ],
-  host: { class: 'scroll-area' },
+  providers: [provideIcons({ lucidePrinter })],
+  host: { class: 'scroll-area bg-muted' },
+  // Every printer is a sheet of its own on the sky, like the panes of the app.
   template: `
-    @for (printer of printers(); track printer.name; let first = $first) {
-      <section class="border-b">
-        <div class="pane-bar">
-          <h1 class="pane-title">{{ printer.name }}</h1>
-          <span class="text-muted-foreground">{{ printer.state }}</span>
-        </div>
-        @if (printer.status; as status) {
-          @if (status.errorCode) {
-            <p role="alert" class="border-b px-4 py-3 text-destructive">
-              The printer reports error {{ status.errorCode }}. Look at its display.
-            </p>
-          }
-          @if (printer.active) {
-            <div class="grid gap-2.5 border-b p-4">
-              <p class="flex justify-between gap-3">
-                <span class="truncate font-medium">{{ printer.file }}</span>
-                <span class="tabular-nums">{{ status.progressPercent }} %</span>
+    <h1 class="sr-only">Printers</h1>
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(21rem,100%),1fr))] items-start gap-3 pb-3 lg:gap-2">
+      @for (printer of printers(); track printer.name) {
+        <section
+          class="min-w-0 overflow-hidden rounded-2xl bg-background"
+          [attr.aria-labelledby]="'printer-' + $index"
+        >
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-4 pb-3">
+            <ng-icon
+              name="lucidePrinter"
+              class="text-2xl"
+              [class]="printer.active ? 'text-blue' : 'text-muted-foreground'"
+              aria-hidden="true"
+            />
+            <h2
+              class="min-w-0 flex-1 basis-32 text-lg tracking-tight wrap-anywhere"
+              [class.text-muted-foreground]="!printer.status"
+              [id]="'printer-' + $index"
+            >
+              {{ printer.name }}
+            </h2>
+            <span
+              class="rounded-full border px-2.5 py-0.5 text-sm"
+              [class]="
+                printer.active
+                  ? 'border-transparent bg-secondary font-medium'
+                  : printer.status
+                    ? 'border-line-strong'
+                    : 'border-dashed border-line-strong text-muted-foreground'
+              "
+              >{{ printer.state }}</span
+            >
+          </div>
+          @if (printer.status; as status) {
+            @if (status.errorCode) {
+              <p role="alert" class="px-4 pb-3 text-destructive">
+                The printer reports error {{ status.errorCode }}. Look at its display.
               </p>
-              <hlm-progress [value]="status.progressPercent" aria-label="Progress of the print">
-                <hlm-progress-indicator />
-              </hlm-progress>
-              <p class="flex justify-between text-muted-foreground tabular-nums">
-                <span>{{ printer.left }} left</span>
-                <span>Done at {{ printer.end }}</span>
-              </p>
-            </div>
-          }
-          <dl class="grid grid-cols-2 lg:grid-cols-3 [&_dd]:text-xl [&_dd]:font-medium [&_dd]:tabular-nums [&_dt]:text-sm [&_dt]:text-muted-foreground">
-            <div class="border-r px-4 py-3">
-              <dt>Nozzle</dt>
-              <dd>{{ heat(status.nozzle) }}</dd>
-            </div>
-            <div class="px-4 py-3 lg:border-r">
-              <dt>Bed</dt>
-              <dd>{{ heat(status.bed) }}</dd>
-            </div>
+            }
             @if (printer.active) {
-              <div class="border-t px-4 py-3 max-lg:col-span-2 lg:border-t-0">
-                <dt>Layer</dt>
-                <dd>{{ status.layer }} of {{ status.totalLayers }}</dd>
+              <div class="grid grid-cols-[minmax(0,1fr)] gap-2.5 px-4 pb-4">
+                <p class="flex justify-between gap-3">
+                  <span class="truncate font-medium">{{ printer.file }}</span>
+                  <span class="whitespace-nowrap tabular-nums">{{ status.progressPercent }} %</span>
+                </p>
+                <hlm-progress [value]="status.progressPercent" aria-label="Progress of the print">
+                  <hlm-progress-indicator />
+                </hlm-progress>
+                <p class="flex flex-wrap justify-between gap-x-3 text-muted-foreground tabular-nums">
+                  <span>{{ printer.left }} left</span>
+                  <span>Done at {{ printer.end }}</span>
+                </p>
               </div>
             }
-          </dl>
-        } @else {
-          <p class="p-4 text-muted-foreground">Not reachable. Is it switched on?</p>
-        }
-        <div class="grid gap-1.5 border-t p-4 sm:grid-cols-[minmax(0,22rem)]">
-          <label hlmLabel [for]="'plate-' + $index">Build plate on the printer</label>
-          <hlm-native-select [selectId]="'plate-' + $index" [value]="printer.plate" (valueChange)="changePlate(printer.name, $any($event))">
-            @for (plate of plates; track plate) {
-              <option hlmNativeSelectOption [value]="plate" [selected]="plate === printer.plate">{{ plate }}</option>
-            }
-          </hlm-native-select>
-        </div>
-      </section>
-    } @empty {
-      <p class="p-8 text-center text-muted-foreground">List your printer in data/printers.json.</p>
-    }
+            <dl
+              class="flex flex-wrap gap-x-6 gap-y-2 border-t px-4 py-3 [&_dd]:font-medium [&_dd]:tabular-nums [&_dt]:text-sm [&_dt]:text-muted-foreground"
+            >
+              <div>
+                <dt>Nozzle</dt>
+                <dd>{{ heat(status.nozzle) }}</dd>
+              </div>
+              <div>
+                <dt>Bed</dt>
+                <dd>{{ heat(status.bed) }}</dd>
+              </div>
+              @if (printer.active) {
+                <div>
+                  <dt>Layer</dt>
+                  <dd>{{ status.layer }} of {{ status.totalLayers }}</dd>
+                </div>
+              }
+            </dl>
+            <div class="grid gap-1.5 border-t px-4 pt-3 pb-4">
+              <label hlmLabel [for]="'plate-' + $index">Build plate on the printer</label>
+              <hlm-native-select [selectId]="'plate-' + $index" [value]="printer.plate" (valueChange)="changePlate(printer.name, $any($event))">
+                @for (plate of plates; track plate) {
+                  <option hlmNativeSelectOption [value]="plate" [selected]="plate === printer.plate">{{ plate }}</option>
+                }
+              </hlm-native-select>
+            </div>
+          } @else {
+            <p class="px-4 pb-4 text-muted-foreground">Is it switched on?</p>
+          }
+        </section>
+      } @empty {
+        <p class="rounded-2xl bg-background p-8 text-center text-muted-foreground">
+          List your printer in data/printers.json.
+        </p>
+      }
+    </div>
 
     @if (ready().length) {
-      <section class="p-2">
+      <section class="rounded-2xl bg-background p-2">
         <h2 class="px-3 pt-3 pb-1 text-muted-foreground">Ready to print</h2>
         @for (job of ready(); track job.id) {
           <a class="row grid-cols-[1fr_auto]!" [routerLink]="['/jobs', job.id]">

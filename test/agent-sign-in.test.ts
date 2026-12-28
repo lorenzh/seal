@@ -214,6 +214,25 @@ test('refuses changed questions and other places to go back to', async () => {
   expect((await answer(query)).status).toBe(400);
 });
 
+test('never sends the owner to an address that runs code or is not encrypted', async () => {
+  for (const redirect_uri of [
+    'javascript:alert(1)//',
+    'data:text/html,x',
+    'http://evil.example/',
+  ]) {
+    const query = new URLSearchParams({ client_id: CLIENT, redirect_uri }).toString();
+    for (const [path, body] of [
+      ['request', { query }],
+      ['answer', { query, allow: true, mayPrint: true }],
+    ] as const) {
+      const response = await owner.fetch('POST', `/api/security/agents/${path}`, body);
+      expect(response.status).toBe(400);
+      expect(await response.text()).toContain('not safe');
+    }
+  }
+  expect(server.agents.list().some((agent) => agent.name === 'Claude')).toBe(false);
+});
+
 test('gives a token once per code, and only to the agent that asked', async () => {
   const codeOf = async () =>
     new URL((await answer(await ask(owner, { prompt: 'consent' }))).body.url).searchParams.get(

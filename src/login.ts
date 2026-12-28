@@ -199,11 +199,15 @@ export function createLogin({ core, owner, agents }: Login) {
       .where(eq(oauthClient.clientId, clientId))
       .get();
     if (!client) throw new RequestError('This agent is not known. Start again from the agent');
+    const returnsTo = query.get('redirect_uri') ?? '';
+    if (!isSafeReturn(returnsTo)) {
+      throw new RequestError('The agent wants to send you to an address that is not safe');
+    }
     return {
       name: client.name ?? 'An agent',
       // The agent chose its name, but these two are what they say.
       site: hostOf(clientId),
-      returnsTo: hostOf(query.get('redirect_uri') ?? ''),
+      returnsTo: hostOf(returnsTo),
     };
   };
 
@@ -214,6 +218,7 @@ export function createLogin({ core, owner, agents }: Login) {
     { query, allow, mayPrint }: { query: string; allow: boolean; mayPrint: boolean },
   ) => {
     if (!allowsAgentSignIn(origin)) throw new RequestError('Agents sign in on the HTTPS address');
+    const { name } = describeRequest(new URLSearchParams(query));
     const answer = await owner
       .auth(origin)
       .api.oauth2Consent({
@@ -224,7 +229,7 @@ export function createLogin({ core, owner, agents }: Login) {
         throw new RequestError('This took too long. Start again from the agent');
       });
     const clientId = new URLSearchParams(query).get('client_id') ?? '';
-    if (allow) agents.connect(clientId, describeRequest(new URLSearchParams(query)).name, mayPrint);
+    if (allow) agents.connect(clientId, name, mayPrint);
     return answer.url;
   };
 
@@ -268,6 +273,14 @@ export function signInFirst(challenge = 'Bearer'): Response {
     { error: 'Sign in first' },
     { status: 401, headers: { ...NO_STORE, 'WWW-Authenticate': challenge } },
   );
+}
+
+/** The browser opens this address on our page, so `javascript:` and the like would run as the owner. */
+function isSafeReturn(address: string): boolean {
+  if (!URL.canParse(address)) return false;
+  const { protocol, hostname } = new URL(address);
+  const thisDevice = ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
+  return protocol === 'https:' || (protocol === 'http:' && thisDevice);
 }
 
 function hostOf(address: string): string | undefined {

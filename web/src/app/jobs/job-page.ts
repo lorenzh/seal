@@ -20,6 +20,7 @@ import { HlmToggleGroup, HlmToggleGroupItem } from '@spartan-ng/helm/toggle-grou
 import { Slicer, showError } from '../api/slicer';
 import { type Job, PLATES, type Plate, type ProfileList } from '../api/types';
 import { Daylight } from '../sky/daylight';
+import { sortSpools } from '../spools/sorting';
 import { BackLink } from '../ui/back-link';
 import { clock, duration, grams, modelTitle, shortName, temperatures } from '../ui/format';
 import { PartViewer } from '../viewer/part-viewer';
@@ -89,7 +90,7 @@ const DEFAULT_PROCESS = /^0\.20mm Standard/;
                     {{ job() ? 'No spool with ' + short(job()!.request.filament) : 'Add a spool first' }}
                   </option>
                 }
-                @for (option of slicer.spools(); track option.id) {
+                @for (option of spoolOptions(); track option.id) {
                   <option
                     hlmNativeSelectOption
                     [value]="option.id"
@@ -265,8 +266,10 @@ export class JobPage {
     this.slicer.printers().find((printer) => printer.name === this.printerName()),
   );
 
+  protected readonly spoolOptions = computed(() => sortSpools(this.slicer.spools(), 'name'));
+  /** An empty spool is the last choice. */
   protected readonly spoolId = this.choose(() => {
-    const spools = this.slicer.spools();
+    const spools = this.spoolOptions();
     const job = this.job();
     if (!job) return spools[0]?.id;
     const used = spools.find((spool) => spool.prints.some((print) => print.jobId === job.id));

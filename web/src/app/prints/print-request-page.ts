@@ -11,6 +11,7 @@ import type { AskedPrint } from '../api/types';
 import { PrinterCamera } from '../printer/printer-camera';
 import { BackLink } from '../ui/back-link';
 import { clock, duration, grams, modelTitle, temperatures } from '../ui/format';
+import { PartViewer } from '../viewer/part-viewer';
 
 const ANSWERED: Record<Exclude<AskedPrint['state'], 'waiting'>, string> = {
   starting: 'The printer is getting this print.',
@@ -24,7 +25,7 @@ const ANSWERED: Record<Exclude<AskedPrint['state'], 'waiting'>, string> = {
 @Component({
   selector: 'app-print-request-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BackLink, HlmButton, HlmCheckbox, HlmInput, HlmLabel, PrinterCamera],
+  imports: [BackLink, HlmButton, HlmCheckbox, HlmInput, HlmLabel, PartViewer, PrinterCamera],
   host: { class: 'flex min-h-0 flex-1 flex-col' },
   template: `
     <div class="pane-bar">
@@ -32,105 +33,116 @@ const ANSWERED: Record<Exclude<AskedPrint['state'], 'waiting'>, string> = {
       <h1 class="pane-title">Print request</h1>
     </div>
     <div class="scroll-area">
-      <div class="mx-auto grid max-w-md grid-cols-[minmax(0,1fr)] gap-5 px-4 py-5">
+      <div
+        class="mx-auto grid max-w-md grid-cols-[minmax(0,1fr)] items-start gap-5 px-4 py-5 @3xl:max-w-4xl @3xl:grid-cols-[repeat(2,minmax(0,1fr))]"
+      >
         @if (asked(); as asked) {
-          <h2 class="text-xl font-semibold tracking-tight wrap-anywhere">
+          <h2 class="text-xl font-semibold tracking-tight wrap-anywhere @3xl:col-span-full">
             {{ asked.agent }} wants to print {{ title() }}
           </h2>
-          <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 tabular-nums [&_dd]:text-right [&_dd]:wrap-anywhere">
-            <dt class="text-muted-foreground">Printer</dt>
-            <dd>{{ asked.printer }}</dd>
-            @if (facts(); as facts) {
-              <dt class="text-muted-foreground">Time</dt>
-              <dd>{{ facts.time }}</dd>
-              <dt class="text-muted-foreground">Filament</dt>
-              <dd>{{ facts.filament }}</dd>
-              <dt class="text-muted-foreground">Nozzle</dt>
-              <dd>{{ facts.nozzle }}</dd>
-              <dt class="text-muted-foreground">Bed</dt>
-              <dd>{{ facts.bed }}</dd>
-            }
-            <dt class="text-muted-foreground">Asked at</dt>
-            <dd>{{ time(asked.askedAt) }}</dd>
-          </dl>
-          @if (asked.state !== 'waiting') {
-            <p role="status">{{ answered[asked.state] }}</p>
-            @if (asked.problem) {
-              <p class="text-destructive wrap-anywhere">{{ asked.problem }}</p>
-            }
-          } @else {
+          <div class="grid grid-cols-[minmax(0,1fr)] gap-3 empty:hidden">
             @if (hasCamera()) {
-              @if (watching()) {
-                <app-printer-camera class="rounded-xl" [printer]="asked.printer" />
-              } @else {
-                <button hlmBtn variant="outline" [class]="wrapping" (click)="watching.set(true)">
-                  Look at the printer
-                </button>
+              <app-printer-camera class="rounded-xl" [printer]="asked.printer" />
+            }
+            @if (modelId(); as modelId) {
+              @defer (on immediate) {
+                <app-part-viewer
+                  class="aspect-video overflow-hidden rounded-xl"
+                  [modelId]="modelId"
+                  [color]="spool()?.color"
+                />
+              } @placeholder {
+                <div class="aspect-video rounded-xl bg-linear-to-b from-haze to-background"></div>
               }
             }
-            <div>
-              <label class="flex min-h-11 items-center gap-3">
-                <hlm-checkbox [checked]="empty()" (checkedChange)="empty.set($event)" />
-                <span class="min-w-0 wrap-anywhere">The {{ plate() }} is on the printer and empty</span>
-              </label>
-              <label class="flex min-h-11 items-center gap-3">
-                <hlm-checkbox [checked]="loaded()" (checkedChange)="loaded.set($event)" />
-                <span class="min-w-0 wrap-anywhere">{{ spool()?.name ?? 'The right spool' }} is loaded</span>
-              </label>
-            </div>
-            <form class="grid grid-cols-[minmax(0,1fr)] gap-3" (submit)="confirm($event)">
-              @if (way() !== 'passkey') {
-                <input class="hidden" name="username" autocomplete="username" value="slicer" readonly />
-                <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
-                  <label hlmLabel for="proof">
-                    {{ way() === 'code' ? 'Code from your authenticator app' : 'Your password' }}
-                  </label>
-                  @if (way() === 'code') {
-                    <input
-                      hlmInput
-                      id="proof"
-                      name="proof"
-                      inputmode="numeric"
-                      autocomplete="one-time-code"
-                      required
-                    />
-                  } @else {
-                    <input
-                      hlmInput
-                      id="proof"
-                      name="proof"
-                      type="password"
-                      autocomplete="current-password"
-                      required
-                    />
-                  }
-                </div>
+          </div>
+          <div class="grid grid-cols-[minmax(0,1fr)] gap-5">
+            <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 tabular-nums [&_dd]:text-right [&_dd]:wrap-anywhere">
+              <dt class="text-muted-foreground">Printer</dt>
+              <dd>{{ asked.printer }}</dd>
+              @if (facts(); as facts) {
+                <dt class="text-muted-foreground">Time</dt>
+                <dd>{{ facts.time }}</dd>
+                <dt class="text-muted-foreground">Filament</dt>
+                <dd>{{ facts.filament }}</dd>
+                <dt class="text-muted-foreground">Nozzle</dt>
+                <dd>{{ facts.nozzle }}</dd>
+                <dt class="text-muted-foreground">Bed</dt>
+                <dd>{{ facts.bed }}</dd>
               }
-              @if (problem(); as text) {
-                <p role="alert" class="text-destructive wrap-anywhere">{{ text }}</p>
+              <dt class="text-muted-foreground">Asked at</dt>
+              <dd>{{ time(asked.askedAt) }}</dd>
+            </dl>
+            @if (asked.state !== 'waiting') {
+              <p role="status">{{ answered[asked.state] }}</p>
+              @if (asked.problem) {
+                <p class="text-destructive wrap-anywhere">{{ asked.problem }}</p>
               }
-              <button hlmBtn type="submit" [class]="wrapping" [disabled]="!ready()">
-                {{
-                  busy() ? 'Starting' : way() === 'passkey' ? 'Start print with passkey' : 'Start print'
-                }}
-              </button>
-              @if (otherWay(); as other) {
-                <button hlmBtn type="button" variant="ghost" [class]="wrapping" (click)="chosen.set(other)">
-                  {{ WAY_NAMES[other] }}
+            } @else {
+              <div>
+                <label class="flex min-h-11 items-center gap-3">
+                  <hlm-checkbox [checked]="empty()" (checkedChange)="empty.set($event)" />
+                  <span class="min-w-0 wrap-anywhere">The {{ plate() }} is on the printer and empty</span>
+                </label>
+                <label class="flex min-h-11 items-center gap-3">
+                  <hlm-checkbox [checked]="loaded()" (checkedChange)="loaded.set($event)" />
+                  <span class="min-w-0 wrap-anywhere">{{ spool()?.name ?? 'The right spool' }} is loaded</span>
+                </label>
+              </div>
+              <form class="grid grid-cols-[minmax(0,1fr)] gap-3" (submit)="confirm($event)">
+                @if (way() !== 'passkey') {
+                  <input class="hidden" name="username" autocomplete="username" value="slicer" readonly />
+                  <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
+                    <label hlmLabel for="proof">
+                      {{ way() === 'code' ? 'Code from your authenticator app' : 'Your password' }}
+                    </label>
+                    @if (way() === 'code') {
+                      <input
+                        hlmInput
+                        id="proof"
+                        name="proof"
+                        inputmode="numeric"
+                        autocomplete="one-time-code"
+                        required
+                      />
+                    } @else {
+                      <input
+                        hlmInput
+                        id="proof"
+                        name="proof"
+                        type="password"
+                        autocomplete="current-password"
+                        required
+                      />
+                    }
+                  </div>
+                }
+                @if (problem(); as text) {
+                  <p role="alert" class="text-destructive wrap-anywhere">{{ text }}</p>
+                }
+                <button hlmBtn type="submit" [class]="wrapping" [disabled]="!ready()">
+                  {{
+                    busy() ? 'Starting' : way() === 'passkey' ? 'Start print with passkey' : 'Start print'
+                  }}
                 </button>
-              }
-              <button
-                hlmBtn
-                type="button"
-                variant="outline"
-                [class]="wrapping"
-                [disabled]="busy()"
-                (click)="refuse()"
-              >
-                Do not print
-              </button>
-            </form>
-          }
+                @if (otherWay(); as other) {
+                  <button hlmBtn type="button" variant="ghost" [class]="wrapping" (click)="chosen.set(other)">
+                    {{ WAY_NAMES[other] }}
+                  </button>
+                }
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="outline"
+                  [class]="wrapping"
+                  [disabled]="busy()"
+                  (click)="refuse()"
+                >
+                  Do not print
+                </button>
+              </form>
+            }
+          </div>
         } @else if (slicer.askedPrints.known()) {
           <p>This request is gone. The agent has to ask again.</p>
         }
@@ -162,6 +174,8 @@ export class PrintRequestPage {
   private readonly job = computed(() =>
     this.slicer.jobs().find(({ id }) => id === this.asked()?.jobId),
   );
+  /** Stays the same while the jobs load again, so that the model does not. */
+  protected readonly modelId = computed(() => this.job()?.request.modelId);
   protected readonly spool = computed(() =>
     this.slicer.spools().find(({ id }) => id === this.asked()?.spoolId),
   );
@@ -193,7 +207,6 @@ export class PrintRequestPage {
   protected readonly way = computed(() => this.chosen() ?? this.ways()[0]);
   protected readonly otherWay = computed(() => this.ways().find((way) => way !== this.way()));
 
-  protected readonly watching = signal(false);
   protected readonly empty = signal(false);
   protected readonly loaded = signal(false);
   protected readonly busy = signal(false);

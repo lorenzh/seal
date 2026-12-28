@@ -46,8 +46,10 @@ thin lines, one blue accent, and a small sky that shows how far the print is. Th
   not add a shorter way.
 - Every printer in `data/printers.json` gets its own card. A printer that does not answer is asked again
   in the background, so it does not slow down the others.
-- The camera is hidden until someone taps the camera button. Then the page asks for one picture after the
-  other, at most 5 a second, and only while it is visible. When none arrives it goes dark, so that an old picture never looks live.
+- On the printer page the camera is hidden until someone taps the camera button. The page of a print request
+  shows it at once, next to the model, because that is where someone has to check the plate. A visible
+  camera asks for one picture after the other, at most 5 a second, and only while it is visible. When none
+  arrives it goes dark, so that an old picture never looks live.
 - Spools can be filtered by one or more colours and sorted. Empty spools (less than 1 g) always come last. The names
   of the colours come from the hex value, see `web/src/app/spools/sorting.ts`.
 - The pictures in the job list come from `/models/<id>/preview.png`. The server draws them in grey from

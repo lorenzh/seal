@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { SkillsClient } from '@modelcontextprotocol/client/ext/skills';
 import { jobs } from '../src/db/schema.ts';
 import type { SystemProfileIndex } from '../src/orca/system-profiles.ts';
 import { connect } from './client.ts';
@@ -40,6 +41,7 @@ test('offers all tools', async () => {
     'list_printers',
     'list_profiles',
     'list_spools',
+    'read_guide',
     'save_profile',
     'save_spool',
     'slice',
@@ -47,6 +49,30 @@ test('offers all tools', async () => {
     'start_print',
     'suggest_calibration',
   ]);
+});
+
+test('offers the guides as skills and as a tool', async () => {
+  const client = new SkillsClient(server.client);
+  const { skills } = await client.list();
+  expect(skills.map((skill) => skill.frontmatter.name).sort()).toEqual([
+    'add-spool',
+    'calibrate-filament',
+    'print-model',
+    'read-calibration-photos',
+  ]);
+  const tools = (await server.client.listTools()).tools.map((tool) => tool.name);
+  for (const skill of skills) {
+    const { body = '' } = await client.read(skill);
+    const { name } = skill.frontmatter;
+    const { content } = await server.client.callTool({
+      name: 'read_guide',
+      arguments: { guide: name },
+    });
+    expect(content).toEqual([{ type: 'text', text: body.trimStart() }]);
+    // A renamed tool must not leave a guide behind that sends agents to nowhere.
+    const named = body.matchAll(/`((?:accept|get|list|read|save|slice|start|suggest)_\w+)`/g);
+    for (const [, tool = ''] of named) expect(tools).toContain(tool);
+  }
 });
 
 test('refuses other hosts and websites on every route', async () => {

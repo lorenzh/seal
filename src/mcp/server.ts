@@ -10,6 +10,7 @@ import { OrcaError } from '../orca/cli.ts';
 import { PROFILE_KINDS } from '../orca/data-dir.ts';
 import { PLATES } from '../orca/plates.ts';
 import { PrinterError } from '../printer/creality.ts';
+import { GUIDES, readGuide, skills } from './guides.ts';
 
 const WAIT_MS = 20_000;
 
@@ -24,11 +25,15 @@ export function createMcpServer(core: Core, link: MakeLink, pages: string): McpS
   const server = new McpServer(
     { name: 'slicer-server', version: '0.1.0' },
     {
+      extensions: [skills],
       instructions: `The user's own 3D printing server: slices STL files with OrcaSlicer, and knows their printers, filament spools and profiles.
 
 Use it when the user wants to 3D print or slice something, asks how a print is going or what filament is
 left, or wants to change or calibrate print settings. It does not make or edit models: bring a finished STL
 file, in millimeters.
+
+The steps below are the short form. Before you calibrate, judge a photo of a test print, print a model or add
+a spool, always load the skill of this server for it. When you see no such skill, call read_guide.
 
 Before slicing: list_printers gives the machine profile, build plate and state, list_spools the filament
 that is there and its profile. Do not guess profile names, and ask the user when several spools fit.
@@ -41,6 +46,17 @@ To calibrate a filament: start_calibration slices a test print, which prints lik
 adds photos in the web interface or gives them to you: send those as JPEG without location data with
 the command from get_upload_command. Look at them with get_calibration, call suggest_calibration, and save the value with accept_calibration.`,
     },
+  );
+
+  server.registerTool(
+    'read_guide',
+    {
+      description:
+        'Reads how to guide the user through a task: calibrate a filament, read the photos of a test print, print a model, or add a spool. Read it before the task, unless you loaded the skill of the same name.',
+      inputSchema: z.object({ guide: z.enum(GUIDES) }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ guide }) => ({ content: [{ type: 'text' as const, text: await readGuide(guide) }] }),
   );
 
   server.registerTool(
@@ -275,7 +291,8 @@ the command from get_upload_command. Look at them with get_calibration, call sug
   server.registerTool(
     'get_calibration',
     {
-      description: 'Reads one calibration with how to read the print, and shows the photos of it.',
+      description:
+        'Reads one calibration and shows the photos of it. Read the guide read-calibration-photos before you judge them.',
       inputSchema: z.object({ id: z.string() }),
       annotations: { readOnlyHint: true },
     },

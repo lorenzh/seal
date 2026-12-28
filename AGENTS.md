@@ -47,6 +47,7 @@ Create a folder with its first file, not before.
 | `src/orca/` | The only code that starts the Orca CLI |
 | `src/printer/` | The only code that talks to a printer. Starts with the stock Creality interface |
 | `src/mcp/` | MCP tools. Each one checks its input and calls the core |
+| `src/mcp/skills/` | Guides for agents, served as MCP skills and through `read_guide`. Change them together with the tools they name |
 | `src/auth/` | Who may use the server: owner, agents and the only code that calls Better Auth |
 | `src/push/` | The only code that talks to push services |
 | `src/login.ts` | Sign-in routes, and who sent a request. The rules are in `src/auth/` |

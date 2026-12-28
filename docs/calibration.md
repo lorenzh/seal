@@ -24,6 +24,13 @@ again when the profile got a new value in the meantime. Only user profiles can b
 4. The user saves a value on the page, or the agent saves its suggestion with `accept_calibration`. The
    commit names the test, the value and the reason. An agent cannot save a value without a suggestion.
 
+## How agents guide it
+
+`src/mcp/skills/` holds the guides: `calibrate-filament` for the steps with the user and
+`read-calibration-photos` for reading a value from the photos. Clients that know MCP skills, like Claude Code
+from 2.1.331, load them on their own. Every other agent gets the same text from the tool `read_guide`. The
+short version for the web interface is `HOW_TO_READ` in `src/core/calibration-tests.ts`: keep both in line.
+
 ## How Orca slices them
 
 `src/core/calibration-tests.ts` plans every test. The models come from Orca's repository when the image is

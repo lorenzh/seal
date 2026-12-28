@@ -104,7 +104,7 @@ async function temperaturePlan(modelsDir: string, filament: Settings): Promise<T
       },
       process: {
         ...{ layer_height: String(LAYER_HEIGHT), initial_layer_print_height: String(LAYER_HEIGHT) },
-        ...{ brim_type: 'outer_only', brim_width: '5', brim_object_gap: '0' },
+        brim_type: 'no_brim',
         ...{ alternate_extra_wall: '0', seam_slope_type: 'none', overhang_reverse: '0' },
         precise_z_height: '0',
       },
@@ -133,8 +133,8 @@ async function pressureAdvancePlan(
       process: {
         ...{ wall_loops: '2', top_shell_layers: '0', bottom_shell_layers: '0' },
         ...{ sparse_infill_density: '0%', alternate_extra_wall: '0', seam_position: 'back' },
-        ...{ brim_type: 'brim_ears', brim_object_gap: '0', brim_ears_max_angle: '135' },
-        ...{ brim_width: '6', seam_slope_type: 'none', max_volumetric_extrusion_rate_slope: '0' },
+        ...{ brim_type: 'no_brim', seam_slope_type: 'none' },
+        max_volumetric_extrusion_rate_slope: '0',
       },
     },
   };

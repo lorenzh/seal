@@ -63,6 +63,7 @@ describe.skipIf(!ORCA_HOME)('calibration prints', () => {
       240, 235, 230, 225, 220, 215, 210, 205, 200, 195, 190,
     ]);
 
+    expect(gcode).not.toContain(';TYPE:Brim');
     const temperatures = byHeight(gcode, /^M104 S(\d+)/);
     expect(Math.max(...temperatures.keys())).toBeCloseTo(110, 0);
     for (const [height, value] of temperatures) {
@@ -73,6 +74,7 @@ describe.skipIf(!ORCA_HOME)('calibration prints', () => {
 
   test('pressure advance grows by 0.002 with every millimeter', async () => {
     const { gcode } = await print('pressure_advance');
+    expect(gcode).not.toContain(';TYPE:Brim');
     const values = byHeight(gcode, /^SET_PRESSURE_ADVANCE ADVANCE=([\d.]+)/);
     expect(values.get(0.2)).toBe(0);
     expect(values.get(25.6)).toBeCloseTo(0.05, 5);

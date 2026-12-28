@@ -1,21 +1,14 @@
-import { z } from 'zod';
-import { PLATES, type Plate } from '../orca/plates.ts';
+import { asc, eq } from 'drizzle-orm';
+import type { Db } from '../db/database.ts';
+import { printers } from '../db/schema.ts';
+import type { Plate } from '../orca/plates.ts';
 import { type Printer, PrinterError, type PrinterStatus } from '../printer/creality.ts';
+import { requireOwner } from './actor.ts';
 import type { Audit } from './audit.ts';
-import { writeJson } from './json-file.ts';
+import type { Profiles } from './profiles.ts';
 import { RequestError } from './request-error.ts';
 
-const printerSchema = z.strictObject({
-  name: z.string().min(1),
-  /** Address in the home network. Only this file sets it, so no agent can point it elsewhere. */
-  host: z.string().regex(/^[\w.-]+$/),
-  /** The machine profile that describes this printer. */
-  profile: z.string().min(1),
-  /** The build plate that is on the printer. */
-  plate: z.enum(PLATES),
-});
-
-export type PrinterConfig = z.infer<typeof printerSchema>;
+export type PrinterConfig = Omit<typeof printers.$inferSelect, 'position'>;
 
 export type PrinterOverview = Omit<PrinterConfig, 'host'> &
   ({ online: true; status: PrinterStatus } | { online: false; problem: string });
@@ -30,25 +23,25 @@ type Photo = { photo: Promise<Uint8Array<ArrayBuffer>>; doneAt: number };
 
 type Reading = { at: number; shown: Promise<PrinterStatus>; failed: boolean };
 
-/** The printers listed in `printers.json` in the data volume. */
+/** The printers at home. Only the owner adds them and sees or changes their address. */
 export class Printers {
   private readonly readings = new Map<string, Reading>();
   private readonly photos = new Map<string, Photo>();
 
   constructor(
-    private readonly file: string,
+    private readonly db: Db,
+    private readonly profiles: Pick<Profiles, 'systemProfile'>,
     private readonly open: (host: string) => Printer,
     private readonly audit: Audit,
   ) {}
 
-  async hasAny(): Promise<boolean> {
-    return (await this.configs()).length > 0;
+  hasAny(): boolean {
+    return this.configs().length > 0;
   }
 
   async list(): Promise<PrinterOverview[]> {
-    const configs = await this.configs();
     return Promise.all(
-      configs.map(async ({ host, ...config }) => {
+      this.configs().map(async ({ host, ...config }) => {
         try {
           return { ...config, online: true as const, status: await this.recentStatus(host) };
         } catch (error) {
@@ -95,39 +88,93 @@ export class Printers {
   }
 
   async get(name: string): Promise<PrinterConfig & { connection: Printer }> {
-    const config = (await this.configs()).find((printer) => printer.name === name);
-    if (!config) throw new RequestError(`There is no printer "${name}"`);
+    const config = this.find(name);
     return { ...config, connection: this.open(config.host) };
   }
 
-  /** Records that another build plate is on the printer now. */
-  async changePlate(name: string, plate: Plate): Promise<void> {
-    await this.get(name);
-    const configs = await this.configs();
-    await writeJson(
-      this.file,
-      configs.map((printer) => (printer.name === name ? { ...printer, plate } : printer)),
-    );
-    this.audit.add('plate-changed', `${name}: ${plate}`);
+  /** With the address, for the owner to edit. */
+  config(name: string): PrinterConfig {
+    requireOwner();
+    return this.find(name);
+  }
+
+  /** Looks whether a printer that works with slicer answers at this address. It changes nothing there. */
+  test(host: string): Promise<PrinterStatus> {
+    requireOwner();
+    checkHost(host);
+    return this.open(host).identify();
+  }
+
+  async add(printer: PrinterConfig): Promise<PrinterConfig> {
+    requireOwner();
+    await this.profiles.systemProfile('machine', printer.profile);
+    this.checkFree(printer);
+    this.db.insert(printers).values(printer).run();
+    this.audit.add('printer-added', printer.name);
+    return printer;
+  }
+
+  /** Changes the given details. Agents may only record that another build plate is on the printer. */
+  async change(name: string, { plate, ...details }: Partial<PrinterConfig>): Promise<void> {
+    const onlyPlate = Object.keys(details).length === 0;
+    if (!onlyPlate) requireOwner();
+    if (details.profile) await this.profiles.systemProfile('machine', details.profile);
+    const before = this.find(name);
+    const after = { ...before, ...details, ...(plate && { plate }) };
+    this.checkFree(after, before);
+    this.db.update(printers).set(after).where(eq(printers.name, name)).run();
+    if (plate && plate !== before.plate) this.audit.add('plate-changed', `${after.name}: ${plate}`);
+    if (!onlyPlate) {
+      const renamed = after.name === name ? '' : `, before ${name}`;
+      this.audit.add('printer-changed', `${after.name}${renamed}`);
+    }
+  }
+
+  /** Forgets a printer. A print that runs on it goes on. */
+  remove(name: string): void {
+    requireOwner();
+    this.find(name);
+    this.db.delete(printers).where(eq(printers.name, name)).run();
+    this.audit.add('printer-removed', name);
   }
 
   /** The plate on the printer with this machine profile, if all such printers have the same one. */
   async plateFor(profile: string): Promise<Plate | undefined> {
     const plates = new Set(
-      (await this.configs()).filter((p) => p.profile === profile).map((p) => p.plate),
+      this.configs()
+        .filter((p) => p.profile === profile)
+        .map((p) => p.plate),
     );
     return plates.size === 1 ? [...plates][0] : undefined;
   }
 
-  /** Read every time, so that an edit works without a restart. */
-  private async configs(): Promise<PrinterConfig[]> {
-    const file = Bun.file(this.file);
-    if (!(await file.exists())) return [];
-    try {
-      return z.array(printerSchema).parse(await file.json());
-    } catch (error) {
-      const reason = error instanceof z.ZodError ? z.prettifyError(error) : String(error);
-      throw new RequestError(`printers.json in the data volume is not valid:\n${reason}`);
+  /** Two entries for one printer look like two printers, and a print to either of them starts it. */
+  private checkFree({ name, host }: PrinterConfig, before?: PrinterConfig): void {
+    checkHost(host);
+    const others = this.configs().filter((printer) => printer.name !== before?.name);
+    if (others.some((printer) => printer.name === name)) {
+      throw new RequestError(`There is a printer "${name}" already`);
     }
+    const same = others.find((printer) => printer.host.toLowerCase() === host.toLowerCase());
+    if (same && host !== before?.host) {
+      throw new RequestError(`"${same.name}" has this address already`);
+    }
+  }
+
+  private find(name: string): PrinterConfig {
+    const config = this.configs().find((printer) => printer.name === name);
+    if (!config) throw new RequestError(`There is no printer "${name}"`);
+    return config;
+  }
+
+  private configs(): PrinterConfig[] {
+    const rows = this.db.select().from(printers).orderBy(asc(printers.position)).all();
+    return rows.map(({ position: _, ...printer }) => printer);
+  }
+}
+
+function checkHost(host: string): void {
+  if (!/^[\w.-]+$/.test(host)) {
+    throw new RequestError('Give only the address of the printer, like 192.0.2.20');
   }
 }

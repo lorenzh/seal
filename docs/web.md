@@ -44,7 +44,7 @@ thin lines, one blue accent, and a small sky that shows how far the print is. Th
   address carries the signed request, so it has to survive signing in.
 - The dialog that starts a print takes two steps: the first checks and returns a code, the second needs it. Do
   not add a shorter way.
-- Every printer in `data/printers.json` gets its own card. A printer that does not answer is asked again
+- Every printer gets its own card. A printer that does not answer is asked again
   in the background, so it does not slow down the others.
 - On the printer page the camera is hidden until someone taps the camera button. The page of a print request
   shows it at once, next to the model, because that is where someone has to check the plate. A visible

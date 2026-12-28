@@ -3,6 +3,7 @@ import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openLogin } from '../src/auth/open.ts';
+import { printers } from '../src/db/schema.ts';
 import type { SystemProfileIndex } from '../src/orca/system-profiles.ts';
 import { Browser } from './browser.ts';
 import { connect, PUBLIC_URL, URL_BASE } from './client.ts';
@@ -58,6 +59,10 @@ test('answers nothing private without a login', async () => {
     ['GET', '/api/jobs'],
     ['POST', '/api/prints'],
     ['PATCH', '/api/printers/KE'],
+    ['GET', '/api/printers/KE'],
+    ['DELETE', '/api/printers/KE'],
+    ['POST', '/api/printers'],
+    ['POST', '/api/printers/test'],
     ['PUT', '/api/profiles/filament/PLA'],
     ['GET', `/api/calibrations/${id}/photos/a.jpg`],
     ['GET', '/api/unknown'],
@@ -140,13 +145,19 @@ test('two people cannot both choose the first password', async () => {
 test.each([
   [
     'a printer',
-    'printers.json',
-    '[{"name":"KE","host":"192.0.2.1","profile":"KE","plate":"Cool Plate"}]',
+    () => {
+      const printer = {
+        name: 'KE',
+        host: '192.0.2.1',
+        profile: 'KE',
+        plate: 'Cool Plate' as const,
+      };
+      server.core.db.insert(printers).values(printer).run();
+    },
   ],
-  ['a broken list of printers', 'printers.json', '[{'],
-  ['a profile', 'profiles/filament/Mine.json', '{"name":"Mine"}'],
-])('nobody can register on a server with %s', async (_, file, content) => {
-  await Bun.write(join(dir, 'data', file), content);
+  ['a profile', () => Bun.write(join(dir, 'data/profiles/filament/Mine.json'), '{"name":"Mine"}')],
+])('nobody can register on a server with %s', async (_, prepare) => {
+  await prepare();
   const browser = newBrowser();
   expect((await browser.json('GET', '/api/session')).body.state).toBe('closed');
   const { status } = await browser.json('POST', '/api/session/setup', { password: PASSWORD });

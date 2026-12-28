@@ -2,7 +2,8 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { jobs } from '../src/db/schema.ts';
+import { eq } from 'drizzle-orm';
+import { jobs, printers } from '../src/db/schema.ts';
 import type { SystemProfileIndex } from '../src/orca/system-profiles.ts';
 import { Browser } from './browser.ts';
 import { connect, URL_BASE } from './client.ts';
@@ -18,7 +19,7 @@ const INDEX: SystemProfileIndex = {
   settings: { machine: [], process: [], filament: [] },
 };
 const PRINTER = { name: 'My Ender', host: '192.0.2.1', profile: 'KE', plate: 'Cool Plate' };
-const OTHER = { ...PRINTER, name: 'Second' };
+const OTHER = { ...PRINTER, name: 'Second', host: '192.0.2.2' };
 const SPOOL = { name: 'White', filamentProfile: 'PLA 50% & more', remainingGrams: 500 };
 const job = (last: string, name: string) => ({
   id: `01a2b935-ce53-7357-8795-74b305ab589${last}`,
@@ -70,18 +71,86 @@ test('lists the newest job first', async () => {
   ]);
 });
 
-test('changes the plate of one printer and never shows or moves its address', async () => {
+const printersNow = async (browser: Browser) =>
+  Promise.all(
+    [PRINTER, OTHER].map(
+      async ({ name }) =>
+        (await browser.json('GET', `/api/printers/${encodeURIComponent(name)}`)).body,
+    ),
+  );
+
+test('an agent changes the plate of one printer, but never sees or moves its address', async () => {
   const change = { plate: 'Textured PEI Plate' };
   expect((await server.api('PATCH', '/printers/My%20Ender', change)).status).toBe(200);
-  const move = await server.api('PATCH', '/printers/My%20Ender', { ...change, host: 'evil' });
-  expect(move.status).toBe(400);
-  expect(await Bun.file(join(dir, 'data/printers.json')).json()).toEqual([
-    { ...PRINTER, ...change },
-    OTHER,
-  ]);
+  const refused: [string, string, object?][] = [
+    ['PATCH', '/printers/My%20Ender', { plate: 'Cool Plate', host: 'evil' }],
+    ['PATCH', '/printers/My%20Ender', { name: 'Mine' }],
+    ['GET', '/printers/My%20Ender'],
+    ['POST', '/printers', { ...PRINTER, name: 'New', host: '192.0.2.3' }],
+    ['POST', '/printers/test', { host: '192.0.2.3' }],
+    ['DELETE', '/printers/My%20Ender'],
+  ];
+  for (const [method, path, content] of refused) {
+    const { status } = await server.api(method, path, content);
+    expect([method, path, status]).toEqual([method, path, 403]);
+  }
+  expect(await printersNow(await ownerBrowser())).toEqual([{ ...PRINTER, ...change }, OTHER]);
   const { body } = await server.api('GET', '/printers');
   expect(body[0]).toMatchObject({ name: 'My Ender', online: true, status: { state: 'finished' } });
   expect(JSON.stringify(body)).not.toContain('192.0.2.1');
+});
+
+test('the owner adds, changes and removes a printer', async () => {
+  const owner = await ownerBrowser();
+  const names = async () =>
+    (await owner.json('GET', '/api/printers')).body.map((p: { name: string }) => p.name);
+  const added = { ...PRINTER, name: 'Büro / 2', host: 'ender.local' };
+  expect((await owner.json('POST', '/api/printers', added)).status).toBe(200);
+  expect(await names()).toEqual(['My Ender', 'Second', 'Büro / 2']);
+  const path = `/api/printers/${encodeURIComponent(added.name)}`;
+
+  const wrong: [string, object, string][] = [
+    ['POST', added, 'already'],
+    ['POST', { ...added, name: 'New', host: 'ENDER.local' }, 'has this address'],
+    ['POST', { ...added, name: 'New', host: 'http://192.0.2.9/' }, 'only the address'],
+    ['POST', { ...added, name: 'New', host: '192.0.2.9', profile: 'Unknown' }, 'Unknown'],
+    ['PATCH', { name: 'Second' }, 'already'],
+    ['PATCH', { host: OTHER.host }, 'has this address'],
+  ];
+  for (const [method, content, message] of wrong) {
+    const to = method === 'POST' ? '/api/printers' : path;
+    const { status, body } = await owner.json(method, to, content);
+    expect([content, status, body.error]).toEqual([content, 400, expect.stringContaining(message)]);
+  }
+
+  expect((await owner.json('PATCH', path, { name: 'Office' })).status).toBe(200);
+  expect((await owner.json('GET', '/api/printers/Office')).body).toEqual({
+    ...added,
+    name: 'Office',
+  });
+  expect((await owner.json('DELETE', '/api/printers/Office')).status).toBe(200);
+  expect(await names()).toEqual(['My Ender', 'Second']);
+  expect(await printersNow(owner)).toEqual([PRINTER, OTHER]);
+  const { entries } = (await owner.json('GET', '/api/security/audit')).body;
+  expect(entries.slice(0, 3).map((e: Record<string, string>) => [e.action, e.subject])).toEqual([
+    ['printer-removed', 'Office'],
+    ['printer-changed', 'Office, before Büro / 2'],
+    ['printer-added', 'Büro / 2'],
+  ]);
+});
+
+test('tells whether the right kind of printer answers, without touching it', async () => {
+  const owner = await ownerBrowser();
+  const look = () => owner.json('POST', '/api/printers/test', { host: '192.0.2.3' });
+  expect(await look()).toMatchObject({ status: 200, body: { state: 'finished', camera: true } });
+  printer.model = 'K1';
+  expect(await look()).toMatchObject({
+    status: 502,
+    body: { error: expect.stringContaining('K1') },
+  });
+  expect(printer.commands).toEqual([]);
+  printer.stop();
+  expect((await look()).status).toBe(502);
 });
 
 test('shows the camera to the page and to agents, once for all who watch', async () => {
@@ -151,7 +220,7 @@ test('prints only for the owner, with the code of the first answer', async () =>
 });
 
 test('several open pages share one connection to the printer', async () => {
-  await Bun.write(join(dir, 'data/printers.json'), JSON.stringify([PRINTER]));
+  server.core.db.delete(printers).where(eq(printers.name, OTHER.name)).run();
   let connections = 0;
   const shared = await connect(join(dir, 'orca'), join(dir, 'data'), () => {
     connections++;

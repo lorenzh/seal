@@ -7,9 +7,9 @@ import { Owner } from './owner.ts';
 
 async function isInUse({ printers, profiles }: Core): Promise<boolean> {
   try {
-    return (await printers.hasAny()) || (await profiles.hasOwn());
+    return printers.hasAny() || (await profiles.hasOwn());
   } catch {
-    // For example a mistake in printers.json. Someone wrote it, so the server is not new.
+    // The profiles cannot be read. Someone put them there, so the server is not new.
     return true;
   }
 }

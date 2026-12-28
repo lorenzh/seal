@@ -27,6 +27,9 @@ export type Printer = { name: string; profile: string; plate: Plate } & (
   | { online: false; problem: string }
 );
 
+/** What the owner edits. Only they see the address. */
+export type PrinterDetails = { name: string; host: string; profile: string; plate: Plate };
+
 export type JobResult = {
   orcaVersion: string;
   printSeconds: number;

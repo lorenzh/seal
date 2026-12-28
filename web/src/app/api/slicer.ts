@@ -17,6 +17,8 @@ import type {
   Job,
   Plate,
   Printer,
+  PrinterDetails,
+  PrinterStatus,
   PrintPlan,
   PrintRequest,
   Profile,
@@ -98,6 +100,23 @@ export class Slicer {
 
   changePlate(printer: string, plate: Plate): Promise<unknown> {
     return this.change(this.http.patch(`/api/printers/${encodeURIComponent(printer)}`, { plate }));
+  }
+
+  addPrinter(printer: PrinterDetails): Promise<unknown> {
+    return this.change(this.http.post('/api/printers', printer));
+  }
+
+  changePrinter(name: string, details: Partial<PrinterDetails>): Promise<unknown> {
+    return this.change(this.http.patch(`/api/printers/${encodeURIComponent(name)}`, details));
+  }
+
+  removePrinter(name: string): Promise<unknown> {
+    return this.change(this.http.delete(`/api/printers/${encodeURIComponent(name)}`));
+  }
+
+  /** Only looks at the printer. Fails with the reason when there is none that works. */
+  testPrinter(host: string): Promise<PrinterStatus> {
+    return firstValueFrom(this.http.post<PrinterStatus>('/api/printers/test', { host }));
   }
 
   addSpool(details: SpoolDetails): Promise<Spool> {

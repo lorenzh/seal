@@ -14,6 +14,12 @@ const spoolDetails = z.strictObject({
   color: z.string().optional(),
   note: z.string().optional(),
 });
+const printerDetails = z.strictObject({
+  name: z.string().trim().min(1).max(60),
+  host: z.string().trim().min(1).max(253),
+  profile: z.string().min(1),
+  plate: z.enum(PLATES),
+});
 const settingValue = z.union([z.string(), z.array(z.string())]);
 const profileChange = z.strictObject({
   inherits: z.string().optional(),
@@ -53,10 +59,20 @@ const route = (method: string, pathname: string, handle: Route[2]): Route => [
 
 const ROUTES: Route[] = [
   route('GET', '/printers', ({ core }) => core.printers.list()),
+  route('POST', '/printers', async ({ core, request }) =>
+    core.printers.add(await body(request, printerDetails)),
+  ),
+  route('POST', '/printers/test', async ({ core, request }) =>
+    core.printers.test((await body(request, printerDetails.pick({ host: true }))).host),
+  ),
+  route('GET', '/printers/:id', ({ core, id }) => core.printers.config(id)),
   route('PATCH', '/printers/:id', async ({ core, id, request }) => {
-    const { plate } = await body(request, z.strictObject({ plate: z.enum(PLATES) }));
-    await core.printers.changePlate(id, plate);
-    return { plate };
+    await core.printers.change(id, await body(request, printerDetails.partial()));
+    return {};
+  }),
+  route('DELETE', '/printers/:id', ({ core, id }) => {
+    core.printers.remove(id);
+    return {};
   }),
   route(
     'GET',

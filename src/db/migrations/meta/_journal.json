@@ -29,6 +29,13 @@
       "when": 1798489460351,
       "tag": "0003_agents_may_always_ask",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798499249025,
+      "tag": "0004_printers",
+      "breakpoints": true
     }
   ]
 }

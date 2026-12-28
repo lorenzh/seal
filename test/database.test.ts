@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { actAs } from '../src/core/actor.ts';
 import type { SystemProfileIndex } from '../src/orca/system-profiles.ts';
 import { connect } from './client.ts';
 
@@ -73,6 +74,34 @@ test('takes over nothing when a file is broken, and starts once it is repaired',
   await expect(open()).rejects.toThrow('NOT NULL');
   await Bun.write(file, JSON.stringify({ id: NEW, status: 'failed', error: 'x', ...JOB }));
   expect((await (await open()).api('GET', '/spools')).body).toEqual(SPOOLS);
+});
+
+const ENDER = { name: 'Ender', host: '192.0.2.1', profile: 'KE', plate: 'Cool Plate' };
+const SECOND = { ...ENDER, name: 'Second' };
+
+test('takes over the printers once, also into a database that is in use', async () => {
+  const file = join(dir, 'data/printers.json');
+  await Bun.write(join(dir, 'data/spools.json'), JSON.stringify(SPOOLS));
+  await open();
+  await Bun.write(file, JSON.stringify([ENDER, SECOND]));
+  const { core } = await open();
+  const list = () => actAs('owner', () => ['Ender', 'Second'].map((n) => core.printers.config(n)));
+  expect(list()).toEqual([ENDER, SECOND] as ReturnType<typeof list>);
+  expect(await Bun.file(file).exists()).toBe(false);
+  expect(await Bun.file(`${file}.imported`).json()).toEqual([ENDER, SECOND]);
+
+  // They must not come back after the owner removed the last one.
+  actAs('owner', () => ['Ender', 'Second'].map((name) => core.printers.remove(name)));
+  expect((await open()).core.printers.hasAny()).toBe(false);
+});
+
+test('does not start with a broken list of printers, and leaves the file alone', async () => {
+  const file = join(dir, 'data/printers.json');
+  await Bun.write(file, JSON.stringify([ENDER, { ...SECOND, plate: 'Glass' }]));
+  await expect(open()).rejects.toThrow('printers.json');
+  expect(await Bun.file(file).exists()).toBe(true);
+  await Bun.write(file, JSON.stringify([ENDER]));
+  expect((await open()).core.printers.hasAny()).toBe(true);
 });
 
 test('only the server can read the database file', async () => {

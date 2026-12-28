@@ -3,6 +3,7 @@ import type { AuditAction } from '../core/audit.ts';
 import type { CalibrationTest, Scale } from '../core/calibration-tests.ts';
 import type { JobRequest } from '../core/jobs.ts';
 import type { SliceResult, SliceSetup } from '../core/slice.ts';
+import type { Plate } from '../orca/plates.ts';
 
 export * from './auth-schema.ts';
 
@@ -68,6 +69,18 @@ export const calibrations = sqliteTable(
   },
   (table) => [index('calibrations_filament').on(table.filament)],
 );
+
+export const printers = sqliteTable('printers', {
+  /** Keeps the order in which they were added. */
+  position: integer().primaryKey({ autoIncrement: true }),
+  name: text().notNull().unique(),
+  /** Address in the home network. Agents neither see nor change it. */
+  host: text().notNull(),
+  /** The machine profile that describes this printer. */
+  profile: text().notNull(),
+  /** The build plate that is on the printer. */
+  plate: text().$type<Plate>().notNull(),
+});
 
 /** Who may use the server besides the owner. */
 export const agents = sqliteTable('agents', {

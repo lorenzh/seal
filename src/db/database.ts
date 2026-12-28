@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { type BunSQLiteDatabase, drizzle } from 'drizzle-orm/bun-sqlite';
 import { migrate } from 'drizzle-orm/bun-sqlite/migrator';
-import { importFiles } from './import-files.ts';
+import { importFiles, importPrinters } from './import-files.ts';
 import * as schema from './schema.ts';
 
 export type Db = BunSQLiteDatabase<typeof schema>;
@@ -22,6 +22,7 @@ export async function openDatabase(dataDir: string): Promise<Db> {
   const db = drizzle({ client, schema });
   migrate(db, { migrationsFolder: join(import.meta.dir, 'migrations') });
   await importFiles(db, dataDir);
+  await importPrinters(db, dataDir);
   return db;
 }
 

@@ -24,7 +24,7 @@ const PHOTO_LIMIT = 6;
 export type CalibrationRequest = {
   filament: string;
   test: CalibrationTest;
-  /** Name from printers.json. */
+  /** The name of the printer at that time. */
   printer: string;
   process: string;
 };

@@ -1,10 +1,42 @@
-import { readdir } from 'node:fs/promises';
+import { readdir, rename } from 'node:fs/promises';
 import { join } from 'node:path';
+import { z } from 'zod';
 import type { Calibration } from '../core/calibrations.ts';
 import type { Job } from '../core/jobs.ts';
 import type { Spool } from '../core/spools.ts';
+import { PLATES } from '../orca/plates.ts';
 import type { Db } from './database.ts';
-import { calibrations, jobs, spoolPrints, spools } from './schema.ts';
+import { calibrations, jobs, printers, spoolPrints, spools } from './schema.ts';
+
+const oldPrinter = z.strictObject({
+  name: z.string().min(1),
+  host: z.string().regex(/^[\w.-]+$/),
+  profile: z.string().min(1),
+  plate: z.enum(PLATES),
+});
+
+/**
+ * Takes over `printers.json`, which held the printers before they were in the database. The file gets
+ * another name after that. Otherwise the printers would come back after the owner removed the last one.
+ */
+export async function importPrinters(db: Db, dataDir: string): Promise<void> {
+  const file = join(dataDir, 'printers.json');
+  if (!(await Bun.file(file).exists())) return;
+  if (db.select().from(printers).limit(1).get()) {
+    console.warn('printers.json is not read any more. Add printers in the web interface');
+    return;
+  }
+  let old: z.infer<typeof oldPrinter>[];
+  try {
+    old = z.array(oldPrinter).parse(await Bun.file(file).json());
+  } catch (error) {
+    const reason = error instanceof z.ZodError ? z.prettifyError(error) : String(error);
+    throw new Error(`printers.json in the data volume is not valid:\n${reason}`);
+  }
+  if (old.length) db.insert(printers).values(old).run();
+  await rename(file, `${file}.imported`);
+  console.log(`Moved ${old.length} printers into the database`);
+}
 
 /**
  * Takes over the JSON files that held spools, jobs and calibrations before there was a database. Only

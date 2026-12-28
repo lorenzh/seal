@@ -32,7 +32,7 @@ export class PrinterError extends Error {
   override name = 'PrinterError';
 }
 
-export type Printer = Pick<CrealityPrinter, 'status' | 'photo' | 'print'>;
+export type Printer = Pick<CrealityPrinter, 'status' | 'identify' | 'photo' | 'print'>;
 
 type Timing = { replyMs: number; startMs: number; pollMs: number };
 
@@ -48,6 +48,12 @@ export class CrealityPrinter {
     return this.converse(undefined, (seen) =>
       'state' in seen && 'deviceState' in seen ? readStatus(seen) : undefined,
     );
+  }
+
+  /** The status of a printer that is known to be one this class can print on. Only listens too. */
+  async identify(): Promise<PrinterStatus> {
+    await this.checkModel();
+    return this.status();
   }
 
   /** What the camera sees now, as JPEG. */
@@ -85,9 +91,11 @@ export class CrealityPrinter {
 
   private async checkModel(): Promise<void> {
     const response = await this.request('/info');
-    const { model } = (await response.json()) as { model?: string };
-    if (model !== KE_MODEL) {
-      throw new PrinterError(`This is a printer of model ${model}, not an Ender-3 V3 KE`);
+    // Any device can be at an address that someone typed.
+    const info = (await response.json().catch(() => undefined)) as { model?: string } | undefined;
+    if (info?.model !== KE_MODEL) {
+      const found = info?.model ? `a printer of model ${info.model}` : 'another device';
+      throw new PrinterError(`This is ${found}, not an Ender-3 V3 KE`);
     }
   }
 

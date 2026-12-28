@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PrintPlan, StartedPrint } from '../src/core/prints.ts';
-import { jobs } from '../src/db/schema.ts';
+import { jobs, printers } from '../src/db/schema.ts';
 import type { SystemProfileIndex } from '../src/orca/system-profiles.ts';
 import { readStatus } from '../src/printer/creality.ts';
 import { connect } from './client.ts';
@@ -47,8 +47,8 @@ let printer: FakePrinter;
 let server: Awaited<ReturnType<typeof connect>>;
 let spoolId: string;
 
-const writePrinters = (...printers: object[]) =>
-  Bun.write(join(dir, 'data/printers.json'), JSON.stringify(printers));
+const changePrinter = (changes: Partial<typeof printers.$inferInsert>) =>
+  server.core.db.update(printers).set(changes).run();
 const startPrint = (changes: object = {}) =>
   server.print({ jobId: JOB_ID, printer: 'Ender', spoolId, ...changes }) as Promise<PrintPlan>;
 const finishPrint = async (confirmationCode: string) =>
@@ -63,7 +63,7 @@ beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'print-test-'));
   printer = new FakePrinter();
   await Bun.write(join(dir, 'orca/system-profiles.json'), JSON.stringify(INDEX));
-  await writePrinters(PRINTER);
+  await Bun.write(join(dir, 'data/printers.json'), JSON.stringify([PRINTER]));
   await Bun.write(join(dir, 'data/jobs', JOB_ID, 'My part ü.gcode'), 'G28\n');
   server = await connect(join(dir, 'orca'), join(dir, 'data'), () => printer.connect());
   server.core.db.insert(jobs).values(JOB).run();
@@ -153,12 +153,8 @@ test.each([
     () => server.core.db.update(jobs).set({ status: 'failed' }).run(),
     'it is failed',
   ],
-  ['the job is for another printer', () => writePrinters({ ...PRINTER, profile: 'K1' }), 'not for'],
-  [
-    'the plate was changed',
-    () => writePrinters({ ...PRINTER, plate: 'Cool Plate' }),
-    'has the Cool Plate',
-  ],
+  ['the job is for another printer', () => changePrinter({ profile: 'K1' }), 'not for'],
+  ['the plate was changed', () => changePrinter({ plate: 'Cool Plate' }), 'has the Cool Plate'],
   [
     'the spool holds another filament',
     () => server.call('save_spool', { id: spoolId, filamentProfile: 'PETG' }),
@@ -198,11 +194,9 @@ test('refuses to upload to an unknown printer model', async () => {
   expect(printerTouched()).toBe(false);
 });
 
-test('shows a printer that is off, and explains a broken printers.json', async () => {
+test('shows a printer that is off', async () => {
   printer.stop();
   expect(await server.call('list_printers', {})).toMatchObject([{ online: false }]);
-  await writePrinters({ ...PRINTER, plate: 'Glass' });
-  await expect(server.call('list_printers', {})).rejects.toThrow('printers.json');
 });
 
 test('corrects a spool without losing the rest of it', async () => {

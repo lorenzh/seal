@@ -78,22 +78,12 @@ access in its sandbox.
 
 ## Add a printer
 
-Only the Ender-3 V3 KE with its stock firmware works so far. Give it a fixed address in the router and
-list it in `data/printers.json`. Changes work without a restart.
+Only the Ender-3 V3 KE with its stock firmware works so far. Give it a fixed address in the router, then
+choose "Add printer" on the Printers page. "Test connection" looks whether the right kind of printer
+answers there. Only you can add, change and remove printers, and agents do not see their addresses.
 
-```json
-[
-  {
-    "name": "Ender",
-    "host": "192.0.2.20",
-    "profile": "Creality Ender-3 V3 KE 0.4 nozzle",
-    "plate": "Textured PEI Plate"
-  }
-]
-```
-
-`plate` is the build plate that is on the printer now. Slicing uses it by default, and a job for another
-plate does not print. Change it here or on the printer page when you change the plate.
+The build plate is the one that is on the printer now. Slicing uses it by default, and a job for another
+plate does not print. Change it on the Printers page when you change the plate.
 
 ## Print
 
@@ -122,9 +112,8 @@ Everything lives in `data/`. Back up this folder.
 | --- | --- |
 | `data/profiles/` | User profiles as a Git repository. `git log` shows every change and its reason |
 | `data/models/` | Uploaded STL files |
-| `data/slicer.db` | SQLite database with spools, jobs, calibrations, the login and the activity log. Keep it private |
+| `data/slicer.db` | SQLite database with printers, spools, jobs, calibrations, the login and the activity log. Keep it private |
 | `data/jobs/` | One folder per job, with its G-code |
-| `data/printers.json` | Printers and their addresses. You write this file, the server only changes `plate` |
 | `data/calibrations/` | One folder per calibration, with its photos |
 | `data/auth-secret` | Protects the login in the database. Keep it private |
 | `data/push-keys.json` | Signs notifications. Without it every device has to turn them on again. Keep it private |
@@ -132,3 +121,6 @@ Everything lives in `data/`. Back up this folder.
 To bring profiles from desktop Orca, copy the JSON files from `user/default/` in its configuration
 folder to `machine/`, `process/` and `filament/` in `data/profiles/`, then restart the server. It
 commits them. Nothing deletes old models and jobs yet.
+
+Older versions kept the printers in `data/printers.json`. The server takes that file over when it starts, and
+renames it to `printers.json.imported`.

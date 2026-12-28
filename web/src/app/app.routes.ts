@@ -17,6 +17,16 @@ export const routes: Routes = [
     loadComponent: () => import('./printer/printer-page').then((m) => m.PrinterPage),
   },
   {
+    path: 'printer/new',
+    title: 'New printer · slicer',
+    loadComponent: () => import('./printer/printer-form').then((m) => m.PrinterForm),
+  },
+  {
+    path: 'printer/:name/edit',
+    title: 'Printer · slicer',
+    loadComponent: () => import('./printer/printer-form').then((m) => m.PrinterForm),
+  },
+  {
     path: 'spools',
     title: 'Spools · slicer',
     loadComponent: () => import('./spools/spools-page').then((m) => m.SpoolsPage),

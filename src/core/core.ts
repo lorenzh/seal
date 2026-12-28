@@ -40,7 +40,7 @@ export async function openCore(
 
   const models = new Models(join(dataDir, 'models'));
   const profiles = new Profiles(orcaHome, repository, system, audit);
-  const printers = new Printers(join(dataDir, 'printers.json'), openPrinter, audit);
+  const printers = new Printers(db, profiles, openPrinter, audit);
   const spools = new Spools(db, profiles, audit);
   const jobs = new Jobs(
     db,

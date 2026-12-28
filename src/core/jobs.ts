@@ -64,7 +64,9 @@ export class Jobs {
   async start({ plate: chosenPlate, ...choice }: SliceChoice, setup?: SliceSetup): Promise<Job> {
     const plate = chosenPlate ?? (await this.printers.plateFor(choice.printer));
     if (!plate) {
-      throw new RequestError(`Name the build plate, "${choice.printer}" has none in printers.json`);
+      throw new RequestError(
+        `Name the build plate, no printer with "${choice.printer}" tells which one it has`,
+      );
     }
     const request: JobRequest = { ...choice, plate };
     const modelFile = await this.models.file(request.modelId);

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -12,16 +13,7 @@ import { Daylight } from '../sky/daylight';
 import { clock, duration, modelTitle } from '../ui/format';
 import { printer3d } from '../ui/printer-icon';
 import { PrinterCamera } from './printer-camera';
-
-const STATES = {
-  idle: 'Ready',
-  printing: 'Printing',
-  finished: 'Finished',
-  failed: 'Failed',
-  stopped: 'Stopped',
-  paused: 'Paused',
-  unknown: 'Unknown state',
-};
+import { STATES } from './states';
 
 @Component({
   selector: 'app-printer-page',
@@ -34,6 +26,7 @@ const STATES = {
     HlmProgress,
     HlmProgressIndicator,
     NgIcon,
+    NgTemplateOutlet,
     PrinterCamera,
     RouterLink,
   ],
@@ -42,6 +35,16 @@ const STATES = {
   // Every printer is a sheet of its own on the sky, like the panes of the app.
   template: `
     <h1 class="sr-only">Printers</h1>
+    <ng-template #edit let-name>
+      <a
+        hlmBtn
+        variant="ghost"
+        class="-mr-3 min-h-11 flex-none text-blue lg:min-h-9"
+        [attr.aria-label]="'Edit printer ' + name"
+        [routerLink]="['/printer', name, 'edit']"
+        >Edit printer</a
+      >
+    </ng-template>
     <div class="grid grid-cols-[repeat(auto-fit,minmax(min(21rem,100%),1fr))] items-start gap-3 lg:gap-2">
       @for (printer of printers(); track printer.name) {
         <section
@@ -143,7 +146,10 @@ const STATES = {
               }
             </dl>
             <div class="grid gap-1.5 border-t px-4 pt-3 pb-4">
-              <label hlmLabel [for]="'plate-' + $index">Build plate on the printer</label>
+              <div class="flex items-center justify-between gap-3">
+                <label hlmLabel [for]="'plate-' + $index">Build plate on the printer</label>
+                <ng-container [ngTemplateOutlet]="edit" [ngTemplateOutletContext]="{ $implicit: printer.name }" />
+              </div>
               <hlm-native-select [selectId]="'plate-' + $index" [value]="printer.plate" (valueChange)="changePlate(printer.name, $any($event))">
                 @for (plate of plates; track plate) {
                   <option hlmNativeSelectOption [value]="plate" [selected]="plate === printer.plate">{{ plate }}</option>
@@ -151,14 +157,22 @@ const STATES = {
               </hlm-native-select>
             </div>
           } @else {
-            <p class="px-4 pb-4 text-muted-foreground">Is it switched on?</p>
+            <div class="flex items-center justify-between gap-3 px-4 pb-3">
+              <p class="text-muted-foreground">Is it switched on?</p>
+              <ng-container [ngTemplateOutlet]="edit" [ngTemplateOutletContext]="{ $implicit: printer.name }" />
+            </div>
           }
         </section>
       } @empty {
         <p class="rounded-2xl bg-background p-8 text-center text-muted-foreground">
-          List your printer in data/printers.json.
+          {{ known() ? 'Add your printer to print from here.' : 'Loading' }}
         </p>
       }
+    </div>
+    <div class="flex justify-center py-4">
+      <a hlmBtn variant="outline" class="h-auto min-h-11 max-w-full whitespace-normal lg:min-h-9" routerLink="/printer/new">
+        Add printer
+      </a>
     </div>
   `,
 })
@@ -166,6 +180,7 @@ export class PrinterPage {
   private readonly slicer = inject(Slicer);
   private readonly daylight = inject(Daylight);
   protected readonly plates = PLATES;
+  protected readonly known = this.slicer.printers.known;
   /** Printers whose camera is on. None at first, because pictures take a lot of data. */
   private readonly watched = signal<ReadonlySet<string>>(new Set());
 

@@ -74,12 +74,12 @@ Each one is useful by itself.
    downloaded the G-code.
 3. **Spools and printing.** Spool tools, printer state and `start_print`.
    Done when a confirmed test print starts and the used filament is subtracted.
-   **Built** and tested against a simulated printer. Reading the state works on the real one. Open: the
-   test print. See [printing](printing.md).
+   **Done.** The first real print started from the server, ran without an error, and its filament was
+   subtracted once. See [printing](printing.md).
 4. **Web interface.** Jobs, G-code preview, profiles and spools on the same core.
    Done when a phone can upload, slice, preview and print.
-   **Built** and tested in a browser against real slicing and a simulated printer. Open: the test print
-   from milestone 3. See [web](web.md).
+   **Built** and tested in a browser against real slicing and a simulated printer. Open: a print started
+   from the phone. See [web](web.md).
 5. **Guided calibration.** For each filament profile, the web interface leads through the calibration
    prints. The user uploads a photo of each result, and the value found is saved to the profile with a
    reason.

@@ -11,7 +11,7 @@ function firstField(form: string): string {
 
 /**
  * Stands in for an Ender-3 V3 KE. The status was recorded from a real one while it printed. The
- * upload and file list behave as seen on the real one. The start follows Orca's CrealityPrint.cpp.
+ * upload and file list behave as seen on the real one. The start does too.
  */
 export class FakePrinter {
   readonly commands: Record<string, unknown>[] = [];

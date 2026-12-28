@@ -12,7 +12,7 @@ a recording of our own printer.
 | Read the state | Connect to `ws://<host>:9999/`. It sends everything once, then only changes | Yes, firmware 1.1.0.17 |
 | Upload | `POST /upload/<name>` with the form field `file` and no other | Yes |
 | Check the upload | `{"method":"get","params":{"reqGcodeFile":1}}` lists names and sizes | Yes |
-| Start | `{"method":"set","params":{"opGcodeFile":"printprt:/usr/data/printer_data/gcodes/<name>"}}` | No |
+| Start | `{"method":"set","params":{"opGcodeFile":"printprt:/usr/data/printer_data/gcodes/<name>"}}` | Yes |
 
 - `get` reads and `set` changes something. Reading the state sends neither.
 - Orca also sends an empty field `path` with the upload. The KE then writes the form headers of `file`
@@ -23,7 +23,9 @@ a recording of our own printer.
   the user has to look at the printer.
 - `state` is 0 idle, 1 printing, 2 finished, 3 failed, 4 stopped, 5 paused. It can be idle for a moment
   during a job, so `deviceState` must be 0 too.
+- Before a print the printer heats and prepares for about 9 minutes with its own temperatures. The state
+  is already 1 then, with 0 layers.
 - Some numbers arrive as strings.
 
-`test/fake-printer.ts` answers with the recorded state. Its upload and list behave as the
-real printer did. Its start only follows the sources above.
+`test/fake-printer.ts` answers with the recorded state. Its upload, list and start behave as
+the real printer did.

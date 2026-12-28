@@ -4,7 +4,7 @@ One OrcaSlicer for every computer at home. The server runs in a single container
 printer, process and filament profiles in one place. Coding agents use it over MCP, people in the browser.
 
 **Status:** milestone 5 of [the plan](docs/plan.md). Upload an STL, slice it, look at its layers, manage
-profiles and spools, calibrate a filament, and print, over MCP or in the web interface. Printing is tested against a simulated printer only, not yet on a real one.
+profiles and spools, calibrate a filament, and print, over MCP or in the web interface.
 
 - Agents (Claude Code, Codex) do everything through MCP, people in the web interface.
 - Profiles change only through the server. Every change is a Git commit in the data volume.

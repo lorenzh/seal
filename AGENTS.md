@@ -8,7 +8,7 @@ Read [docs/plan.md](docs/plan.md) before the first change: it holds the design, 
 
 Milestone 5 is built: upload, slicing, profiles, spools, printing and guided calibration over MCP and in
 the web interface.
-No real print has been started yet. Read [docs/slicing.md](docs/slicing.md) before changing how Orca is
+Printing works on a real Ender-3 V3 KE. Read [docs/slicing.md](docs/slicing.md) before changing how Orca is
 called, [docs/printing.md](docs/printing.md) before changing how the printer is called,
 [docs/calibration.md](docs/calibration.md) before changing the calibration prints, and
 [docs/web.md](docs/web.md) before changing the web interface.

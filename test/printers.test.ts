@@ -19,6 +19,7 @@ test('a printer that is off does not hold up the others after the first look', a
   let answer = Promise.withResolvers<ReturnType<typeof readStatus>>();
   const printers = new Printers(file, (host) => ({
     status: () => (host === 'on' ? Promise.resolve(readStatus(recorded)) : answer.promise),
+    photo: () => Promise.reject(new Error('Not in this test')),
     print: () => Promise.reject(new Error('Not in this test')),
   }));
   const online = async () => (await printers.list()).map((printer) => printer.online);

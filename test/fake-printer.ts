@@ -21,13 +21,21 @@ export class FakePrinter {
     ...{ state: 2, deviceState: 0, printProgress: 100, printLeftTime: 0 },
   };
   model = 'F005';
+  /** What the camera sends. Without one it does not answer. */
+  photo: Uint8Array<ArrayBuffer> | undefined = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+  photosTaken = 0;
   /** What goes wrong. */
   fault: 'none' | 'ignores start' | 'loses upload' | 'busy after upload' = 'none';
 
   private readonly http = Bun.serve({
     port: 0,
     fetch: async (request) => {
-      const { pathname } = new URL(request.url);
+      const { pathname, search } = new URL(request.url);
+      // The real camera has a port of its own.
+      if (search === '?action=snapshot' && this.photo) {
+        this.photosTaken++;
+        return new Response(this.photo, { headers: { 'Content-Type': 'image/jpeg' } });
+      }
       if (pathname === '/info') return Response.json({ mac: '000000000000', model: this.model });
       if (request.method !== 'POST' || !pathname.startsWith('/upload/')) {
         return new Response(null, { status: 404 });
@@ -60,7 +68,11 @@ export class FakePrinter {
   connect(): CrealityPrinter {
     return new CrealityPrinter(
       'localhost',
-      { http: this.http.port ?? 0, webSocket: this.webSocket.port ?? 0 },
+      {
+        http: this.http.port ?? 0,
+        webSocket: this.webSocket.port ?? 0,
+        camera: this.http.port ?? 0,
+      },
       { replyMs: 500, startMs: 300, pollMs: 20 },
     );
   }

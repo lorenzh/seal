@@ -122,6 +122,25 @@ user accepts the value in the web interface.`,
   );
 
   server.registerTool(
+    'get_camera_photo',
+    {
+      description:
+        'Shows what the camera of a printer sees now, to check on a print. Works for printers with "camera": true. The picture can be grey and overexposed, so say when you are not sure about what you see.',
+      inputSchema: z.object({ printer: z.string().describe('Name from list_printers') }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ printer }) => {
+      let photo: Uint8Array = new Uint8Array();
+      const described = await answer(async () => {
+        photo = await core.printers.photo(printer);
+        return { printer, takenAt: new Date().toISOString() };
+      });
+      if ('isError' in described) return described;
+      return { content: [...described.content, jpeg(photo)] };
+    },
+  );
+
+  server.registerTool(
     'list_spools',
     {
       description: 'Lists the filament spools with their filament profile and remaining weight.',
@@ -217,11 +236,9 @@ user accepts the value in the web interface.`,
       if ('isError' in described) return described;
       const { photos } = await core.calibrations.get(id);
       const images = await Promise.all(
-        photos.map(async (name) => ({
-          type: 'image' as const,
-          data: (await Bun.file(await core.calibrations.photoFile(id, name)).bytes()).toBase64(),
-          mimeType: 'image/jpeg',
-        })),
+        photos.map(async (name) =>
+          jpeg(await Bun.file(await core.calibrations.photoFile(id, name)).bytes()),
+        ),
       );
       return { content: [...described.content, ...images] };
     },
@@ -244,6 +261,10 @@ user accepts the value in the web interface.`,
   );
 
   return server;
+}
+
+function jpeg(photo: Uint8Array) {
+  return { type: 'image' as const, data: photo.toBase64(), mimeType: 'image/jpeg' };
 }
 
 function describeJob(job: Job, url: string) {

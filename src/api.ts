@@ -58,6 +58,14 @@ const ROUTES: Route[] = [
     await core.printers.changePlate(id, plate);
     return { plate };
   }),
+  route(
+    'GET',
+    '/printers/:id/photo',
+    async ({ core, id }) =>
+      new Response(await core.printers.photo(id), {
+        headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' },
+      }),
+  ),
 
   route('GET', '/jobs', ({ core }) => core.jobs.list()),
   route('GET', '/jobs/:id', ({ core, id }) => core.jobs.get(id)),

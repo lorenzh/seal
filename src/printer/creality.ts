@@ -16,6 +16,7 @@ export type PrinterStatus = {
   state: (typeof STATES)[number] | 'unknown';
   /** Whether a new print can start. It does not know if the bed is empty. */
   ready: boolean;
+  camera: boolean;
   errorCode: number;
   file: string;
   progressPercent: number;
@@ -31,14 +32,14 @@ export class PrinterError extends Error {
   override name = 'PrinterError';
 }
 
-export type Printer = Pick<CrealityPrinter, 'status' | 'print'>;
+export type Printer = Pick<CrealityPrinter, 'status' | 'photo' | 'print'>;
 
 type Timing = { replyMs: number; startMs: number; pollMs: number };
 
 export class CrealityPrinter {
   constructor(
     private readonly host: string,
-    private readonly ports = { http: 80, webSocket: 9999 },
+    private readonly ports = { http: 80, webSocket: 9999, camera: 8080 },
     private readonly timing: Timing = { replyMs: 5_000, startMs: 30_000, pollMs: 1_000 },
   ) {}
 
@@ -47,6 +48,16 @@ export class CrealityPrinter {
     return this.converse(undefined, (seen) =>
       'state' in seen && 'deviceState' in seen ? readStatus(seen) : undefined,
     );
+  }
+
+  /** What the camera sees now, as JPEG. */
+  async photo(): Promise<Uint8Array<ArrayBuffer>> {
+    const response = await this.request('/?action=snapshot', {}, undefined, this.ports.camera);
+    const photo = new Uint8Array(await response.arrayBuffer().catch(() => new ArrayBuffer()));
+    if (photo[0] !== 0xff || photo[1] !== 0xd8) {
+      throw new PrinterError('The camera did not send a picture');
+    }
+    return photo;
   }
 
   /** Uploads G-code and starts it. Returns once the printer reports that it prints this file. */
@@ -106,9 +117,14 @@ export class CrealityPrinter {
     throw new PrinterError('The printer does not list the uploaded file. Nothing was started');
   }
 
-  private async request(path: string, init: RequestInit = {}, timeoutMs = this.timing.replyMs) {
+  private async request(
+    path: string,
+    init: RequestInit = {},
+    timeoutMs = this.timing.replyMs,
+    port = this.ports.http,
+  ) {
     try {
-      const response = await fetch(`http://${this.host}:${this.ports.http}${path}`, {
+      const response = await fetch(`http://${this.host}:${port}${path}`, {
         ...init,
         signal: AbortSignal.timeout(timeoutMs),
       });
@@ -178,6 +194,7 @@ export function readStatus(raw: Record<string, unknown>): PrinterStatus {
       raw.deviceState === 0 &&
       errorCode === 0 &&
       number('repoPlrStatus') === 0,
+    camera: raw.video === 1,
     errorCode,
     file: basename(String(raw.printFileName ?? '')),
     progressPercent: number('printProgress'),

@@ -75,6 +75,32 @@ test('changes the plate of one printer and never shows or moves its address', as
   expect(JSON.stringify(body)).not.toContain('192.0.2.1');
 });
 
+test('shows the camera to the page and to agents, once for all who watch', async () => {
+  const look = () => server.request('/api/printers/My%20Ender/photo');
+  const [first, second] = await Promise.all([look(), look()]);
+  expect(first.headers.get('Content-Type')).toBe('image/jpeg');
+  expect(await first.bytes()).toEqual(printer.photo as Uint8Array<ArrayBuffer>);
+  expect(await second.bytes()).toEqual(printer.photo as Uint8Array<ArrayBuffer>);
+  expect(printer.photosTaken).toBe(1);
+
+  await Bun.sleep(200);
+  const ask = (name: string) =>
+    server.client.callTool({ name: 'get_camera_photo', arguments: { printer: name } });
+  const { content } = await ask('My Ender');
+  expect(content[1]).toMatchObject({ type: 'image', data: '/9j/4AECAw==', mimeType: 'image/jpeg' });
+  expect(printer.photosTaken).toBe(2);
+  expect((await ask('Nobody')).isError).toBe(true);
+  expect(printer.commands).toEqual([]);
+
+  await Bun.sleep(200);
+  printer.photo = new TextEncoder().encode('<html>');
+  expect((await look()).status).toBe(502);
+  await Bun.sleep(200);
+  printer.photo = undefined;
+  expect((await look()).status).toBe(502);
+  expect((await ask('My Ender')).isError).toBe(true);
+});
+
 test('adds and corrects spools', async () => {
   const { body: white } = await server.api('POST', '/spools', SPOOL);
   await server.api('POST', '/spools', { ...SPOOL, name: 'Black' });

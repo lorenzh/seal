@@ -55,6 +55,7 @@ an agent and the web interface always get the same answer.
 | `start_print` | Send a finished job to the printer and start it |
 | `start_calibration` | Slice a calibration print for a filament profile |
 | `list_calibrations` | Show the calibrations of a filament profile |
+| `get_camera_photo` | Show what the camera of a printer sees |
 | `get_calibration` | Read one calibration with its photos |
 | `suggest_calibration` | Suggest a value for the user to confirm |
 

@@ -22,11 +22,17 @@ export type PrinterOverview = Omit<PrinterConfig, 'host'> &
 /** How long a status stays good enough to show. Every reading opens a connection to the printer. */
 const STATUS_MS = 5_000;
 
+/** Everyone who watches gets the same picture, so that more viewers are no more work for the printer. */
+const PHOTO_MS = 150;
+
+type Photo = { photo: Promise<Uint8Array<ArrayBuffer>>; doneAt: number };
+
 type Reading = { at: number; shown: Promise<PrinterStatus>; failed: boolean };
 
 /** The printers listed in `printers.json` in the data volume. */
 export class Printers {
   private readonly readings = new Map<string, Reading>();
+  private readonly photos = new Map<string, Photo>();
 
   constructor(
     private readonly file: string,
@@ -65,6 +71,21 @@ export class Printers {
     );
     this.readings.set(host, reading);
     return reading.shown;
+  }
+
+  /** What the camera of a printer sees now, as JPEG. */
+  async photo(name: string): Promise<Uint8Array<ArrayBuffer>> {
+    const { host, connection } = await this.get(name);
+    const last = this.photos.get(host);
+    if (last && Date.now() - last.doneAt < PHOTO_MS) return last.photo;
+    // Until it is there, `doneAt` lies in the future and everyone waits for the same one.
+    const taken: Photo = { photo: connection.photo(), doneAt: Infinity };
+    this.photos.set(host, taken);
+    const done = () => {
+      taken.doneAt = Date.now();
+    };
+    taken.photo.then(done, done);
+    return taken.photo;
   }
 
   async get(name: string): Promise<PrinterConfig & { connection: Printer }> {

@@ -10,6 +10,7 @@ a recording of our own printer.
 | --- | --- | --- |
 | Check the model | `GET /info` returns `"model":"F005"` | Yes |
 | Read the state | Connect to `ws://<host>:9999/`. It sends everything once, then only changes | Yes, firmware 1.1.0.17 |
+| Camera | `GET http://<host>:8080/?action=snapshot` returns a JPEG of 1920 x 1080 | Yes |
 | Upload | `POST /upload/<name>` with the form field `file` and no other | Yes |
 | Check the upload | `{"method":"get","params":{"reqGcodeFile":1}}` lists names and sizes | Yes |
 | Start | `{"method":"set","params":{"opGcodeFile":"printprt:/usr/data/printer_data/gcodes/<name>"}}` | Yes |
@@ -25,6 +26,9 @@ a recording of our own printer.
   during a job, so `deviceState` must be 0 too.
 - Before a print the printer heats and prepares for about 9 minutes with its own temperatures. The state
   is already 1 then, with 0 layers.
+- `video` is 1 in the status of our printer with a camera. We assume it is 0 without one. The camera also
+  has a stream (`/?action=stream`), but it takes about 15 Mbit/s for each viewer. We ask for single
+  pictures instead and share them between all who watch.
 - Some numbers arrive as strings.
 
 `test/fake-printer.ts` answers with the recorded state. Its upload, list and start behave as

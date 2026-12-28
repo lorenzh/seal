@@ -8,6 +8,7 @@ import { Slicer, showError } from '../api/slicer';
 import { PLATES, type Plate, type Printer } from '../api/types';
 import { Daylight } from '../sky/daylight';
 import { clock, duration, modelTitle } from '../ui/format';
+import { PrinterCamera } from './printer-camera';
 
 const STATES = {
   idle: 'Ready',
@@ -29,6 +30,7 @@ const STATES = {
     HlmProgress,
     HlmProgressIndicator,
     NgIcon,
+    PrinterCamera,
   ],
   providers: [provideIcons({ lucidePrinter })],
   host: { class: 'scroll-area bg-muted' },
@@ -72,6 +74,9 @@ const STATES = {
               <p role="alert" class="px-4 pb-3 text-destructive">
                 The printer reports error {{ status.errorCode }}. Look at its display.
               </p>
+            }
+            @if (status.camera) {
+              <app-printer-camera class="mb-4" [printer]="printer.name" />
             }
             @if (printer.active) {
               <div class="grid grid-cols-[minmax(0,1fr)] gap-2.5 px-4 pb-4">

@@ -11,6 +11,7 @@ export type Plate = (typeof PLATES)[number];
 export type PrinterStatus = {
   state: 'idle' | 'printing' | 'finished' | 'failed' | 'stopped' | 'paused' | 'unknown';
   ready: boolean;
+  camera: boolean;
   errorCode: number;
   file: string;
   progressPercent: number;

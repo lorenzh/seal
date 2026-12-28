@@ -70,7 +70,8 @@ afterEach(async () => {
 
 test('reads the status of a working printer', () => {
   expect(readStatus(recorded)).toEqual({
-    ...{ state: 'printing', ready: false, errorCode: 0, file: 'part.gcode' },
+    ...{ state: 'printing', ready: false, camera: true, errorCode: 0 },
+    file: 'part.gcode',
     ...{ progressPercent: 74, layer: 35, totalLayers: 134, secondsLeft: 10656 },
     nozzle: { temperature: 210.17, target: 210 },
     bed: { temperature: 59.99, target: 60 },

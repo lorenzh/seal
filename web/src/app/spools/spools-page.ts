@@ -12,6 +12,7 @@ import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-
 import { Slicer } from '../api/slicer';
 import { ColorDot } from '../ui/color-dot';
 import { grams, shortName } from '../ui/format';
+import { save, saved } from '../ui/saved';
 import {
   COLORS,
   type ColorName,
@@ -172,13 +173,7 @@ export class SpoolsPage {
   });
 
   constructor() {
-    effect(() => {
-      try {
-        localStorage.setItem(SORT_KEY, this.sort());
-      } catch {
-        // Private windows may not store anything. The order then lasts as long as the page.
-      }
-    });
+    effect(() => save(SORT_KEY, this.sort()));
   }
 
   protected toggle(color: ColorName): void {
@@ -189,11 +184,6 @@ export class SpoolsPage {
 }
 
 function savedSort(): Sort {
-  try {
-    const saved = localStorage.getItem(SORT_KEY) ?? '';
-    if (saved in SORTS) return saved as Sort;
-  } catch {
-    // See above.
-  }
-  return 'name';
+  const sort = saved(SORT_KEY) ?? '';
+  return sort in SORTS ? (sort as Sort) : 'name';
 }

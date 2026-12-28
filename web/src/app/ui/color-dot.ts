@@ -7,7 +7,7 @@ import { HEX_COLOR } from './format';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     'aria-hidden': 'true',
-    class: 'inline-block size-3.5 flex-none rounded-full border border-foreground/35',
+    class: 'inline-block size-5 flex-none rounded-full border border-foreground/35',
     '[style.background]': 'fill()',
   },
   template: '',

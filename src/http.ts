@@ -38,6 +38,12 @@ export function createFetchHandler(core: Core, publicUrl: string, webDir?: strin
           headers: { 'Content-Type': 'model/stl' },
         });
       }
+      const previewId = /^\/models\/([^/]+)\/preview\.png$/.exec(pathname)?.[1];
+      if (previewId && request.method === 'GET') {
+        return new Response(await core.models.preview(previewId), {
+          headers: { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=86400' },
+        });
+      }
       const jobId = /^\/jobs\/([^/]+)\/gcode$/.exec(pathname)?.[1];
       if (jobId && request.method === 'GET') {
         const file = await core.jobs.gcodeFile(jobId);

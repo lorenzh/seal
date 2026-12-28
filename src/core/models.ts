@@ -1,11 +1,14 @@
 import { mkdir, readdir, rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
+import { drawPreview } from './preview.ts';
 import { RequestError } from './request-error.ts';
 
 const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** Uploaded STL files, one directory per upload. */
 export class Models {
+  private readonly previews = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
+
   constructor(private readonly dir: string) {}
 
   async add(
@@ -40,5 +43,15 @@ export class Models {
     const files = ID.test(id) ? await readdir(join(this.dir, id)).catch(() => []) : [];
     if (!files[0]) throw new RequestError(`There is no model with the id "${id}". Upload it first`);
     return join(this.dir, id, files[0]);
+  }
+
+  /** A small PNG of the model in shades of grey. A model never changes, so it is drawn once. */
+  preview(id: string): Promise<Uint8Array<ArrayBuffer>> {
+    const known = this.previews.get(id);
+    if (known) return known;
+    const drawn = this.file(id).then(async (path) => drawPreview(await Bun.file(path).bytes()));
+    this.previews.set(id, drawn);
+    drawn.catch(() => this.previews.delete(id));
+    return drawn;
   }
 }

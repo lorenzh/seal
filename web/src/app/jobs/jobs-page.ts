@@ -3,11 +3,12 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { HlmButton } from '@spartan-ng/helm/button';
 import { Slicer, showError } from '../api/slicer';
 import type { Job, Spool } from '../api/types';
-import { ColorDot } from '../ui/color-dot';
 import { day, duration, grams, modelTitle, shortName } from '../ui/format';
+import { PartPreview } from '../ui/part-preview';
 
 type Row = {
   id: string;
+  modelId: string;
   title: string;
   time: string;
   detail: string;
@@ -18,7 +19,7 @@ type Row = {
 @Component({
   selector: 'app-jobs-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ColorDot, HlmButton, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [HlmButton, PartPreview, RouterLink, RouterLinkActive, RouterOutlet],
   host: { class: 'flex min-h-0 flex-1' },
   template: `
     <section class="pane w-full lg:w-68 lg:flex-none lg:border-r" [class.max-lg:hidden]="open()">
@@ -43,7 +44,11 @@ type Row = {
                   routerLinkActive
                   ariaCurrentWhenActive="page"
                 >
-                  <app-color-dot [color]="row.color" />
+                  <app-part-preview
+                    class="row-span-2"
+                    [modelId]="row.modelId"
+                    [color]="row.color"
+                  />
                   <span class="truncate font-medium">{{ row.title }}</span>
                   <span class="text-muted-foreground tabular-nums">{{ row.time }}</span>
                   <span
@@ -109,12 +114,13 @@ export class JobsPage {
 function describe(job: Job, spools: Spool[], printedAt: string | undefined): Row {
   const used = spools.find((spool) => spool.prints.some((print) => print.jobId === job.id));
   const fitting = spools.filter((spool) => spool.filamentProfile === job.request.filament);
-  // Two spools of the same filament can have different colours, so none is shown then.
-  const spool = used ?? (fitting.length === 1 ? fitting[0] : undefined);
+  // Spools of the same filament can have different colours, so none is shown then.
+  const colors = new Set(fitting.map((spool) => spool.color));
   const base = {
     id: job.id,
+    modelId: job.request.modelId,
     title: modelTitle(job.modelName),
-    color: spool?.color,
+    color: used?.color ?? (colors.size === 1 ? fitting[0]?.color : undefined),
     failed: job.status === 'failed',
   };
   if (job.status === 'failed') return { ...base, time: '', detail: `Failed: ${job.error}` };

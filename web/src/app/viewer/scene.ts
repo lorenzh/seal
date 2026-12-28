@@ -3,7 +3,6 @@ import {
   type BufferAttribute,
   BufferGeometry,
   Color,
-  DoubleSide,
   Float32BufferAttribute,
   Group,
   InstancedBufferAttribute,
@@ -82,7 +81,8 @@ export class PartScene {
     highlight: { value: new Color() },
     topStart: { value: 0 },
   };
-  private readonly bedMaterial = new MeshBasicMaterial({ side: DoubleSide });
+  /** Only drawn from above. From below, the grid alone leaves the underside of the part in view. */
+  private readonly bedMaterial = new MeshBasicMaterial();
   private readonly gridMaterial = new LineBasicMaterial();
   private readonly plate = new Group();
   private part?: Mesh<BufferGeometry, ShaderMaterial>;
@@ -94,7 +94,6 @@ export class PartScene {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.camera.up.set(0, 0, 1);
     this.controls = new OrbitControls(this.camera, canvas);
-    this.controls.maxPolarAngle = Math.PI * 0.55;
     this.controls.addEventListener('change', () => this.requestDraw());
     this.scene.add(this.plate);
     this.showPlate(220, 220);
@@ -205,8 +204,10 @@ export class PartScene {
     const plate = new Mesh(new PlaneGeometry(width, depth), this.bedMaterial);
     plate.position.set(width / 2, depth / 2, -0.4);
     const points: number[] = [];
-    for (let x = 0; x <= width; x += 20) points.push(x, 0, -0.2, x, depth, -0.2);
-    for (let y = 0; y <= depth; y += 20) points.push(0, y, -0.2, width, y, -0.2);
+    // Just above the underside of the part, so the lines do not cross it when seen from below.
+    const z = 0.05;
+    for (let x = 0; x <= width; x += 20) points.push(x, 0, z, x, depth, z);
+    for (let y = 0; y <= depth; y += 20) points.push(0, y, z, width, y, z);
     const grid = new BufferGeometry();
     grid.setAttribute('position', new Float32BufferAttribute(points, 3) as BufferAttribute);
     this.plate.add(plate, new LineSegments(grid, this.gridMaterial));

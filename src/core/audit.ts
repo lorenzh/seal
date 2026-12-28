@@ -7,6 +7,7 @@ export type AuditAction =
   | 'signed-in'
   | 'sign-in-failed'
   | 'password-chosen'
+  | 'password-changed'
   | 'two-factor-on'
   | 'two-factor-off'
   | 'passkey-added'

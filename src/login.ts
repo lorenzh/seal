@@ -128,6 +128,16 @@ export function createLogin({ core, owner, agents, push }: Login) {
         return json({ ...(await owner.security(origin)), agents: agents.list() });
       case 'GET /audit':
         return json(core.audit.list(new URL(request.url).searchParams.get('before') ?? undefined));
+      case 'POST /password': {
+        const input = await read(request, z.strictObject({ password, newPassword: password }));
+        const { cookies } = await owner.changePassword(
+          origin,
+          headers,
+          input.password,
+          input.newPassword,
+        );
+        return json({}, cookies);
+      }
       case 'POST /two-factor': {
         const input = await read(request, z.strictObject({ password }));
         return json(await owner.prepareTwoFactor(origin, headers, input.password));

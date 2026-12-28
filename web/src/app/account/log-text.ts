@@ -4,6 +4,7 @@ import type { LogEntry } from '../api/login';
 const DONE: Record<string, string> = {
   'signed-in': 'signed in',
   'password-chosen': 'chose the password',
+  'password-changed': 'changed the password',
   'two-factor-on': 'turned on two-factor sign-in',
   'two-factor-off': 'turned off two-factor sign-in',
   'passkey-added': 'added a passkey',

@@ -13,7 +13,7 @@ import { AgentsSection } from './agents-section';
 import { AppSection } from './app-section';
 import { type Question, QuestionForm, valuesOf } from './question-form';
 
-type Area = 'passkeys' | 'two-factor';
+type Area = 'password' | 'passkeys' | 'two-factor';
 
 /** How the owner signs in, and who else may use the server. */
 @Component({
@@ -29,6 +29,17 @@ type Area = 'passkeys' | 'two-factor';
     <div class="scroll-area">
       @if (security(); as security) {
         <div class="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] divide-y px-4">
+          <section class="grid grid-cols-[minmax(0,1fr)] gap-3 py-5" aria-labelledby="own-password">
+            <h2 id="own-password" class="text-lg tracking-tight">Password</h2>
+            @if (askedIn('password'); as asked) {
+              <app-question-form [question]="asked.question" (closed)="close($event)" />
+            } @else {
+              <button hlmBtn variant="outline" class="h-auto min-h-11 max-w-full justify-self-start whitespace-normal lg:min-h-9" (click)="changePassword()">
+                Change password
+              </button>
+            }
+          </section>
+
           <section class="grid grid-cols-[minmax(0,1fr)] gap-3 py-5" aria-labelledby="passkeys">
             <div class="grid grid-cols-[minmax(0,1fr)] gap-1">
               <h2 id="passkeys" class="text-lg tracking-tight">Passkeys</h2>
@@ -188,6 +199,18 @@ export class AccountPage {
   protected askedIn(area: Area) {
     const asked = this.asked();
     return asked?.area === area ? asked : undefined;
+  }
+
+  protected changePassword(): void {
+    this.ask('password', {
+      title: 'Change your password',
+      button: 'Change',
+      newPassword: true,
+      run: async ({ password, newPassword }) => {
+        await this.login.changePassword(password, newPassword);
+        toast.success('Password changed');
+      },
+    });
   }
 
   protected addPasskey(): void {

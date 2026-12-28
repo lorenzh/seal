@@ -181,6 +181,24 @@ export class Owner {
     }
   }
 
+  /** Signs out every other browser. Second factor, passkeys and agents stay. */
+  async changePassword(
+    origin: string,
+    headers: Headers,
+    password: string,
+    newPassword: string,
+  ): Promise<Cookies> {
+    await this.checkPassword(password);
+    checkLength(newPassword);
+    const answer = await this.auth(origin).api.changePassword({
+      body: { currentPassword: password, newPassword, revokeOtherSessions: true },
+      headers: cookiesOf(headers),
+      returnHeaders: true,
+    });
+    this.audit.add('password-changed', 'Other browsers were signed out');
+    return { cookies: answer.headers.getSetCookie() };
+  }
+
   async security(origin: string) {
     const found = this.db.select().from(user).get();
     const twoFactor = found?.twoFactorEnabled ?? false;

@@ -113,6 +113,10 @@ export class Login {
     return firstValueFrom(this.http.get<Security>('/api/security'));
   }
 
+  changePassword(password: string, newPassword: string): Promise<unknown> {
+    return this.post('/api/security/password', { password, newPassword });
+  }
+
   async addPasskey(password: string, name: string): Promise<void> {
     const optionsJSON = await this.post<PublicKeyCredentialCreationOptionsJSON>(
       '/api/security/passkeys/options',

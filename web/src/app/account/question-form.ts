@@ -21,11 +21,18 @@ export type Question = {
   button: string;
   /** Asks for the password once more, so that an open browser is not enough. */
   password?: boolean;
+  /** Asks for a new password too. */
+  newPassword?: boolean;
   /** Asks for a name too. */
   name?: { label: string; value: string };
   /** Asks whether an agent may print too. */
   mayPrint?: boolean;
-  run: (answer: { password: string; name: string; mayPrint: boolean }) => Promise<unknown>;
+  run: (answer: {
+    password: string;
+    newPassword: string;
+    name: string;
+    mayPrint: boolean;
+  }) => Promise<unknown>;
 };
 
 /** Asks a question right where the button was, and does it. */
@@ -75,6 +82,25 @@ export type Question = {
           />
         </div>
       }
+      @if (question().newPassword) {
+        <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
+          <label hlmLabel for="new-password">New password</label>
+          <input
+            hlmInput
+            id="new-password"
+            name="new-password"
+            type="password"
+            class="bg-background"
+            autocomplete="new-password"
+            minlength="12"
+            aria-describedby="new-password-rule"
+            required
+          />
+          <p id="new-password-rule" class="text-sm text-muted-foreground">
+            At least 12 characters. Your other browsers are signed out.
+          </p>
+        </div>
+      }
       @if (problem(); as text) {
         <p role="alert" class="text-destructive">{{ text }}</p>
       }
@@ -111,6 +137,7 @@ export class QuestionForm {
     try {
       await this.question().run({
         password: values('password'),
+        newPassword: values('new-password'),
         name: values('name'),
         mayPrint: this.mayPrint(),
       });

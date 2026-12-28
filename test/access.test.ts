@@ -179,6 +179,24 @@ test('signs in and out', async () => {
   expect((await signIn(PASSWORD)).signedIn).toBe(false);
 });
 
+test('changes the password, and signs out every other browser', async () => {
+  const { owner, secret } = await turnOnTwoFactor(PUBLIC_URL);
+  later(STEP_MS);
+  const other = (await signIn(PASSWORD, codeNow(secret), newBrowser(PUBLIC_URL))).browser;
+  const change = async (password: string, newPassword: string) =>
+    (await owner.json('POST', '/api/security/password', { password, newPassword })).status;
+  expect(await change('wrong', 'another password')).toBe(400);
+  expect(await change(PASSWORD, 'short')).toBe(400);
+  expect((await other.fetch('GET', '/api/spools')).status).toBe(200);
+
+  expect(await change(PASSWORD, 'another password')).toBe(200);
+  expect((await owner.fetch('GET', '/api/spools')).status).toBe(200);
+  expect((await other.fetch('GET', '/api/spools')).status).toBe(401);
+  expect((await signIn(PASSWORD)).status).toBe(400);
+  // The second factor stays.
+  expect((await signIn('another password')).body).toEqual({ state: 'code-needed' });
+});
+
 test('protects the cookie, and sends it only over HTTPS on an HTTPS address', async () => {
   await ownerAt();
   const cookieAt = async (origin: string) => {

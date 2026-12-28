@@ -83,7 +83,7 @@ const SORT_KEY = 'spools.sort';
           }
           <li>
             <a class="row" [routerLink]="['/spools', spool.id]" routerLinkActive ariaCurrentWhenActive="page">
-              <app-color-dot [color]="spool.color" />
+              <app-color-dot class="row-span-2" [color]="spool.color" />
               <span class="truncate font-medium">{{ spool.name }}</span>
               <span class="text-right tabular-nums">{{ spool.left }}</span>
               <span class="col-start-2 truncate text-sm text-muted-foreground">{{ spool.profile }}</span>

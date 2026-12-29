@@ -2,7 +2,7 @@ import type { Check } from '../api/types';
 import { rhythmOf } from '../settings/monitoring-page';
 import { verdictOf } from './verdict';
 
-const FINE = { loose: 0.1, tangle: 0.69, blob: 0.1, visible: 0.9 };
+const FINE = { loose: 0.1, tangle: 0.69, strand: 0.2, blob: 0.1, visible: 0.9 };
 const verdict = (check: Partial<Check>) =>
   verdictOf({ answers: FINE, problem: null, ...check } as Check, 0.7);
 

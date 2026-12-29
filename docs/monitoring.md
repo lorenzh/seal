@@ -10,8 +10,8 @@ help against that. They are separate on purpose, and both are off until the owne
 | Turned on | For each print again | In the settings, for all prints |
 | Code | `src/core/guard.ts` | `src/core/inspections.ts`, `src/vision/` |
 
-**Not tried on the real printer yet:** the emergency pause, and the stop after it. **Not tried with a real key yet:** the
-monitoring. Its request was compared with the public description of the API.
+**Not tried on the real printer yet:** the emergency pause, and the stop after it. The monitoring runs with a
+real key since 2026-12-29. It missed the one real problem of its first nine checks, see below.
 
 ## Emergency pause
 
@@ -32,8 +32,8 @@ monitoring. Its request was compared with the public description of the API.
 
 ## Print monitoring
 
-slicer takes three photos, four seconds apart, and asks four questions about them: did a part come off, are there loose
-strands, is there a lump at the nozzle, and can the part be seen at all. Every answer is a number from 0 to 1.
+slicer takes three photos, four seconds apart, and asks five questions about them: did a part come off, are there loose
+strands, does a single strand stick up, is there a lump at the nozzle, and can the part be seen at all. Every answer is a number from 0 to 1.
 
 - **How often** is up to the owner: every x minutes up to a layer, then every y minutes. A printer that does not tell its
   layer counts the first 20 minutes as the first layers. It does not look while the nozzle heats up.
@@ -42,6 +42,11 @@ strands, is there a lump at the nozzle, and can the part be seen at all. Every a
   nobody looks.
 - **It never touches the printer.** On the page "Checks" the owner says whether an answer was right. Only when enough of
   those show that it is good, it makes sense to talk about a pause.
+- **Close-ups.** Every photo goes out as an overview and as its two halves, enlarged and brightened. On the first real print
+  a strand stood up from a part, and with overviews alone the model answered 0.06. The strand was about 60 of 1920
+  pixels wide.
+- **Ask again.** In developer mode a check can be asked again with its old photos, to compare questions. It changes
+  nothing about the check. Photos from before the close-ups are smaller, so they show less than new ones.
 - "Try it" in the settings makes one check at any time.
 
 ### TypeSafe

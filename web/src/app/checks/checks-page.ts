@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,7 +10,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { errorText, Slicer, showError } from '../api/slicer';
-import type { Check, Checks } from '../api/types';
+import type { Check, Checks, NewAnswers } from '../api/types';
 import { BackLink } from '../ui/back-link';
 import { clock, day, modelTitle } from '../ui/format';
 import { RawData } from '../ui/raw-data';
@@ -21,9 +22,29 @@ const REFRESH_MS = 15_000;
 @Component({
   selector: 'app-checks-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BackLink, HlmButton, RawData, RouterLink],
+  imports: [BackLink, HlmButton, NgTemplateOutlet, RawData, RouterLink],
   host: { class: 'flex min-h-0 flex-1 flex-col' },
   template: `
+    <ng-template #bars let-answers>
+                <dl class="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-2 @lg:grid-cols-[repeat(2,minmax(0,1fr))]">
+                  @for (answer of answers; track answer.name) {
+                    <div class="grid grid-cols-[minmax(0,1fr)_auto] content-start gap-x-3 gap-y-1">
+                      <dt>{{ answer.label }}</dt>
+                      <dd class="tabular-nums" [class]="answer.bad ? 'font-medium text-destructive' : ''">{{ answer.percent }} %</dd>
+                      <dd class="col-span-full h-1.5 overflow-hidden rounded-full bg-border" aria-hidden="true">
+                        <span
+                          class="block h-full rounded-full"
+                          [class]="answer.bad ? 'bg-destructive' : 'bg-blue'"
+                          [style.width.%]="answer.percent"
+                        ></span>
+                      </dd>
+                      @if (slicer.developer()) {
+                        <dd class="col-span-full text-sm text-muted-foreground">{{ answer.question }}</dd>
+                      }
+                    </div>
+                  }
+                </dl>
+    </ng-template>
     <div class="pane-bar">
       <app-back-link class="lg:block!" to="/printer" label="Back to the printers" />
       <h1 class="pane-title">Checks</h1>
@@ -33,7 +54,7 @@ const REFRESH_MS = 15_000;
       <div class="mx-auto grid max-w-4xl grid-cols-[minmax(0,1fr)] px-4 py-5">
         <p class="max-w-prose text-muted-foreground">
           What TypeSafe answered about your prints. {{ sure() }} % or more counts as a yes. slicer only tells
-          you about it, the print goes on.
+          you about it, the print goes on. Every photo is also sent as two enlarged halves.
           @if (rated(); as rated) {
             <span class="text-foreground">{{ rated }}</span>
           }
@@ -62,24 +83,7 @@ const REFRESH_MS = 15_000;
                 </div>
               }
               @if (check.answers.length) {
-                <dl class="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-2 @lg:grid-cols-[repeat(2,minmax(0,1fr))]">
-                  @for (answer of check.answers; track answer.name) {
-                    <div class="grid grid-cols-[minmax(0,1fr)_auto] content-start gap-x-3 gap-y-1">
-                      <dt>{{ answer.label }}</dt>
-                      <dd class="tabular-nums" [class]="answer.bad ? 'font-medium text-destructive' : ''">{{ answer.percent }} %</dd>
-                      <dd class="col-span-full h-1.5 overflow-hidden rounded-full bg-border" aria-hidden="true">
-                        <span
-                          class="block h-full rounded-full"
-                          [class]="answer.bad ? 'bg-destructive' : 'bg-blue'"
-                          [style.width.%]="answer.percent"
-                        ></span>
-                      </dd>
-                      @if (slicer.developer()) {
-                        <dd class="col-span-full text-sm text-muted-foreground">{{ answer.question }}</dd>
-                      }
-                    </div>
-                  }
-                </dl>
+                <ng-container [ngTemplateOutlet]="bars" [ngTemplateOutletContext]="{ $implicit: check.answers }" />
                 <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Was this right?">
                   <span class="mr-1 text-muted-foreground">Was this right?</span>
                   @for (option of options; track option.name) {
@@ -98,6 +102,24 @@ const REFRESH_MS = 15_000;
                 <p class="font-mono text-sm text-muted-foreground wrap-anywhere">{{ check.cost }}</p>
               }
               <app-raw-data label="Raw answer" [value]="check.raw" />
+              @if (slicer.developer() && check.photos.length) {
+                <button
+                  hlmBtn
+                  variant="outline"
+                  class="h-auto min-h-11 max-w-full justify-self-start whitespace-normal lg:min-h-9"
+                  [disabled]="!!asking()"
+                  (click)="askAgain(check.id)"
+                >
+                  {{ asking() === check.id ? 'Asking' : 'Ask again about these photos' }}
+                </button>
+                @if (check.again; as again) {
+                  <div class="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl bg-muted p-4" role="status">
+                    <h3 class="font-medium wrap-anywhere" [class.text-destructive]="again.bad">Now: {{ again.text }}</h3>
+                    <ng-container [ngTemplateOutlet]="bars" [ngTemplateOutletContext]="{ $implicit: again.answers }" />
+                    <p class="font-mono text-sm text-muted-foreground wrap-anywhere">{{ again.cost }}</p>
+                  </div>
+                }
+              }
             </li>
           } @empty {
             @if (loaded()) {
@@ -130,6 +152,9 @@ export class ChecksPage {
   /** Everything that was loaded so far, the newest first. */
   protected readonly entries = signal<Check[]>([]);
   private readonly facts = signal<Pick<Checks, 'questions' | 'sure'> | undefined>(undefined);
+  /** The check that is asked about again, and what came back. Only until the page is left. */
+  protected readonly asking = signal('');
+  private readonly again = signal<Record<string, NewAnswers>>({});
   protected readonly more = signal(false);
   protected readonly problem = signal('');
   protected readonly loaded = computed(() => !!this.facts());
@@ -169,6 +194,18 @@ export class ChecksPage {
     }
   }
 
+  protected async askAgain(id: string): Promise<void> {
+    this.asking.set(id);
+    try {
+      const answers = await this.slicer.askAgain(id);
+      this.again.update((known) => ({ ...known, [id]: answers }));
+    } catch (error) {
+      showError(error);
+    } finally {
+      this.asking.set('');
+    }
+  }
+
   private merge(checks: Check[]): void {
     this.entries.update((known) => {
       const all = new Map([...known, ...checks].map((check) => [check.id, check]));
@@ -177,7 +214,8 @@ export class ChecksPage {
   }
 
   private describe(check: Check) {
-    const { questions, sure = 1 } = this.facts() ?? {};
+    const { sure = 1 } = this.facts() ?? {};
+    const again = this.again()[check.id];
     const { id, at, printer, file, layer, answers, right, raw, reported } = check;
     const about = [
       modelTitle(file) || 'No print',
@@ -191,12 +229,23 @@ export class ChecksPage {
       about: about.filter(Boolean).join(', '),
       photos: Array.from({ length: check.photos }, (_, i) => `/api/inspections/${id}/photos/${i}`),
       cost: check.model && `${check.model}, ${check.tokens} tokens, ${check.milliseconds} ms`,
-      answers: answers
-        ? ANSWERS.map(([name, label]) => ({
-            ...{ name, label, percent: Math.round(answers[name] * 100) },
-            ...{ bad: name !== 'visible' && answers[name] >= sure, question: questions?.[name] },
-          }))
-        : [],
+      answers: this.bars(answers, sure),
+      again: again && {
+        ...verdictOf({ ...again, problem: null }, sure),
+        answers: this.bars(again.answers, sure),
+        cost: `${again.model}, ${again.tokens} tokens`,
+      },
     };
+  }
+
+  private bars(answers: Check['answers'], sure: number) {
+    return ANSWERS.flatMap(([name, label]) => {
+      const value = answers?.[name];
+      if (value === undefined) return [];
+      return {
+        ...{ name, label, percent: Math.round(value * 100) },
+        ...{ bad: name !== 'visible' && value >= sure, question: this.facts()?.questions[name] },
+      };
+    });
   }
 }

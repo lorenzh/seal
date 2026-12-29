@@ -24,6 +24,7 @@ const MOST_FAILURES = 3;
 const PROBLEMS: [Question, string][] = [
   ['loose', 'a part came off the plate'],
   ['tangle', 'loose filament strands'],
+  ['strand', 'a strand that sticks up'],
   ['blob', 'a lump at the nozzle'],
 ];
 
@@ -125,6 +126,29 @@ export class Inspections {
     const status = await (await this.printers.get(printer)).device.status();
     if (!status.camera) throw new RequestError(`${printer} has no camera that slicer can use`);
     return this.alone(printer, () => this.inspect(printer, status));
+  }
+
+  /**
+   * Asks again about the photos of an earlier check, to see whether other questions do better. It changes
+   * nothing about that check.
+   */
+  async askAgain(id: string): Promise<Pick<Inspection, 'answers' | 'tokens' | 'raw' | 'model'>> {
+    requireOwner();
+    const { key } = this.settings.get().monitoring;
+    if (!key) throw new RequestError('Enter an API key of TypeSafe in the settings first');
+    const { layer, photos } = this.get(id);
+    if (!photos) throw new RequestError('This check has no photos');
+    const files = await Promise.all(
+      Array.from({ length: photos }, async (_, i) =>
+        Bun.file(await this.photoFile(id, `${i}`)).bytes(),
+      ),
+    );
+    try {
+      return await this.judge(files, aboutLayer(layer), key);
+    } catch (error) {
+      if (error instanceof VisionError) throw new RequestError(error.message);
+      throw error;
+    }
   }
 
   /** Looks again and again. A slow check of one printer does not hold up the others. */
@@ -233,9 +257,7 @@ export class Inspections {
       await Promise.all(photos.map((photo, i) => Bun.write(join(this.dir, id, `${i}.jpg`), photo)));
       entry.photos = photos.length;
       const began = performance.now();
-      const about = status.totalLayers
-        ? `It prints layer ${status.layer} of ${status.totalLayers}.`
-        : '';
+      const about = aboutLayer(status.layer, status.totalLayers);
       const { model, answers, tokens, raw } = await this.judge(photos, about, key);
       const milliseconds = Math.round(performance.now() - began);
       Object.assign(entry, { model, answers, tokens, raw, milliseconds });
@@ -271,6 +293,11 @@ export class Inspections {
   private change(id: string, details: Partial<Inspection>): void {
     this.db.update(inspections).set(details).where(eq(inspections.id, id)).run();
   }
+}
+
+function aboutLayer(layer: number, total?: number): string {
+  if (!layer) return '';
+  return total ? `It prints layer ${layer} of ${total}.` : `It prints layer ${layer}.`;
 }
 
 /** The problems that it is sure to see. */

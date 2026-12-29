@@ -151,7 +151,7 @@ export const inspections = sqliteTable('inspections', {
   layer: integer().notNull(),
   photos: integer().notNull(),
   model: text(),
-  answers: text({ mode: 'json' }).$type<Record<Question, number>>(),
+  answers: text({ mode: 'json' }).$type<Partial<Record<Question, number>>>(),
   tokens: integer(),
   milliseconds: integer(),
   /** The whole answer, for the developer mode. */

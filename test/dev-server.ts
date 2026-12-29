@@ -39,7 +39,7 @@ printer.photo = new Uint8Array(encode({ data: gray, ...size }, 80).data);
 let checks = 0;
 const core = await openCore(ORCA_HOME, dataDir, open, async () => {
   const tangle = ++checks % 3 === 0 ? 0.91 : 0.08;
-  const answers = { loose: 0.12, tangle, blob: 0.35, visible: 0.94 };
+  const answers = { loose: 0.12, tangle, strand: 0.2, blob: 0.35, visible: 0.94 };
   return { model: 'simulated', answers, tokens: 3_900, raw: { model: 'simulated', answers } };
 });
 if (!core.printers.hasAny()) {

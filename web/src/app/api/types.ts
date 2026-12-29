@@ -257,7 +257,7 @@ export type SettingsChange = {
 };
 
 /** What the model answered about a print, from 0 for no to 1 for yes. */
-export type CheckAnswers = { loose: number; tangle: number; blob: number; visible: number };
+export type CheckAnswers = Record<'loose' | 'tangle' | 'strand' | 'blob' | 'visible', number>;
 /** One look at a print. */
 export type Check = {
   id: string;
@@ -268,7 +268,8 @@ export type Check = {
   /** How many there are. */
   photos: number;
   model: string | null;
-  answers: CheckAnswers | null;
+  /** Older checks were not asked everything. */
+  answers: Partial<CheckAnswers> | null;
   tokens: number | null;
   milliseconds: number | null;
   /** Only in developer mode. */
@@ -279,6 +280,8 @@ export type Check = {
   /** What the owner thinks. */
   right: boolean | null;
 };
+/** What came back when the owner asked again about the photos of a check. */
+export type NewAnswers = Pick<Check, 'model' | 'answers' | 'tokens' | 'raw'>;
 /** From `sure` on an answer counts as a yes. */
 export type Checks = {
   questions: Record<keyof CheckAnswers, string>;

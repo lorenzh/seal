@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { viewsOf } from './photo.ts';
 
 /**
  * Asks Jev by TypeSafe AI about photos of a print. https://docs.typesafe.ai/api/system-one describes the
@@ -9,7 +10,7 @@ import { z } from 'zod';
 const ADDRESS = 'https://api.typesafe.ai/v1/systemone';
 /** An exact version, so that the answers do not change on their own. */
 const MODEL = 'jev-1.16.0';
-const TIMEOUT_MS = 30_000;
+const TIMEOUT_MS = 45_000;
 
 /** Each one is a single thing to see, and a high answer means yes. */
 export const QUESTIONS = {
@@ -17,6 +18,8 @@ export const QUESTIONS = {
     'Did a printed part, or a piece of one, come off the build plate, so that it is tilted, shifted, curled up or dragged along by the print head?',
   tangle:
     'Is there a tangle of loose filament strands on the build plate, in the air or around the print head, like spaghetti?',
+  strand:
+    'Does a single strand of filament or a piece of plastic stick up from the build plate or from a printed part, or form a loop or a curl above it?',
   blob: 'Is there a lump of melted plastic stuck to the nozzle or to the underside of the print head?',
   visible:
     'Can the part that is being printed be seen well enough to judge it in at least one photo?',
@@ -27,6 +30,7 @@ const NOTES = [
   'The camera sits at the front, close to the build plate. Its pictures are often grey, dark or blurred, because the plate moves.',
   'A healthy first layer looks like thin flat lines or patches on the dark plate.',
   'Small specks, scratches and the printed warning label on the plate are normal.',
+  'Each photo comes as an overview and as two close-ups of its left and right half. The close-ups are enlarged and brightened, so noise and scratches look stronger there.',
   'The print head hides a part of the plate. Its fan and its cables are normal.',
 ];
 
@@ -58,19 +62,23 @@ export async function judge(
   send: (url: string, init: RequestInit) => Promise<Response> = fetch,
 ): Promise<Judgement> {
   // Each name in the text is replaced by its photo.
-  const assets = Object.fromEntries(
-    photos.map((photo) => [
-      crypto.randomUUID(),
-      { type: 'image', format: 'jpg', data_base64: Buffer.from(photo).toString('base64') },
-    ]),
-  );
+  const assets: Record<string, { type: string; format: string; data_base64: string }> = {};
+  const add = (photo: Uint8Array) => {
+    const name = crypto.randomUUID();
+    const data_base64 = Buffer.from(photo).toString('base64');
+    assets[name] = { type: 'image', format: 'jpg', data_base64 };
+    return name;
+  };
+  const views = await Promise.all(photos.map(viewsOf));
   const questions = Object.entries(QUESTIONS).map(([name, instructions]) => [
     name,
     { type: 'noul', instructions },
   ]);
   const state = {
     ...{ situation: `Photos of one 3D printer, taken a few seconds apart. ${about}`, notes: NOTES },
-    photos: Object.keys(assets),
+    photos: views.map(({ overview, left, right }) => ({
+      ...{ overview: add(overview), left: add(left), right: add(right) },
+    })),
   };
   const content = { model: MODEL, state, questions: Object.fromEntries(questions), assets };
   const response = await send(ADDRESS, {

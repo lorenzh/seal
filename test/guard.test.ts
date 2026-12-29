@@ -163,6 +163,7 @@ test('no agent turns it on, reads the settings or starts a check', async () => {
     ['GET', '/settings', undefined],
     ['PATCH', '/settings', { developer: true }],
     ['POST', '/inspections', { printer: 'Ender' }],
+    ['POST', '/inspections/x/again', {}],
     ['PATCH', '/inspections/x', { right: true }],
     ['GET', '/diagnostics', undefined],
   ] as const) {

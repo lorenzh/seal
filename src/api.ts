@@ -135,6 +135,7 @@ const ROUTES: Route[] = [
       (await body(request, z.strictObject({ printer: z.string() }))).printer,
     ),
   ),
+  route('POST', '/inspections/:id/again', ({ core, id }) => core.inspections.askAgain(id)),
   route('PATCH', '/inspections/:id', async ({ core, id, request }) => {
     const { right } = await body(request, z.strictObject({ right: z.boolean().nullable() }));
     return core.inspections.rate(id, right);

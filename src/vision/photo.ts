@@ -1,28 +1,103 @@
 import { decode, encode } from 'jpeg-js';
 
-/** Jev takes 280 to 1568 pixels on each side. This is enough to see a strand of filament. */
-const WIDTH = 1280;
+/** Jev takes 280 to 1568 pixels on each side. */
 const SMALLEST = 280;
+const LARGEST = 1568;
+const OVERVIEW_WIDTH = 1280;
+const CLOSE_UP_WIDTH = 1440;
+/** How much of the photo a close-up shows. Two of them overlap in the middle. */
+const CLOSE_UP_SHARE = 0.55;
+/** Lifts the dark parts, where the plate is. */
+const GAMMA = 0.6;
+const WIDEST = 1920;
 const MOST_PIXELS = 20_000_000;
 
-/** Makes a photo small, and cuts off its upper part, which shows the room and not the print. */
+type Pixels = { width: number; height: number; data: Uint8Array };
+
+/** Cuts off the upper part of a photo, which shows the room and not the print. */
 export async function preparePhoto(
   photo: Uint8Array,
   cutPercent: number,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const picture = new Bun.Image(photo, { maxPixels: MOST_PIXELS });
   const { width, height } = await picture.metadata();
-  const small = await picture
-    .resize(WIDTH, Math.round((height * WIDTH) / width))
-    .jpeg({ quality: 90 })
+  const wide = Math.min(width, WIDEST);
+  const whole = await read(picture, wide, Math.round((height * wide) / width));
+  // The overview must not get too low either.
+  const least = Math.ceil((SMALLEST * whole.width) / OVERVIEW_WIDTH);
+  const wanted = Math.round((whole.height * cutPercent) / 100);
+  const top = Math.min(wanted, Math.max(0, whole.height - least));
+  const data = whole.data.subarray(top * whole.width * 4);
+  return write({ width: whole.width, height: whole.height - top, data });
+}
+
+export type Views = Record<'overview' | 'left' | 'right', Uint8Array<ArrayBuffer>>;
+
+/**
+ * What the model gets of one prepared photo: all of it, and both halves enlarged and brightened. A strand
+ * of filament is only some pixels wide, and gets lost without that.
+ */
+export async function viewsOf(photo: Uint8Array): Promise<Views> {
+  const picture = new Bun.Image(photo, { maxPixels: MOST_PIXELS });
+  const { width, height } = await picture.metadata();
+  const overview = await picture
+    .resize(OVERVIEW_WIDTH, Math.round((height * OVERVIEW_WIDTH) / width))
+    .jpeg({ quality: 85 })
     .bytes();
-  const whole = decode(small, { useTArray: true, maxMemoryUsageInMB: 128 });
-  const cut = Math.min(
-    Math.round((whole.height * cutPercent) / 100),
-    Math.max(0, whole.height - SMALLEST),
-  );
-  // Four bytes for each pixel, row after row.
-  const data = whole.data.subarray(cut * whole.width * 4);
-  const { data: jpeg } = encode({ data, width: whole.width, height: whole.height - cut }, 80);
+  const whole = decode(photo, { useTArray: true, maxMemoryUsageInMB: 128 });
+  const share = Math.round(width * CLOSE_UP_SHARE);
+  return {
+    overview: new Uint8Array(overview),
+    left: await closeUp(whole, 0, share),
+    right: await closeUp(whole, width - share, share),
+  };
+}
+
+async function closeUp(whole: Pixels, from: number, width: number) {
+  const data = new Uint8Array(width * whole.height * 4);
+  for (let y = 0; y < whole.height; y++) {
+    const start = (y * whole.width + from) * 4;
+    data.set(whole.data.subarray(start, start + width * 4), y * width * 4);
+  }
+  brighten(data);
+  const scale = Math.min(CLOSE_UP_WIDTH / width, LARGEST / whole.height);
+  const jpeg = await new Bun.Image(write({ width, height: whole.height, data }))
+    .resize(Math.round(width * scale), Math.round(whole.height * scale))
+    .jpeg({ quality: 85 })
+    .bytes();
   return new Uint8Array(jpeg);
+}
+
+/** Spreads the brightness between the darkest and the brightest pixels. */
+function brighten(data: Uint8Array): void {
+  const counts = new Uint32Array(256);
+  for (let i = 1; i < data.length; i += 4) {
+    const value = data[i] ?? 0;
+    counts[value] = (counts[value] ?? 0) + 1;
+  }
+  const pixels = data.length / 4;
+  const level = (share: number) => {
+    let seen = 0;
+    return counts.findIndex((count) => {
+      seen += count;
+      return seen >= pixels * share;
+    });
+  };
+  const [dark, bright] = [level(0.01), level(0.99)];
+  // Nothing to spread in a picture of a single color.
+  if (bright - dark < 16) return;
+  const curve = Uint8Array.from({ length: 256 }, (_, value) => {
+    const place = Math.min(1, Math.max(0, (value - dark) / (bright - dark)));
+    return Math.round(255 * place ** GAMMA);
+  });
+  for (let i = 0; i < data.length; i++) if (i % 4 !== 3) data[i] = curve[data[i] ?? 0] ?? 0;
+}
+
+async function read(picture: Bun.Image, width: number, height: number): Promise<Pixels> {
+  const jpeg = await picture.resize(width, height).jpeg({ quality: 92 }).bytes();
+  return decode(jpeg, { useTArray: true, maxMemoryUsageInMB: 128 });
+}
+
+function write({ width, height, data }: Pixels): Uint8Array<ArrayBuffer> {
+  return new Uint8Array(encode({ width, height, data }, 88).data);
 }

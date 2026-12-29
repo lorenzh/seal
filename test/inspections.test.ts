@@ -5,14 +5,14 @@ import { join } from 'node:path';
 import { encode } from 'jpeg-js';
 import { actAs } from '../src/core/actor.ts';
 import { Inspections } from '../src/core/inspections.ts';
-import { preparePhoto } from '../src/vision/photo.ts';
+import { preparePhoto, viewsOf } from '../src/vision/photo.ts';
 import { judge, QUESTIONS, type Question, VisionError } from '../src/vision/typesafe.ts';
 import { connect } from './client.ts';
 import { FakePrinter } from './fake-printer.ts';
 import recorded from './fixtures/printer-status.json';
 
 const KEY = 'ts-secret-key';
-const FINE = { loose: 0.1, tangle: 0.05, blob: 0.1, visible: 0.9 };
+const FINE = { loose: 0.1, tangle: 0.05, strand: 0.2, blob: 0.1, visible: 0.9 };
 
 /** White above and black below. */
 function photo(width = 640, height = 480): Uint8Array<ArrayBuffer> {
@@ -161,6 +161,19 @@ describe('the monitoring', () => {
     expect(asOwner(() => inspections.rate(id, false)).right).toBe(false);
   });
 
+  test('asks again about the same photos without changing the check', async () => {
+    const { id } = await asOwner(() => inspections.lookNow('Ender'));
+    const before = entries();
+    answers = [{ ...FINE, strand: 0.9 }];
+    const again = await asOwner(() => inspections.askAgain(id));
+    expect(again.answers).toMatchObject({ strand: 0.9 });
+    expect(asked.map(({ photos }) => photos)).toEqual([3, 3]);
+    expect(entries()).toEqual(before);
+    answers = [new VisionError('TypeSafe is overloaded')];
+    await expect(asOwner(() => inspections.askAgain(id))).rejects.toThrow('overloaded');
+    await expect(inspections.askAgain(id)).rejects.toThrow('Only the owner');
+  });
+
   test('agents read the checks and their photos, but nothing else', async () => {
     asOwner(() => server.core.settings.change({ developer: true }));
     const { id } = await asOwner(() => server.core.inspections.lookNow('Ender'));
@@ -195,7 +208,7 @@ describe('TypeSafe', () => {
     usage: { input_tokens: 4_000, output_tokens: 9 },
   };
   const ask = (response: () => Response, seen: RequestInit[] = []) =>
-    judge([new Uint8Array([1]), new Uint8Array([2])], 'It prints.', KEY, async (_, init) => {
+    judge([photo(), photo()], 'It prints.', KEY, async (_, init) => {
       seen.push(init);
       return response();
     });
@@ -207,8 +220,10 @@ describe('TypeSafe', () => {
     expect(judged.answers.loose).toBe(0.5);
     expect(new Headers(seen[0]?.headers).get('TypeSafe-Danger-Zone-Images')).toBe('true');
     const { assets, state, questions } = JSON.parse(String(seen[0]?.body));
-    expect(state.photos).toEqual(Object.keys(assets));
-    expect(Object.values(assets)).toMatchObject([{ data_base64: 'AQ==' }, { data_base64: 'Ag==' }]);
+    // An overview and two close-ups of each photo, and every name leads to its own picture.
+    const names = state.photos.flatMap((views: object) => Object.values(views));
+    expect(names).toHaveLength(6);
+    expect(names.sort()).toEqual(Object.keys(assets).sort());
     expect(Object.keys(questions)).toEqual(Object.keys(QUESTIONS));
   });
 
@@ -239,8 +254,18 @@ describe('TypeSafe', () => {
 
 test('a photo is made smaller and loses its upper part', async () => {
   const cut = await preparePhoto(photo(), 30);
-  expect(await new Bun.Image(cut).metadata()).toMatchObject({ width: 1280, height: 672 });
+  expect(await new Bun.Image(cut).metadata()).toMatchObject({ width: 640, height: 336 });
   // The model refuses pictures that are too low.
-  const wide = await preparePhoto(photo(1600, 400), 60);
-  expect((await new Bun.Image(wide).metadata()).height).toBeGreaterThanOrEqual(280);
+  for (const [width, height, percent] of [
+    [1920, 1080, 30],
+    [1600, 400, 60],
+    [640, 480, 0],
+  ] as const) {
+    const views = await viewsOf(await preparePhoto(photo(width, height), percent));
+    for (const view of Object.values(views)) {
+      const { width, height } = await new Bun.Image(view).metadata();
+      expect(Math.min(width, height)).toBeGreaterThanOrEqual(280);
+      expect(Math.max(width, height)).toBeLessThanOrEqual(1568);
+    }
+  }
 });

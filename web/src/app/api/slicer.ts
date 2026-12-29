@@ -22,6 +22,7 @@ import type {
   Job,
   Library,
   LibraryFile,
+  NewAnswers,
   Plate,
   PrintControl,
   Printer,
@@ -251,6 +252,11 @@ export class Slicer {
   /** Looks at a printer now. Takes some seconds. */
   checkNow(printer: string): Promise<Check> {
     return firstValueFrom(this.http.post<Check>('/api/inspections', { printer }));
+  }
+
+  /** Changes nothing about the check. */
+  askAgain(id: string): Promise<NewAnswers> {
+    return firstValueFrom(this.http.post<NewAnswers>(`/api/inspections/${id}/again`, {}));
   }
 
   rateCheck(id: string, right: boolean | null): Promise<Check> {

@@ -9,18 +9,21 @@ import {
   inject,
   input,
   linkedSignal,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
 import { HlmSlider } from '@spartan-ng/helm/slider';
 import { HlmToggleGroup, HlmToggleGroupItem } from '@spartan-ng/helm/toggle-group';
+import type { PlateObject } from '../api/types';
+import { plainObject, sameObjects } from '../jobs/plate';
 import { Daylight } from '../sky/daylight';
 import { HEX_COLOR } from '../ui/format';
 import type { Toolpath } from './gcode';
-import { PartScene } from './scene';
+import { PartScene, type Size } from './scene';
 
 type View = 'model' | 'layers';
-type Loaded = { stl: ArrayBuffer } | { toolpath: Toolpath };
+type Loaded = { models: Map<string, ArrayBuffer> } | { toolpath: Toolpath };
 
 /** The uploaded model, or the layers of its G-code. */
 @Component({
@@ -78,9 +81,13 @@ type Loaded = { stl: ArrayBuffer } | { toolpath: Toolpath };
 })
 export class PartViewer {
   readonly modelId = input.required<string>();
+  /** What is on the plate, when it is more than this model as it is. */
+  readonly objects = input<PlateObject[]>();
   /** The job whose G-code to show. Without one there is only the model. */
   readonly jobId = input<string>();
   readonly color = input<string>();
+  /** How large the models are, in the order of `objects`. */
+  readonly measured = output<Size[]>();
 
   protected readonly view = linkedSignal<View>(() => (this.jobId() ? 'layers' : 'model'));
   protected readonly loaded = signal<Loaded | undefined>(undefined);
@@ -90,6 +97,15 @@ export class PartViewer {
     return loaded && 'toolpath' in loaded ? loaded.toolpath.layerEnds.length : 0;
   });
   protected readonly layer = linkedSignal(() => this.layers());
+
+  /** Stays the same while the jobs load again, so that the view does not jump. */
+  private readonly shown = computed(() => this.objects() ?? [plainObject(this.modelId(), '')], {
+    equal: sameObjects,
+  });
+  /** As text, so that turning a model does not load it again. */
+  private readonly modelIds = computed(() =>
+    [...new Set(this.shown().map((object) => object.modelId))].join(),
+  );
 
   private readonly daylight = inject(Daylight);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
@@ -126,7 +142,7 @@ export class PartViewer {
       this.message.set('Loading');
       const loading: Promise<Loaded> = jobId
         ? readToolpath(`/jobs/${jobId}/gcode`, abort.signal).then((toolpath) => ({ toolpath }))
-        : readModel(`/models/${this.modelId()}`, abort.signal).then((stl) => ({ stl }));
+        : readModels(this.modelIds().split(','), abort.signal).then((models) => ({ models }));
       loading.then(
         (loaded) => {
           if (abort.signal.aborted) return;
@@ -143,8 +159,19 @@ export class PartViewer {
       const [scene, loaded] = [this.scene(), this.loaded()];
       if (!scene) return;
       if (!loaded) scene.clear();
-      else if ('stl' in loaded) scene.showModel(loaded.stl);
-      else scene.showToolpath(loaded.toolpath);
+      else if ('models' in loaded) {
+        const pieces = this.shown().flatMap((object) => {
+          const stl = loaded.models.get(object.modelId);
+          return stl ? [{ ...object, stl }] : [];
+        });
+        // For a moment after another model came, until it is loaded too.
+        if (pieces.length < this.shown().length) return;
+        try {
+          this.measured.emit(scene.showModels(pieces));
+        } catch {
+          this.message.set('The preview could not be loaded');
+        }
+      } else scene.showToolpath(loaded.toolpath);
     });
     effect(() => {
       this.loaded();
@@ -163,6 +190,11 @@ export class PartViewer {
       });
     });
   }
+}
+
+async function readModels(ids: string[], signal: AbortSignal): Promise<Map<string, ArrayBuffer>> {
+  const files = await Promise.all(ids.map((id) => readModel(`/models/${id}`, signal)));
+  return new Map(ids.map((id, i) => [id, files[i]]));
 }
 
 async function readModel(url: string, signal: AbortSignal): Promise<ArrayBuffer> {

@@ -128,3 +128,22 @@ it('leads to a request that waits for this job, and to no other', async () => {
   const links = [...main().querySelectorAll('a')].map((link) => link.getAttribute('href'));
   expect(links).toEqual(['/prints/r1']);
 });
+
+it('slices again when a model is copied, and sends everything on the plate', async () => {
+  const { page, button, settle, http } = await open();
+  (page.querySelector('[aria-label="Change part"]') as HTMLElement).click();
+  await settle();
+  const copies = page.querySelector('#copies-0') as HTMLInputElement;
+  copies.value = '3';
+  copies.dispatchEvent(new Event('change'));
+  (page.querySelector('[aria-label="Turn 90 degrees around X"]') as HTMLElement).click();
+  await settle();
+  expect(button().textContent).toContain('Slice again');
+  button().click();
+  const { request } = http.expectOne((r) => r.method === 'POST' && r.url === '/api/jobs');
+  const { modelId, ...settings } = JOB.request;
+  expect(request.body).toEqual({
+    ...settings,
+    objects: [{ modelId, copies: 3, rotation: { x: 90, y: 0, z: 0 }, scale: 1 }],
+  });
+});

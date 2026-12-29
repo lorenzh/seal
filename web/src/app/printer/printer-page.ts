@@ -165,8 +165,8 @@ import { STATES } from './states';
                 </div>
               }
             </dl>
-            <div class="grid gap-1.5 border-t px-4 pt-3 pb-4">
-              <div class="flex items-center justify-between gap-3">
+            <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5 border-t px-4 pt-3 pb-4">
+              <div class="flex flex-wrap items-center justify-between gap-x-3">
                 <label hlmLabel [for]="'plate-' + $index">Build plate on the printer</label>
                 <ng-container [ngTemplateOutlet]="edit" [ngTemplateOutletContext]="{ $implicit: printer.name }" />
               </div>

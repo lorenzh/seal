@@ -3,12 +3,15 @@ import {
   type BufferAttribute,
   BufferGeometry,
   Color,
+  Euler,
   Float32BufferAttribute,
   Group,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   LineBasicMaterial,
   LineSegments,
+  MathUtils,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
@@ -20,7 +23,16 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { PlateObject } from '../api/types';
 import type { Toolpath } from './gcode';
+
+/** Width, depth and height in millimeters. */
+export type Size = [number, number, number];
+export type Piece = Pick<PlateObject, 'copies' | 'rotation' | 'scale'> & { stl: ArrayBuffer };
+
+/** Between two pieces, only to look at. */
+const GAP = 4;
 
 export type SceneColors = { part: string; bed: string; grid: string; highlight: string };
 
@@ -88,6 +100,7 @@ export class PartScene {
   private part?: Mesh<BufferGeometry, ShaderMaterial>;
   private layerEnds: Uint32Array = new Uint32Array();
   private frame = 0;
+  private framed = false;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
@@ -156,18 +169,40 @@ export class PartScene {
     this.requestDraw();
   }
 
-  showModel(stl: ArrayBuffer): void {
-    const geometry = new STLLoader().parse(stl);
-    geometry.computeBoundingBox();
-    const box = geometry.boundingBox;
-    if (!box) return;
+  /**
+   * Shows models next to each other and returns how large they are. Orca finds the real places when it
+   * slices. Here they only have to be visible.
+   */
+  showModels(pieces: Piece[]): Size[] {
     this.showPlate(220, 220);
-    // Orca puts the part in the middle of the plate as well.
-    const center = box.getCenter(new Vector3());
-    geometry.translate(110 - center.x, 110 - center.y, -box.min.z);
-    this.show(geometry, MODEL_VERTEX);
-    geometry.computeBoundingBox();
-    if (geometry.boundingBox) this.frameBox(geometry.boundingBox.min, geometry.boundingBox.max);
+    const parts = pieces.map(({ stl, rotation, scale, copies }) => {
+      const geometry = positionsOf(new STLLoader().parse(stl));
+      const { x, y, z } = rotation;
+      const turn = new Euler(...([x, y, z].map(MathUtils.degToRad) as Size), 'ZYX');
+      geometry.applyMatrix4(
+        new Matrix4().makeRotationFromEuler(turn).scale(new Vector3().setScalar(scale)),
+      );
+      geometry.computeBoundingBox();
+      const { min, max } = geometry.boundingBox ?? { min: new Vector3(), max: new Vector3() };
+      const size = max.clone().sub(min);
+      geometry.translate(-(min.x + max.x) / 2, -(min.y + max.y) / 2, -min.z);
+      return { geometry, size, copies };
+    });
+    const places = inRows(parts.flatMap(({ size, copies }) => Array<Vector3>(copies).fill(size)));
+    const placed = parts.flatMap(({ geometry, copies }) =>
+      Array.from({ length: copies }, () => {
+        const [x, y] = places.shift() ?? [0, 0];
+        return geometry.clone().translate(110 + x, 110 + y, 0);
+      }),
+    );
+    const all = placed.length === 1 ? placed[0] : mergeGeometries(placed);
+    for (const geometry of [...parts.map((part) => part.geometry), ...placed]) {
+      if (geometry !== all) geometry.dispose();
+    }
+    this.show(all, MODEL_VERTEX);
+    all.computeBoundingBox();
+    if (all.boundingBox) this.frameBox(all.boundingBox.min, all.boundingBox.max);
+    return parts.map(({ size }) => [size.x, size.y, size.z]);
   }
 
   clear(): void {
@@ -222,8 +257,14 @@ export class PartScene {
     const center = min.clone().add(max).multiplyScalar(0.5);
     const size = Math.max(max.distanceTo(min), 30);
     const distance = (size / Math.min(1, this.camera.aspect)) * 2.3;
+    const before = this.controls.target.clone();
     this.controls.target.copy(center);
-    this.camera.position.copy(center).add(new Vector3(-0.55, -0.95, 0.75).setLength(distance));
+    // Who turned the view already keeps it when the parts change.
+    const from = this.framed
+      ? this.camera.position.clone().sub(before)
+      : new Vector3(-0.55, -0.95, 0.75);
+    this.framed = true;
+    this.camera.position.copy(center).add(from.setLength(distance));
     this.controls.update();
     this.requestDraw();
   }
@@ -232,4 +273,40 @@ export class PartScene {
     cancelAnimationFrame(this.frame);
     this.frame = requestAnimationFrame(() => this.renderer.render(this.scene, this.camera));
   }
+}
+
+/** Only what the shader needs, so that text and binary files go together. */
+function positionsOf(loaded: BufferGeometry): BufferGeometry {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', loaded.getAttribute('position'));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** The middle of every piece, in rows around the middle of the plate. */
+function inRows(sizes: Vector3[]): [number, number][] {
+  const area = sizes.reduce((sum, { x, y }) => sum + (x + GAP) * (y + GAP), 0);
+  const width = Math.min(220, Math.max(Math.sqrt(area) * 1.1, ...sizes.map(({ x }) => x)));
+  const rows: { depth: number; width: number; pieces: number[] }[] = [];
+  sizes.forEach(({ x, y }, i) => {
+    let row = rows.at(-1);
+    if (!row || row.width + GAP + x > width) {
+      row = { depth: 0, width: -GAP, pieces: [] };
+      rows.push(row);
+    }
+    row.pieces.push(i);
+    row.width += GAP + x;
+    row.depth = Math.max(row.depth, y);
+  });
+  const places: [number, number][] = [];
+  let top = rows.reduce((sum, { depth }) => sum + depth + GAP, -GAP) / 2;
+  for (const row of rows) {
+    let left = -row.width / 2;
+    for (const i of row.pieces) {
+      places[i] = [left + sizes[i].x / 2, top - row.depth / 2];
+      left += sizes[i].x + GAP;
+    }
+    top -= row.depth + GAP;
+  }
+  return places;
 }

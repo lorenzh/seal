@@ -18,13 +18,16 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
 import { HlmToggleGroup, HlmToggleGroupItem } from '@spartan-ng/helm/toggle-group';
 import { Slicer, showError } from '../api/slicer';
-import { type Job, PLATES, type Plate, type ProfileList } from '../api/types';
+import { type Job, PLATES, type Plate, type PlateObject, type ProfileList } from '../api/types';
 import { Daylight } from '../sky/daylight';
 import { sortSpools } from '../spools/sorting';
 import { BackLink } from '../ui/back-link';
 import { clock, duration, grams, modelTitle, shortName, temperatures } from '../ui/format';
 import { RemoveButton } from '../ui/remove-button';
 import { PartViewer } from '../viewer/part-viewer';
+import type { Size } from '../viewer/scene';
+import { isPlain, plainObject, sameObjects } from './plate';
+import { PlateEditor } from './plate-editor';
 import { PrintDialog, type PrintDialogContext } from './print-dialog';
 
 const DEFAULT_PROCESS = /^0\.20mm Standard/;
@@ -43,6 +46,7 @@ const DEFAULT_PROCESS = /^0\.20mm Standard/;
     HlmToggleGroupItem,
     NgIcon,
     PartViewer,
+    PlateEditor,
     RemoveButton,
     RouterLink,
   ],
@@ -72,8 +76,10 @@ const DEFAULT_PROCESS = /^0\.20mm Standard/;
           <app-part-viewer
             class="min-h-[44dvh] flex-none xl:min-h-0 xl:flex-1"
             [modelId]="modelId"
-            [jobId]="done()?.id"
+            [objects]="objects()"
+            [jobId]="rearranged() ? undefined : done()?.id"
             [color]="spool()?.color"
+            (measured)="sizes.set($event)"
           />
         } @placeholder {
           <div class="min-h-[44dvh] flex-none bg-linear-to-b from-haze to-background xl:flex-1"></div>
@@ -105,6 +111,8 @@ const DEFAULT_PROCESS = /^0\.20mm Standard/;
             </div>
 
             @if (!job()?.setup) {
+            <app-plate-editor [(objects)]="objects" [sizes]="sizes()" />
+
             <div class="grid gap-1.5">
               @if (layerHeights(); as heights) {
                 <span hlmLabel id="height">Layer height in mm</span>
@@ -333,18 +341,40 @@ export class JobPage {
     () => this.job()?.request.plate ?? this.printer()?.plate,
   );
 
+  /** What the job was sliced with, or the new model. */
+  private readonly given = computed<PlateObject[]>(() => {
+    const [job, modelId] = [this.job(), this.modelId() ?? ''];
+    const name = job?.modelName ?? this.name() ?? '';
+    return job?.request.objects ?? [plainObject(modelId, name)];
+  });
+  protected readonly objects = linkedSignal<
+    { subject: string; given: PlateObject[] },
+    PlateObject[]
+  >({
+    source: () => ({ subject: this.subject(), given: this.given() }),
+    computation: (now, previous) =>
+      previous?.source.subject === now.subject ? previous.value : now.given,
+  });
+  protected readonly sizes = linkedSignal<string, Size[]>({
+    source: this.subject,
+    computation: () => [],
+  });
+  protected readonly rearranged = computed(() => !sameObjects(this.objects(), this.given()));
+
   protected readonly choice = computed(() => {
-    const [modelId, printer, process] = [this.modelId(), this.printer()?.profile, this.process()];
+    const [objects, printer, process] = [this.objects(), this.printer()?.profile, this.process()];
     const [filament, plate] = [this.spool()?.filamentProfile, this.plate()];
-    return modelId && printer && process && filament && plate
-      ? { modelId, printer, process, filament, plate }
-      : undefined;
+    if (!objects[0]?.modelId || !printer || !process || !filament || !plate) return undefined;
+    const settings = { printer, process, filament, plate };
+    if (isPlain(objects)) return { modelId: objects[0].modelId, ...settings };
+    return { objects: objects.map(({ name: _, ...object }) => object), ...settings };
   });
   protected readonly changed = computed(() => {
     const [job, choice] = [this.job(), this.choice()];
     // Another choice would slice the test without what makes it a test.
     if (!job || !choice || job.setup) return false;
     const { request } = job;
+    if (this.rearranged()) return true;
     return (['printer', 'process', 'filament', 'plate'] as const).some(
       (key) => request[key] !== choice[key],
     );

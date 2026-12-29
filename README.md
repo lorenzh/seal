@@ -85,6 +85,12 @@ answers there. Only you can add, change and remove printers, and agents do not s
 The build plate is the one that is on the printer now. Slicing uses it by default, and a job for another
 plate does not print. Change it on the Printers page when you change the plate.
 
+## Slice
+
+Add an STL in the web interface, or let an agent upload one. "On the plate" turns and scales it, prints several
+copies, or adds more models to the same plate. They all use the same spool and settings. The server puts the
+pieces next to each other and says when they do not fit.
+
 ## Print
 
 An agent cannot start the printer. `start_print` checks the job and asks you: you get a notification and

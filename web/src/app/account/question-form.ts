@@ -91,8 +91,8 @@ export type Question = {
         <p role="alert" class="text-destructive">{{ text }}</p>
       }
       <div class="flex flex-wrap gap-2">
-        <button hlmBtn type="submit" [disabled]="busy()">{{ question().button }}</button>
-        <button hlmBtn type="button" variant="ghost" (click)="closed.emit(false)">Cancel</button>
+        <button hlmBtn type="submit" [class]="wrapping" [disabled]="busy()">{{ question().button }}</button>
+        <button hlmBtn type="button" variant="ghost" [class]="wrapping" (click)="closed.emit(false)">Cancel</button>
       </div>
     </form>
   `,
@@ -101,6 +101,7 @@ export class QuestionForm {
   readonly question = input.required<Question>();
   /** True when it was done, false when the owner changed their mind. */
   readonly closed = output<boolean>();
+  protected readonly wrapping = 'h-auto min-h-11 max-w-full whitespace-normal lg:min-h-9';
   protected readonly problem = signal('');
   protected readonly busy = signal(false);
 

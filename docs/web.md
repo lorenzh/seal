@@ -42,6 +42,10 @@ thin lines, one blue accent, and a small sky that shows how far the print is. Th
   every page, as a badge on Jobs, and at its job and its printer. All of them read `waitingPrints` in `Slicer`.
 - `/connect` is the page that asks whether an agent may connect. `App` shows it without the navigation. Its
   address carries the signed request, so it has to survive signing in.
+- "On the plate" on the job page turns, scales and copies models and adds more of them. The viewer only puts
+  them next to each other. Orca finds the real places, which the layers show after slicing.
+- Pause, resume and stop send the name of the file on the page, so that a page that is out of date cannot stop
+  another print. Deleting something asks once more right at the button (`ui/remove-button.ts`).
 - The dialog that starts a print takes two steps: the first checks and returns a code, the second needs it. Do
   not add a shorter way.
 - Every printer gets its own card. A printer that does not answer is asked again

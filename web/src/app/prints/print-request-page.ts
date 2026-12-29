@@ -49,6 +49,7 @@ const ANSWERED: Record<Exclude<AskedPrint['state'], 'waiting'>, string> = {
                 <app-part-viewer
                   class="aspect-video overflow-hidden rounded-xl"
                   [modelId]="modelId"
+                  [objects]="objects()"
                   [color]="spool()?.color"
                 />
               } @placeholder {
@@ -176,6 +177,7 @@ export class PrintRequestPage {
   );
   /** Stays the same while the jobs load again, so that the model does not. */
   protected readonly modelId = computed(() => this.job()?.request.modelId);
+  protected readonly objects = computed(() => this.job()?.request.objects);
   protected readonly spool = computed(() =>
     this.slicer.spools().find(({ id }) => id === this.asked()?.spoolId),
   );

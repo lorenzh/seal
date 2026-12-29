@@ -42,13 +42,28 @@ export type JobResult = {
   bedTemperature: { firstLayer: number; otherLayers: number };
 };
 
-export type SliceChoice = {
+/** Degrees around fixed axes, first x, then y, then z. */
+export type Rotation = { x: number; y: number; z: number };
+
+/** One model on the plate, turned and scaled, once or several times. */
+export type PlateObject = {
   modelId: string;
+  name: string;
+  copies: number;
+  rotation: Rotation;
+  scale: number;
+};
+
+type SliceSettings = {
   printer: string;
   process: string;
   filament: string;
   plate: Plate;
 };
+
+/** One model as it is, or what to put on the plate. */
+export type SliceChoice = SliceSettings &
+  ({ modelId: string } | { objects: Omit<PlateObject, 'name'>[] });
 
 export type Job = {
   id: string;
@@ -56,7 +71,8 @@ export type Job = {
   setup?: object;
   createdAt: string;
   modelName: string;
-  request: SliceChoice;
+  /** `objects` is there when it is more than one model as it is. `modelId` is the first one then. */
+  request: SliceSettings & { modelId: string; objects?: PlateObject[] };
   profileCommit: string;
 } & (
   | { status: 'queued' | 'running' }

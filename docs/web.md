@@ -52,7 +52,7 @@ thin lines, one blue accent, and a small sky that shows how far the print is. Th
   come from the G-code, so they are what the printer does, until someone changes the pauses. Then they show the
   plan for the next slicing.
 - Pause, resume and stop send the name of the file on the page, so that a page that is out of date cannot stop
-  another print. Deleting something asks once more right at the button (`ui/remove-button.ts`).
+  another print. "Select" in the job list deletes several jobs, one request each. Deleting something asks once more right at the button (`ui/remove-button.ts`).
 - The dialog that starts a print takes two steps: the first checks and returns a code, the second needs it. Do
   not add a shorter way.
 - Every printer gets its own card. A printer that does not answer is asked again

@@ -41,7 +41,16 @@ describe('the monitoring', () => {
     await Bun.write(join(dir, 'orca/system-profiles.json'), JSON.stringify(index));
     const ender = { name: 'Ender', host: '192.0.2.1', profile: 'KE', plate: 'Cool Plate' };
     await Bun.write(join(dir, 'data/printers.json'), JSON.stringify([ender]));
-    server = await connect(join(dir, 'orca'), join(dir, 'data'), () => printer.connect());
+    server = await connect(
+      join(dir, 'orca'),
+      join(dir, 'data'),
+      () => printer.connect(),
+      undefined,
+      undefined,
+      async () => ({
+        ...{ model: 'jev-test', answers: FINE, tokens: 900, raw: { usage: 900 } },
+      }),
+    );
     const { db, printers, settings } = server.core;
     inspections = new Inspections(
       ...([db, join(dir, 'photos'), printers, settings] as const),
@@ -151,6 +160,19 @@ describe('the monitoring', () => {
     }
     expect(asOwner(() => inspections.rate(id, false)).right).toBe(false);
   });
+
+  test('agents read the checks and their photos, but nothing else', async () => {
+    asOwner(() => server.core.settings.change({ developer: true }));
+    const { id } = await asOwner(() => server.core.inspections.lookNow('Ender'));
+    const listed = await server.call('get_checks', { printer: 'Ender' });
+    expect(listed).toMatchObject({ sure: 0.7, entries: [{ id, answers: FINE, raw: null }] });
+    expect((await server.call('get_checks', { printer: 'Other' })).entries).toEqual([]);
+    const { content } = await server.client.callTool({ name: 'get_checks', arguments: { id } });
+    const kinds = (content as { type: string }[]).map(({ type }) => type);
+    expect(kinds).toEqual(['text', 'image', 'image', 'image']);
+    expect(JSON.stringify([listed, content])).not.toContain(KEY);
+    await expect(server.call('get_checks', { id: '../x' })).rejects.toThrow('gone');
+  }, 20_000);
 
   test('the key stays on the server', async () => {
     const shown = change({ cutPercent: 40 });

@@ -6,7 +6,7 @@ import { inspections } from '../db/schema.ts';
 import { PrinterError, type PrinterStatus } from '../printer/printer.ts';
 import { preparePhoto } from '../vision/photo.ts';
 import { judge as askTypeSafe, QUESTIONS, type Question, VisionError } from '../vision/typesafe.ts';
-import { requireOwner } from './actor.ts';
+import { currentActor, requireOwner } from './actor.ts';
 import type { PrintNews } from './print-watch.ts';
 import { fileTitle, type Printers } from './printers.ts';
 import { RequestError } from './request-error.ts';
@@ -60,7 +60,7 @@ export class Inspections {
     private readonly timing = TIMING,
   ) {}
 
-  /** The newest first, with the questions that the answers belong to. */
+  /** The newest first, with the questions that the answers belong to. Agents may read them too. */
   list({
     printer,
     before,
@@ -70,7 +70,6 @@ export class Inspections {
     before?: string;
     limit?: number;
   } = {}) {
-    requireOwner();
     const entries = this.db
       .select()
       .from(inspections)
@@ -78,7 +77,7 @@ export class Inspections {
       .orderBy(desc(inspections.id))
       .all()
       .filter((entry) => printer === undefined || entry.printer === printer);
-    const { developer } = this.settings.get();
+    const developer = currentActor() === 'owner' && this.settings.get().developer;
     return {
       ...{ questions: QUESTIONS, sure: SURE, more: entries.length > limit },
       // The whole answer is long, and only a developer reads it.
@@ -86,6 +85,12 @@ export class Inspections {
         .slice(0, limit)
         .map((entry) => (developer ? entry : { ...entry, raw: null })),
     };
+  }
+
+  get(id: string): Inspection {
+    const entry = this.db.select().from(inspections).where(eq(inspections.id, id)).get();
+    if (!entry) throw new RequestError('This check is gone');
+    return { ...entry, raw: null };
   }
 
   /** The owner says whether slicer was right, to find out how good it is. */
@@ -103,7 +108,6 @@ export class Inspections {
 
   /** One of the pictures that were sent. */
   async photoFile(id: string, name: string): Promise<string> {
-    requireOwner();
     const entry = this.db.select().from(inspections).where(eq(inspections.id, id)).get();
     const file = join(this.dir, id, `${Number(name)}.jpg`);
     if (!entry || !/^\d$/.test(name) || !(await Bun.file(file).exists())) {

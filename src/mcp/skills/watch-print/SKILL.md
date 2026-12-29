@@ -32,3 +32,4 @@ stop. When you cannot come back on your own after some minutes, say that instead
    reports an error, say clearly that the print may still run and that someone has to go to the printer.
 
 The checks that slicer does on its own only report. They pause nothing, so they do not replace you.
+`get_checks` shows them, with their photos. Use them as a hint and judge the photos yourself.

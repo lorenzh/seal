@@ -157,13 +157,13 @@ test('tells the owner at once when the pause does not work', async () => {
   expect(server.core.guard.list()).toEqual([]);
 });
 
-test('no agent turns it on, reads the settings or sees the checks', async () => {
+test('no agent turns it on, reads the settings or starts a check', async () => {
   for (const [method, path, content] of [
     ['POST', '/printers/Ender/guard', { on: true, file }],
     ['GET', '/settings', undefined],
     ['PATCH', '/settings', { developer: true }],
-    ['GET', '/inspections', undefined],
     ['POST', '/inspections', { printer: 'Ender' }],
+    ['PATCH', '/inspections/x', { right: true }],
     ['GET', '/diagnostics', undefined],
   ] as const) {
     expect((await server.api(method, path, content)).status).toBe(403);

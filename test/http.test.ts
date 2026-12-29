@@ -35,6 +35,7 @@ test('offers all tools', async () => {
     'emergency_pause',
     'get_calibration',
     'get_camera_photo',
+    'get_checks',
     'get_control_request',
     'get_file',
     'get_job',

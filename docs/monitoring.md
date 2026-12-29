@@ -58,6 +58,8 @@ provider, write a second function like `judge` and pass it to `openCore`.
 - According to their terms, TypeSafe deletes requests at once only in a custom plan.
 
 The key is in `slicer.db`, unencrypted, because the server needs it for every request. No answer of the API contains it.
-Agents see neither the settings nor the checks.
+Agents
+read the checks with `get_checks`, photos included, but not the raw answers. They see no settings, start no check and
+rate none.
 
 The photos of the newest 300 checks stay in `data/inspections/`. They are not in the activity log.

@@ -61,6 +61,7 @@ an agent and the web interface always get the same answer.
 | `list_jobs` | Find earlier jobs and when they were printed |
 | `get_camera_photo` | Show what the camera of a printer sees |
 | `emergency_pause` | Pause a print at once, when the owner turned that on for it |
+| `get_checks` | Read what the print monitoring saw, with its photos |
 | `get_calibration` | Read one calibration with its photos |
 | `suggest_calibration` | Suggest a value with a reason |
 | `accept_calibration` | Save the suggestion to the profile |

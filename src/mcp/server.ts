@@ -54,7 +54,7 @@ confirms it there. get_print_request waits for that and tells how it went.
 To pause, resume or stop a print, or to move the head of a printer that does nothing: call control_printer.
 It asks the user in the same way, and get_control_request tells what became of it.
 To watch a print for the user: load the skill watch-print. When something goes wrong, emergency_pause pauses
-a print at once, if the user turned that on for this print.
+a print at once, if the user turned that on for this print. get_checks shows what slicer's own monitoring saw.
 To change settings: save_profile changes them for every later print, so do it only when the user wants that.
 To calibrate a filament: start_calibration slices a test print, which prints like any other job. The user
 adds photos in the web interface or gives them to you: send those as JPEG without location data with
@@ -322,6 +322,33 @@ the command from get_upload_command. Look at them with get_calibration, call sug
       });
       if ('isError' in described) return described;
       return { content: [...described.content, jpeg(photo)] };
+    },
+  );
+
+  server.registerTool(
+    'get_checks',
+    {
+      description:
+        'Reads what the print monitoring of slicer saw: it sends camera photos of running prints to a model and records the answers. The newest first. Each answer goes from 0 for no to 1 for yes, questions has their meaning, and from sure on it counts as a yes. problem says why a check failed, reported whether the user got a notification, right what the user thinks of the answers. Pass id to read one check with the photos that were sent. The model is often wrong, so look at the photos before you rely on it. Empty when the user did not turn the monitoring on.',
+      inputSchema: z.object({
+        printer: z.string().optional().describe('Name from list_printers'),
+        before: z.string().optional().describe('Id of a check, to read older ones than it'),
+        id: z.string().optional().describe('Only this check, with its photos'),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ printer, before, id }) => {
+      if (id === undefined) return answer(() => core.inspections.list({ printer, before }));
+      const photos: Uint8Array[] = [];
+      const described = await answer(async () => {
+        const check = core.inspections.get(id);
+        for (let i = 0; i < check.photos; i++) {
+          photos.push(await Bun.file(await core.inspections.photoFile(id, `${i}`)).bytes());
+        }
+        return check;
+      });
+      if ('isError' in described) return described;
+      return { content: [...described.content, ...photos.map(jpeg)] };
     },
   );
 

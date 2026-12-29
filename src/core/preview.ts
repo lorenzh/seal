@@ -1,13 +1,12 @@
 import { deflateSync } from 'node:zlib';
 import { RequestError } from './request-error.ts';
+import { stlPoints } from './stl.ts';
 
 type Vector = [number, number, number];
 
 const SIZE = 144;
 /** Every pixel is the average of this many by this many samples, for smooth edges. */
 const SAMPLES = 2;
-const HEADER_BYTES = 84;
-const TRIANGLE_BYTES = 50;
 
 // The same direction as the start of the layer preview: from the front left, a little from above.
 const TO_CAMERA = unit([-0.55, -0.95, 0.75]);
@@ -19,7 +18,7 @@ const UP = cross(TO_CAMERA, RIGHT);
  * colour of the filament.
  */
 export function drawPreview(stl: Uint8Array): Uint8Array<ArrayBuffer> {
-  const points = readPoints(stl);
+  const points = stlPoints(stl);
   const count = points.length / 3;
 
   // Turn every point into the picture: x to the right, y down, depth towards the camera.
@@ -53,28 +52,6 @@ export function drawPreview(stl: Uint8Array): Uint8Array<ArrayBuffer> {
     fill(corners, shade, side, depths, shades);
   }
   return png(shades, depths, side);
-}
-
-/** Nine numbers per triangle. */
-function readPoints(stl: Uint8Array): Float32Array {
-  const view = new DataView(stl.buffer, stl.byteOffset, stl.byteLength);
-  const count = stl.byteLength < HEADER_BYTES ? -1 : view.getUint32(80, true);
-  if (stl.byteLength === HEADER_BYTES + count * TRIANGLE_BYTES) {
-    const points = new Float32Array(count * 9);
-    for (let i = 0; i < points.length; i++) {
-      const at = HEADER_BYTES + Math.floor(i / 9) * TRIANGLE_BYTES + 12 + (i % 9) * 4;
-      points[i] = view.getFloat32(at, true);
-    }
-    return points;
-  }
-  const text = new TextDecoder().decode(stl);
-  const points = [...text.matchAll(/\bvertex\s+(\S+)\s+(\S+)\s+(\S+)/g)].flatMap((found) =>
-    found.slice(1).map(Number),
-  );
-  if (!/^\s*solid/.test(text) || points.length % 9 !== 0) {
-    throw new RequestError('The model is not an STL file');
-  }
-  return Float32Array.from(points);
 }
 
 /** From 0 to 255. Light comes from the camera and from above, so every face stays visible. */

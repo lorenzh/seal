@@ -116,6 +116,24 @@ test('keeps a job that is not finished or that an agent wants to print', async (
   expect(removed()).toEqual(['spool-removed White', 'job-removed part.stl']);
 });
 
+test('a model stays while it is part of another plate', async () => {
+  const [first, second] = [await server.upload(), await server.upload()];
+  const together = job(1, first.id);
+  const piece = { name: 'part.stl', copies: 1, rotation: { x: 0, y: 0, z: 0 }, scale: 1 };
+  const objects = [first, second].map(({ id }) => ({ ...piece, modelId: id }));
+  const request = { ...together.request, objects };
+  server.core.db
+    .insert(jobs)
+    .values([{ ...together, request }, job(2, second.id)])
+    .run();
+
+  await removeJob(2);
+  expect(await exists(data('models', second.id))).toBe(true);
+  await removeJob(1);
+  expect(await exists(data('models', first.id))).toBe(false);
+  expect(await exists(data('models', second.id))).toBe(false);
+});
+
 test('a calibration goes with its job, the others stay', async () => {
   const calibration = (last: number) => ({
     ...{ id: id(last), createdAt: '2026-12-01T10:00:00.000Z', jobId: id(last) },

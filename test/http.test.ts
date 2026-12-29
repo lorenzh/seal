@@ -38,6 +38,7 @@ test('offers all tools', async () => {
     'get_profile',
     'get_upload_command',
     'list_calibrations',
+    'list_jobs',
     'list_printers',
     'list_profiles',
     'list_spools',

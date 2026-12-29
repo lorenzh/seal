@@ -5,11 +5,17 @@ import { type PlacedPart, readWithOrca, type SettingValue, sliceWithOrca } from 
 import { OrcaDataDir } from '../orca/data-dir.ts';
 import { numberSetting, readSettings } from '../orca/gcode.ts';
 import { bedTemperatureKey, type Plate } from '../orca/plates.ts';
+import { isTurnedOrScaled, type PlateObject, turnAndScale } from './plate-objects.ts';
 import { RequestError } from './request-error.ts';
 import { Mesh } from './stl.ts';
 
 export type SliceRequest = {
+  /** One model as it is. The G-code is named after it. */
   modelFile: string;
+  /** What to put on the plate instead, when it is more than that. */
+  objects?: SliceObject[];
+  /** Another file name for the G-code. */
+  name?: string;
   /** Profile names, either a user profile or one that ships with Orca. */
   printer: string;
   process: string;
@@ -18,6 +24,8 @@ export type SliceRequest = {
   plate: Plate;
   setup?: SliceSetup;
 };
+
+export type SliceObject = Pick<PlateObject, 'copies' | 'rotation' | 'scale'> & { file: string };
 
 /** What a calibration print changes compared to its profiles. The profiles themselves stay as they are. */
 export type SliceSetup = {
@@ -49,6 +57,7 @@ export async function slice(
 ): Promise<SliceResult> {
   const { plate, setup = {} } = request;
   const modelFile = resolve(request.modelFile);
+  const name = request.name ?? basename(modelFile);
 
   await using dataDir = await OrcaDataDir.create(locations.orcaHome, locations.profilesDir);
   const workDir = await mkdtemp(join(tmpdir(), 'slice-'));
@@ -56,7 +65,11 @@ export async function slice(
     const output = await sliceWithOrca({
       orcaHome: locations.orcaHome,
       dataDir: dataDir.path,
-      model: setup.parts ? await splitParts(modelFile, setup.parts, workDir) : modelFile,
+      model: setup.parts
+        ? await splitParts(modelFile, setup.parts, workDir)
+        : request.objects
+          ? await placeObjects(request.objects, workDir)
+          : [modelFile],
       machineFile: await machineFile(request.printer, setup, dataDir, locations.orcaHome),
       processFile: await dataDir.profileFile('process', request.process, setup.process),
       filamentFile: await dataDir.profileFile('filament', request.filament, setup.filament),
@@ -76,15 +89,13 @@ export async function slice(
     }
 
     await mkdir(locations.outputDir, { recursive: true });
-    const gcodeFile = join(locations.outputDir, `${basename(modelFile, extname(modelFile))}.gcode`);
+    const gcodeFile = join(locations.outputDir, `${basename(name, extname(name))}.gcode`);
     await copyFile(output.gcodeFile, gcodeFile);
 
     return {
       ...output,
       gcodeFile,
-      modelSha256: new Bun.CryptoHasher('sha256')
-        .update(await Bun.file(modelFile).bytes())
-        .digest('hex'),
+      modelSha256: await sha256(request.objects?.map(({ file }) => file) ?? [modelFile]),
       layerHeight: numberSetting(settings, 'layer_height'),
       nozzleTemperature: {
         firstLayer: numberSetting(settings, 'nozzle_temperature_initial_layer'),
@@ -95,6 +106,27 @@ export async function slice(
   } finally {
     await rm(workDir, { recursive: true, force: true });
   }
+}
+
+async function sha256(files: string[]): Promise<string> {
+  const hasher = new Bun.CryptoHasher('sha256');
+  for (const file of files) hasher.update(await Bun.file(file).bytes());
+  return hasher.digest('hex');
+}
+
+/** Writes every turned or scaled model once, and names its file once for every copy. */
+async function placeObjects(objects: SliceObject[], dir: string): Promise<string[]> {
+  const files: string[] = [];
+  for (const [i, object] of objects.entries()) {
+    let file = resolve(object.file);
+    if (isTurnedOrScaled(object)) {
+      const stl = turnAndScale(await Bun.file(file).bytes(), object);
+      file = join(dir, `${i + 1}-${basename(file)}`);
+      await Bun.write(file, stl);
+    }
+    for (let copy = 0; copy < object.copies; copy++) files.push(file);
+  }
+  return files;
 }
 
 async function machineFile(

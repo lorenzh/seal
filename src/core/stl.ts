@@ -1,8 +1,45 @@
+import { RequestError } from './request-error.ts';
+
 type Point = [number, number, number];
 type Triangle = [Point, Point, Point];
 
 const HEADER_BYTES = 84;
 const TRIANGLE_BYTES = 50;
+
+/** The corners of all triangles of a binary or text STL, one number after the other. */
+export function stlPoints(stl: Uint8Array): Float32Array {
+  const view = new DataView(stl.buffer, stl.byteOffset, stl.byteLength);
+  const count = stl.byteLength < HEADER_BYTES ? -1 : view.getUint32(80, true);
+  if (stl.byteLength === HEADER_BYTES + count * TRIANGLE_BYTES) {
+    const points = new Float32Array(count * 9);
+    for (let i = 0; i < points.length; i++) {
+      const at = HEADER_BYTES + Math.floor(i / 9) * TRIANGLE_BYTES + 12 + (i % 9) * 4;
+      points[i] = view.getFloat32(at, true);
+    }
+    return points;
+  }
+  const text = new TextDecoder().decode(stl);
+  const points = [...text.matchAll(/\bvertex\s+(\S+)\s+(\S+)\s+(\S+)/g)].flatMap((found) =>
+    found.slice(1).map(Number),
+  );
+  if (!/^\s*solid/.test(text) || points.length % 9 !== 0) {
+    throw new RequestError('The model is not an STL file');
+  }
+  return Float32Array.from(points);
+}
+
+/** Writes corners as a binary STL. The normals stay 0, slicers take them from the order of the corners. */
+export function writeStl(points: Float32Array): Uint8Array<ArrayBuffer> {
+  const count = points.length / 9;
+  const bytes = new Uint8Array(HEADER_BYTES + count * TRIANGLE_BYTES);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(80, count, true);
+  points.forEach((value, i) => {
+    const at = HEADER_BYTES + Math.floor(i / 9) * TRIANGLE_BYTES + 12 + (i % 9) * 4;
+    view.setFloat32(at, value, true);
+  });
+  return bytes;
+}
 
 /** The triangles of a model, with the few operations that calibration prints need. */
 export class Mesh {

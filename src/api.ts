@@ -4,6 +4,7 @@ import type { Core } from './core/core.ts';
 import { RequestError } from './core/request-error.ts';
 import { PLATES } from './orca/plates.ts';
 import { CONTROLS } from './printer/creality.ts';
+import { sliceInput } from './slice-input.ts';
 
 /** The JSON routes of the web interface. Like the MCP tools they only translate requests into core calls. */
 
@@ -28,13 +29,6 @@ const profileChange = z.strictObject({
   settings: z.record(z.string(), settingValue.nullable()),
   revision: z.string().nullable(),
   reason: z.string(),
-});
-const sliceChoice = z.strictObject({
-  modelId: z.string(),
-  printer: z.string(),
-  process: z.string(),
-  filament: z.string(),
-  plate: z.enum(PLATES).optional(),
 });
 const printRequest = z.strictObject({
   jobId: z.string(),
@@ -93,7 +87,7 @@ const ROUTES: Route[] = [
   route('GET', '/jobs', ({ core }) => core.jobs.list()),
   route('GET', '/jobs/:id', ({ core, id }) => core.jobs.get(id)),
   route('POST', '/jobs', async ({ core, request }) =>
-    core.jobs.start(await body(request, sliceChoice)),
+    core.jobs.start(await body(request, sliceInput)),
   ),
 
   route('DELETE', '/jobs/:id', async ({ core, id }) => {

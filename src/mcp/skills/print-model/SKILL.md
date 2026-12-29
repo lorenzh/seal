@@ -8,11 +8,16 @@ description:
 
 # Print a model
 
+For "print that again", look for the job with `list_jobs` first. When its filament and plate still fit, go
+to step 5: it does not need to be sliced again. Slice it again when a profile was changed since then.
+
 1. **Choose.** `list_printers` for the machine profile, the plate and the state, `list_spools` for the
    filament. Ask which spool is loaded when it is not clear. `list_profiles` with kind `process` and the
    printer shows the qualities. Take the 0.20 mm standard one unless the user wants it finer or faster.
 2. **Check the model.** It has to be an STL in millimeters, lying the way it should be printed: flat side
-   down, few overhangs. Slicing does not turn it.
+   down, few overhangs. When it does not lie like that, turn it: pass it to `slice` in `objects` with a
+   `rotation`. A model in inches needs the `scale` 25.4. `objects` also takes `copies` and several models for
+   one plate, all with the same profiles.
 3. **Slice.** `get_upload_command`, run it, `slice`, then `get_job`. Tell the user the print time, the
    filament use and whether the spool holds enough.
 4. **Settings.** Supports, brim, infill and walls come from the process profile. When the model needs

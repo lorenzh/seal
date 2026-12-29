@@ -118,6 +118,27 @@ test('asks first, then prints and subtracts the filament from that spool only', 
   expect(print.spool.prints).toMatchObject([{ jobId: JOB_ID, grams: 2.5593 }]);
 });
 
+test('an agent finds an earlier job, and when it was printed', async () => {
+  const other = JOB_ID.replace('5897', '5898');
+  server.core.db
+    .insert(jobs)
+    .values({ ...JOB, id: other, modelName: 'Other.stl' })
+    .run();
+  await finishPrint((await startPrint()).confirmationCode);
+  const { total, jobs: found } = await server.call('list_jobs', {});
+  expect(total).toBe(2);
+  expect(found).toMatchObject([
+    { modelName: 'Other.stl', prints: [] },
+    {
+      ...{ id: JOB_ID, status: 'done', filamentGrams: 2.5593, request: { filament: 'PLA' } },
+      prints: [{ spoolId, spool: 'White', startedAt: expect.any(String) }],
+    },
+  ]);
+  expect(await server.call('list_jobs', { search: 'MY PART', limit: 1 })).toMatchObject({
+    ...{ total: 1, jobs: [{ id: JOB_ID }] },
+  });
+});
+
 test('a confirmation is good for one start of one print', async () => {
   const other = (await server.call('list_spools', {}))[1].id;
   const { confirmationCode } = await startPrint();

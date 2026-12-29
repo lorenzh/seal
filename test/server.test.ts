@@ -50,6 +50,38 @@ describe.skipIf(!ORCA_HOME)('server with Orca', () => {
     expect(toolpathSha256(await gcode.text())).toBe(desktop.toolpathSha256);
   });
 
+  test('slices several models as one job and names it after them', async () => {
+    const other = (await server.upload('bracket.stl', 'other.stl')).id;
+    const objects = [
+      { modelId, copies: 2 },
+      { modelId: other, rotation: { x: 90 }, scale: 1.5 },
+    ];
+    const { id } = await server.call('slice', { ...REQUEST, objects });
+    const job = await server.call('get_job', { id });
+    expect(job).toMatchObject({
+      status: 'done',
+      modelName: 'bracket and 2 more.stl',
+      request: {
+        modelId,
+        objects: [
+          { name: 'bracket.stl', copies: 2, rotation: { x: 0, y: 0, z: 0 }, scale: 1 },
+          { name: 'other.stl', copies: 1, rotation: { x: 90, y: 0, z: 0 }, scale: 1.5 },
+        ],
+      },
+    });
+    const gcode = await (await server.request(`/jobs/${id}/gcode`)).text();
+    expect(new Set(gcode.match(/^; printing object .*$/gm)).size).toBe(3);
+
+    // One model as it is stays the simple job, whichever way it is given.
+    const plain = await server.call('slice', { ...REQUEST, objects: [{ modelId, copies: 1 }] });
+    expect(plain.request.objects).toBeUndefined();
+    const { gcodeUrl } = await server.call('get_job', { id: plain.id });
+    const text = await (await server.request(gcodeUrl)).text();
+    expect(toolpathSha256(text)).toBe(desktop.toolpathSha256);
+    await expect(server.call('slice', { ...REQUEST, modelId, objects })).rejects.toThrow('either');
+    await expect(server.call('slice', REQUEST)).rejects.toThrow('either');
+  });
+
   test("reports Orca's reason for a broken model", async () => {
     const response = await server.request('/models?name=broken.stl', { method: 'POST', body: 'x' });
     const broken = (await response.json()) as { id: string };

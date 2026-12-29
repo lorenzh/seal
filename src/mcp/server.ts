@@ -3,13 +3,14 @@ import { z } from 'zod';
 import { ForbiddenError } from '../core/actor.ts';
 import { CALIBRATION_TESTS } from '../core/calibration-tests.ts';
 import type { Core } from '../core/core.ts';
+import { listJobs } from '../core/job-list.ts';
 import type { Job } from '../core/jobs.ts';
 import type { AskedPrint } from '../core/print-requests.ts';
 import { RequestError } from '../core/request-error.ts';
 import { OrcaError } from '../orca/cli.ts';
 import { PROFILE_KINDS } from '../orca/data-dir.ts';
-import { PLATES } from '../orca/plates.ts';
 import { PrinterError } from '../printer/creality.ts';
+import { sliceInput } from '../slice-input.ts';
 import { GUIDES, readGuide, skills } from './guides.ts';
 
 const WAIT_MS = 20_000;
@@ -39,6 +40,8 @@ Before slicing: list_printers gives the machine profile, build plate and state, 
 that is there and its profile. Do not guess profile names, and ask the user when several spools fit.
 To slice: call get_upload_command and run it, which returns the model id. Call slice, then get_job. Tell the
 user the print time and the filament use.
+To turn, scale or copy models or print several together, pass them to slice as objects.
+To print an earlier job again: find it with list_jobs. You do not need to slice it again.
 To print: call start_print and give the user the link from its answer. The print starts only when the user
 confirms it there. get_print_request waits for that and tells how it went.
 To change settings: save_profile changes them for every later print, so do it only when the user wants that.
@@ -135,21 +138,24 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     'slice',
     {
       description:
-        'Starts slicing an uploaded STL and returns the job. Upload first with get_upload_command.',
-      inputSchema: z.object({
-        modelId: z.string().describe('Id returned by the upload'),
-        printer: z.string().describe('Name of a machine profile'),
-        process: z.string().describe('Name of a process profile'),
-        filament: z.string().describe('Name of a filament profile'),
-        plate: z
-          .enum(PLATES)
-          .optional()
-          .describe(
-            'Build plate, which decides the bed temperature. Leave it out to use the one on the printer. A smooth PEI plate is the High Temp Plate',
-          ),
-      }),
+        'Starts slicing an uploaded STL and returns the job. Upload first with get_upload_command. With objects it turns and scales models, and puts several on one plate.',
+      inputSchema: sliceInput,
     },
     (request) => answer(async () => describeJob(await core.jobs.start(request), link)),
+  );
+
+  server.registerTool(
+    'list_jobs',
+    {
+      description:
+        'Lists sliced jobs in short, the newest first, with when and with which spool they were printed. Use it to find an earlier job, for example to print it again: a finished job prints with start_print without slicing it again.',
+      inputSchema: z.object({
+        search: z.string().optional().describe('Part of the model name'),
+        limit: z.number().int().min(1).max(100).default(20),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    (choice) => answer(() => listJobs(core, choice)),
   );
 
   server.registerTool(

@@ -17,6 +17,14 @@ Creality profiles and Orca's filament library are loaded. Add another vendor in
 - **Listing.** Orca ships its system profiles in a binary file. `scripts/index-profiles.ts` reads
   their names and printers from Orca's repository while the image is built.
 
+## More than one model on a plate
+
+A job for one model as it is passes the uploaded file to Orca untouched, so its toolpath stays the same as on
+the desktop. For everything else the job has `objects`: the model, how many copies, a rotation and a scale.
+`src/core/plate-objects.ts` writes the turned model with its lowest point on the plate, and Orca gets one file
+name for every piece and arranges them. Rotations are degrees around fixed axes, first x, then y, then z.
+The viewer in the web interface turns models in the same order.
+
 ## What Orca's CLI needs
 
 These cost time to find out and are easy to break:
@@ -26,6 +34,8 @@ These cost time to find out and are easy to break:
 - It ignores a user profile that has no `version` or shares its name with a system profile.
 - It assumes `Cool Plate`, whatever the desktop has selected.
 - It turns the model by 90 degrees on bed slingers unless `--align-to-y-axis=0` is set.
+- It arranges several model files by itself. What does not fit goes on a second plate, with exit code 0. The
+  server refuses that. A piece that is too large for the bed fails.
 - It slices for a plate the filament does not support and leaves the bed cold. The core refuses this.
 - It does not check that a filament fits the printer. The core checks it.
 - It reads `21O` as 21, `abc` as 0, and drops unknown settings, all with exit code 0.

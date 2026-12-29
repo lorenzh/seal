@@ -15,8 +15,8 @@ export type PlacedPart = { file: string; settings: Record<string, string> };
 export type SliceRun = {
   orcaHome: string;
   dataDir: string;
-  /** One model, or parts that already have their place on the plate. */
-  model: string | PlacedPart[];
+  /** Model files for Orca to arrange, one for every piece, or parts that already have their place. */
+  model: string[] | PlacedPart[];
   machineFile: string;
   processFile: string;
   filamentFile: string;
@@ -38,12 +38,17 @@ export async function sliceWithOrca(run: SliceRun): Promise<SliceOutput> {
     ...['--load-filaments', run.filamentFile],
     ...['--curr-bed-type', run.plate],
     ...['--slice', '0', '--export-statistics', '--outputdir', run.outputDir],
-    ...(typeof run.model === 'string'
-      ? // Centre the model like the desktop does on import. Left alone, the CLI also turns it by 90
+    ...(areFiles(run.model)
+      ? // Centre a single model like the desktop does on import. Left alone, the CLI also turns it by 90
         // degrees on bed slingers, which changes the toolpath.
-        ['--arrange', '1', '--align-to-y-axis=0', run.model]
+        ['--arrange', '1', '--align-to-y-axis=0', ...run.model]
       : ['--load-assemble-list', await writePartList(run.model, run.dataDir)]),
   ]);
+
+  // Orca puts what does not fit on more plates.
+  if (await Bun.file(join(run.outputDir, 'plate_2.gcode')).exists()) {
+    throw new OrcaError('This does not fit on one plate. Take fewer or smaller pieces');
+  }
 
   const statistics = await Bun.file(join(run.outputDir, 'plate_1.statistics.json')).json();
   const [filament] = statistics.summary.filaments;
@@ -54,6 +59,10 @@ export async function sliceWithOrca(run: SliceRun): Promise<SliceOutput> {
     filamentMillimeters: filament.length,
     filamentGrams: filament.weight,
   };
+}
+
+function areFiles(model: SliceRun['model']): model is string[] {
+  return typeof model[0] === 'string';
 }
 
 async function writePartList(parts: PlacedPart[], dir: string): Promise<string> {

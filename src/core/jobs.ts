@@ -8,14 +8,34 @@ import { OrcaError } from '../orca/cli.ts';
 import type { Plate } from '../orca/plates.ts';
 import type { GitRepository } from './git.ts';
 import type { Models } from './models.ts';
+import {
+  checkObjects,
+  isPlain,
+  type ObjectChoice,
+  type PlateObject,
+  plateName,
+  plateObject,
+} from './plate-objects.ts';
 import type { Printers } from './printers.ts';
 import type { ProfileChoice, Profiles } from './profiles.ts';
 import { RequestError } from './request-error.ts';
 import { type SliceResult, type SliceSetup, slice } from './slice.ts';
 
-export type JobRequest = ProfileChoice & { modelId: string; plate: Plate };
+export type JobRequest = ProfileChoice & {
+  /** The model, or the first one of several. */
+  modelId: string;
+  plate: Plate;
+  /** Only when it is more than one model as it is. */
+  objects?: PlateObject[];
+};
 
-export type SliceChoice = Omit<JobRequest, 'plate'> & { plate?: Plate };
+export type SliceChoice = ProfileChoice & {
+  plate?: Plate;
+  /** One model as it is. */
+  modelId?: string;
+  /** Or models to turn, scale, copy or print together. */
+  objects?: ObjectChoice[];
+};
 
 export type Job = {
   id: string;
@@ -61,31 +81,50 @@ export class Jobs {
   }
 
   /** Without a plate, the job is for the one on the printer. */
-  async start({ plate: chosenPlate, ...choice }: SliceChoice, setup?: SliceSetup): Promise<Job> {
-    const plate = chosenPlate ?? (await this.printers.plateFor(choice.printer));
+  async start(choice: SliceChoice, setup?: SliceSetup): Promise<Job> {
+    const plate = choice.plate ?? (await this.printers.plateFor(choice.printer));
     if (!plate) {
       throw new RequestError(
         `Name the build plate, no printer with "${choice.printer}" tells which one it has`,
       );
     }
-    const request: JobRequest = { ...choice, plate };
-    const modelFile = await this.models.file(request.modelId);
+    const objects = await this.objects(choice);
+    const { printer, process, filament } = choice;
+    const request: JobRequest = {
+      ...{ modelId: objects[0]?.modelId ?? '', printer, process, filament, plate },
+      ...(!isPlain(objects) && { objects }),
+    };
     const job: Job = {
       id: Bun.randomUUIDv7(),
       status: 'queued',
       createdAt: new Date().toISOString(),
-      modelName: basename(modelFile),
+      modelName: plateName(objects),
       request,
       profileCommit: await this.profiles.prepareSlice(request),
       ...(setup && { setup }),
     };
     this.store(job);
 
-    const run = this.lastRun.then(() => this.run(job, modelFile));
+    const run = this.lastRun.then(() => this.run(job));
     this.lastRun = run.catch((error) => console.error(`Job ${job.id} was not recorded:`, error));
     this.unfinished.set(job.id, this.lastRun);
     this.lastRun.then(() => this.unfinished.delete(job.id));
     return job;
+  }
+
+  /** What to put on the plate, with everything that was left out. */
+  private async objects({ modelId, objects }: SliceChoice): Promise<PlateObject[]> {
+    if ((modelId === undefined) === (objects === undefined)) {
+      throw new RequestError('Give either modelId or objects');
+    }
+    const choices = objects ?? [{ modelId: modelId ?? '' }];
+    const checked = await Promise.all(
+      choices.map(async (choice) =>
+        plateObject(choice, basename(await this.models.file(choice.modelId))),
+      ),
+    );
+    checkObjects(checked);
+    return checked;
   }
 
   /** The newest jobs first. */
@@ -132,14 +171,23 @@ export class Jobs {
     return modelIds(removed.request).filter((id) => !used.has(id));
   }
 
-  private async run(job: Job, modelFile: string): Promise<void> {
+  private async run(job: Job): Promise<void> {
     this.store({ ...job, status: 'running' });
     const profilesDir = await mkdtemp(join(tmpdir(), 'profiles-'));
     try {
       // The profiles may have changed since. The job uses the commit it records.
       await this.repository.export(job.profileCommit, profilesDir);
+      const { modelId, objects, ...choice } = job.request;
+      const modelFile = await this.models.file(modelId);
+      const placed = objects?.map(async (object) => ({
+        ...object,
+        file: await this.models.file(object.modelId),
+      }));
       const { gcodeFile: _, ...result } = await slice(
-        { ...job.request, modelFile, setup: job.setup },
+        {
+          ...{ ...choice, modelFile, name: job.modelName, setup: job.setup },
+          ...(placed && { objects: await Promise.all(placed) }),
+        },
         { orcaHome: this.orcaHome, profilesDir, outputDir: join(this.dir, job.id) },
       );
       this.store({ ...job, status: 'done', finishedAt: new Date().toISOString(), result });
@@ -166,8 +214,8 @@ export class Jobs {
   }
 }
 
-function modelIds({ modelId }: JobRequest): string[] {
-  return [modelId];
+function modelIds({ modelId, objects = [] }: JobRequest): string[] {
+  return [...new Set([modelId, ...objects.map((object) => object.modelId)])];
 }
 
 /** The columns are wider than the type: the status decides which of them are filled. */

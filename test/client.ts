@@ -22,8 +22,9 @@ export async function connect(
   sendPush: Parameters<typeof openLogin>[3] = async () => {
     throw new Error('This test sends no notifications');
   },
+  judge?: Parameters<typeof openCore>[3],
 ) {
-  const core = await openCore(orcaHome, dataDir, openPrinter);
+  const core = await openCore(orcaHome, dataDir, openPrinter, judge);
   const login = await openLogin(core, dataDir, 0, sendPush);
   // Some tests open the same data again.
   const { length } = login.agents.list();

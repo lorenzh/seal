@@ -34,7 +34,7 @@ docker compose exec slicer-server bun src/access-cli.ts password
 ```
 
 Without a login nobody sees or changes anything. The server also refuses requests that use a host name
-which is not in `SLICER_URL`, and requests from other websites. "Account" in the web interface adds
+which is not in `SLICER_URL`, and requests from other websites. "Account" in the settings adds
 passkeys and an authenticator app. To reach the server from outside, put a proxy with HTTPS in front of
 it, see [login and access from outside](docs/login.md).
 
@@ -44,8 +44,8 @@ Open the address in `SLICER_URL`. It is made for the phone first and works on la
 an STL, choose a spool and a layer height, slice, look at the layers, print. Light and dark follow the
 sun. "Print…" opens the question that an agent would ask you in the chat.
 
-On its HTTPS address you can install slicer as an app and turn on notifications, both on the Account page. An
-iPhone needs the app first: tap Share, then "Add to Home Screen".
+On its HTTPS address you can install slicer as an app and turn on notifications, both under "Notifications" in the
+settings. An iPhone needs the app first: tap Share, then "Add to Home Screen".
 
 ## Connect an agent
 
@@ -56,7 +56,7 @@ claude mcp add --scope user --transport http slicer https://slicer.example.org/m
 codex mcp add slicer --url https://slicer.example.org/mcp
 ```
 
-At home without HTTPS, and for scripts, the agent needs a key. Create it on the Account page or here:
+At home without HTTPS, and for scripts, the agent needs a key. Create it under "Agents" in the settings or here:
 
 ```bash
 docker compose exec slicer-server bun src/access-cli.ts key add claude
@@ -70,8 +70,8 @@ claude mcp add --scope user --transport http slicer http://192.0.2.10:8765/mcp \
 codex mcp add slicer --url http://192.0.2.10:8765/mcp --bearer-token-env-var SLICER_KEY
 ```
 
-Agents can ask for prints, but only you can start them. The Account page removes agents and shows what each
-one did.
+Agents can ask for prints, but only you can start them. The settings remove agents and show what each one
+did.
 
 The agent uploads models with `curl`, so it needs permission to run that. Codex also needs network
 access in its sandbox.
@@ -132,6 +132,19 @@ The Printers page pauses, resumes and stops a print. An agent can only ask for t
 position, and you confirm it like a print. With notifications on, your phone tells you when a
 print is finished, failed or paused by itself. See [printing](docs/printing.md) for how it talks to the printer.
 
+### Watch a print
+
+A part that comes off the plate can end as a lump around the nozzle. Two things help, both are off at first:
+
+- **Emergency pause.** Tick it when you start a print, or on the Printers page while it runs. An agent that watches
+  the camera may then pause this one print without asking. You get a notification. When you do not answer within 10
+  minutes, slicer stops the print. Ask your agent to "watch the print" to use it.
+- **Print monitoring.** slicer sends photos of a running print to a model by [TypeSafe](https://typesafe.ai) and tells
+  you when something looks wrong. You choose how often. It needs an API key, which you enter in the settings. It
+  never pauses a print, because nobody knows yet how often it is right. "Checks" shows every photo and answer.
+
+Neither one replaces a look at the printer. See [monitoring](docs/monitoring.md).
+
 ## Calibrate a filament
 
 Open one of your filament profiles in the web interface and choose "Calibrate". It leads through three
@@ -148,9 +161,10 @@ Everything lives in `data/`. Back up this folder.
 | `data/profiles/` | User profiles as a Git repository. `git log` shows every change and its reason |
 | `data/models/` | Uploaded STL files |
 | `data/documents/` | Uploaded PDF and Markdown files |
-| `data/slicer.db` | SQLite database with printers and their passwords, spools, projects, jobs, calibrations, the login and the activity log. Keep it private |
+| `data/slicer.db` | SQLite database with printers and their passwords, the API key of the monitoring, spools, projects, jobs, calibrations, settings, the login and the activity log. Keep it private |
 | `data/jobs/` | One folder per job, with its G-code |
 | `data/calibrations/` | One folder per calibration, with its photos |
+| `data/inspections/` | Photos that the monitoring sent, for the newest 300 checks |
 | `data/auth-secret` | Protects the login in the database. Keep it private |
 | `data/push-keys.json` | Signs notifications. Without it every device has to turn them on again. Keep it private |
 

@@ -12,7 +12,8 @@ Printing works on a real Ender-3 V3 KE. The connections for other printers only 
 against simulated ones. Read [docs/slicing.md](docs/slicing.md) before changing how Orca is
 called, [docs/printing.md](docs/printing.md) before changing how the printer is called,
 [docs/calibration.md](docs/calibration.md) before changing the calibration prints,
-[docs/login.md](docs/login.md) before changing who may do what, and
+[docs/login.md](docs/login.md) before changing who may do what,
+[docs/monitoring.md](docs/monitoring.md) before changing the emergency pause or the checks of prints, and
 [docs/web.md](docs/web.md) before changing the web interface.
 
 | Command | Does |
@@ -47,6 +48,7 @@ Create a folder with its first file, not before.
 | `src/db/` | Tables, migrations, and the takeover of the old JSON files |
 | `src/orca/` | The only code that starts the Orca CLI |
 | `src/printer/` | The only code that talks to a printer. `printer.ts` has the rules for all, every other file one protocol |
+| `src/vision/` | The only code that sends photos to a model, and that prepares them for it |
 | `src/mcp/` | MCP tools. Each one checks its input and calls the core |
 | `src/mcp/skills/` | Guides for agents, served as MCP skills and through `read_guide`. Change them together with the tools they name |
 | `src/auth/` | Who may use the server: owner, agents and the only code that calls Better Auth |
@@ -70,6 +72,11 @@ Example: a new `duplicate_profile` tool gets its rule and test in `src/core/`, a
 - Never start a print without the user's explicit yes for that job. Tests use the simulated printers in `test/`.
 - Agents only ask for prints, and to pause, resume, stop or move. Every new way to make the printer do
   something needs `requireOwner` in the core, and the proof of the owner when an agent asked.
+- The emergency pause is the one exception. While the owner turned it on for a print, an agent may pause exactly
+  that print, and slicer stops it when nobody answers. `src/core/guard.ts` decides. Never let it start, resume or
+  move anything, never turn it on by default, and never let the checks of `src/core/inspections.ts` use it
+  without a new decision of the owner.
+- The API key of the monitoring is a secret like that of a printer. It goes to TypeSafe and nowhere else.
 - The secret of a printer never leaves the server, except to that printer. No API answer, MCP tool, log or error
   contains it, and none that an agent reads contains an address: `reasonOf` in `src/printer/printer.ts` cuts it out. Say with which real printers a connection was tested, in `testedWith`, and nothing more.
 - Only the owner deletes. What belongs together goes together:

@@ -14,6 +14,8 @@ if (!ORCA_HOME) throw new Error('ORCA_HOME is not set. Run this in the container
 const core = await openCore(ORCA_HOME, SLICER_DATA);
 const login = await openLogin(core, SLICER_DATA);
 core.printWatch.start();
+core.guard.start();
+core.inspections.start();
 const server = Bun.serve({
   port: PORT,
   fetch: createFetchHandler(login, [url, ...otherUrls], WEB_DIR),

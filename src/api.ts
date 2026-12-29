@@ -43,6 +43,22 @@ const printRequest = z.strictObject({
   printer: z.string(),
   spoolId: z.string(),
   confirmationCode: z.string().optional(),
+  guarded: z.boolean().optional(),
+});
+
+const settingsChange = z.strictObject({
+  developer: z.boolean().optional(),
+  monitoring: z
+    .strictObject({
+      on: z.boolean(),
+      key: z.string().trim().max(300),
+      cutPercent: z.number().int().min(0).max(60),
+      firstLayers: z.number().int().min(0).max(100),
+      firstMinutes: z.number().int().min(1).max(120),
+      laterMinutes: z.number().int().min(1).max(120),
+    })
+    .partial()
+    .optional(),
 });
 
 const calibrationRequest = z.strictObject({
@@ -96,6 +112,47 @@ const ROUTES: Route[] = [
         headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' },
       }),
   ),
+
+  // The emergency pause.
+  route('GET', '/guards', ({ core }) => core.guard.list()),
+  route('POST', '/printers/:id/guard', async ({ core, id, request }) => {
+    const { on, file } = await body(request, z.strictObject({ on: z.boolean(), file: z.string() }));
+    if (on) await core.guard.turnOn(id, file);
+    else core.guard.turnOff(id);
+    return {};
+  }),
+
+  // What slicer sees when it looks at a print by itself.
+  route('GET', '/inspections', ({ core, query }) =>
+    core.inspections.list({
+      printer: query.get('printer') ?? undefined,
+      before: query.get('before') ?? undefined,
+      limit: query.get('limit') === '1' ? 1 : undefined,
+    }),
+  ),
+  route('POST', '/inspections', async ({ core, request }) =>
+    core.inspections.lookNow(
+      (await body(request, z.strictObject({ printer: z.string() }))).printer,
+    ),
+  ),
+  route('PATCH', '/inspections/:id', async ({ core, id, request }) => {
+    const { right } = await body(request, z.strictObject({ right: z.boolean().nullable() }));
+    return core.inspections.rate(id, right);
+  }),
+  route(
+    'GET',
+    '/inspections/:id/photos/:name',
+    async ({ core, id, name }) =>
+      new Response(Bun.file(await core.inspections.photoFile(id, name)), {
+        headers: { 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff' },
+      }),
+  ),
+
+  route('GET', '/settings', ({ core }) => core.settings.show()),
+  route('PATCH', '/settings', async ({ core, request }) =>
+    core.settings.change(await body(request, settingsChange)),
+  ),
+  route('GET', '/diagnostics', ({ core }) => core.diagnostics.read()),
 
   route('GET', '/jobs', ({ core }) => core.jobs.list()),
   route('GET', '/jobs/:id', ({ core, id }) => core.jobs.get(id)),
@@ -213,9 +270,9 @@ const ROUTES: Route[] = [
 
   // Without a code it only checks, like the MCP tool.
   route('POST', '/prints', async ({ core, request }) => {
-    const { confirmationCode, ...print } = await body(request, printRequest);
+    const { confirmationCode, guarded, ...print } = await body(request, printRequest);
     return confirmationCode
-      ? core.prints.start(print, confirmationCode)
+      ? core.prints.start(print, confirmationCode, guarded)
       : core.prints.prepare(print);
   }),
 ];

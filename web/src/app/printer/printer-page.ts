@@ -7,12 +7,15 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
 import { HlmProgress, HlmProgressIndicator } from '@spartan-ng/helm/progress';
-import { type Question, QuestionForm } from '../account/question-form';
 import { Slicer, showError } from '../api/slicer';
 import { PLATES, type Plate, type PrintControl, type Printer } from '../api/types';
+import { type Question, QuestionForm } from '../settings/question-form';
 import { Daylight } from '../sky/daylight';
 import { clock, duration, modelTitle } from '../ui/format';
 import { printer3d } from '../ui/printer-icon';
+import { RawData } from '../ui/raw-data';
+import { GuardChoice } from './guard-choice';
+import { LastCheck } from './last-check';
 import { PrinterCamera } from './printer-camera';
 import { goesOn, problemOf, STATES } from './states';
 
@@ -20,6 +23,7 @@ import { goesOn, problemOf, STATES } from './states';
   selector: 'app-printer-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    GuardChoice,
     HlmButton,
     HlmLabel,
     HlmNativeSelect,
@@ -28,8 +32,10 @@ import { goesOn, problemOf, STATES } from './states';
     HlmProgressIndicator,
     NgIcon,
     NgTemplateOutlet,
+    LastCheck,
     PrinterCamera,
     QuestionForm,
+    RawData,
     RouterLink,
   ],
   providers: [provideIcons({ lucideVideo, printer3d })],
@@ -88,7 +94,7 @@ import { goesOn, problemOf, STATES } from './states';
                 [attr.aria-label]="'Camera of ' + printer.name"
                 [attr.aria-pressed]="printer.watched"
                 [title]="printer.watched ? 'Hide camera' : 'Show camera'"
-                (click)="watch(printer.name)"
+                (click)="watch(printer.view, !printer.watched)"
               >
                 <ng-icon name="lucideVideo" aria-hidden="true" />
               </button>
@@ -122,8 +128,18 @@ import { goesOn, problemOf, STATES } from './states';
                 The printer reports: {{ printer.problem }}. Look at its display.
               </p>
             }
+            @if (printer.guard?.paused; as paused) {
+              <div role="alert" class="mx-4 mb-4 grid grid-cols-[minmax(0,1fr)] gap-1 rounded-xl bg-muted p-4">
+                <h3 class="font-medium text-destructive wrap-anywhere">{{ paused.by }} used the emergency pause</h3>
+                <p class="wrap-anywhere">{{ paused.reason }}</p>
+                <p class="text-muted-foreground">
+                  Look at the printer. slicer stops the print at {{ time(paused.stopsAt) }} if you do not
+                  resume it or leave it paused.
+                </p>
+              </div>
+            }
             @if (printer.watched) {
-              <app-printer-camera class="mb-4" [printer]="printer.name" />
+              <app-printer-camera class="mx-auto mb-4 max-w-[calc(50dvh*16/9)]" [printer]="printer.name" />
             }
             @if (printer.active) {
               <div class="grid grid-cols-[minmax(0,1fr)] gap-2.5 px-4 pb-4">
@@ -158,7 +174,22 @@ import { goesOn, problemOf, STATES } from './states';
                     <button hlmBtn variant="outline" [disabled]="!!busy()" (click)="askToStop(printer.name, status.file)">
                       Stop…
                     </button>
+                    @if (printer.guard?.paused) {
+                      <button hlmBtn variant="ghost" class="h-auto min-h-11 max-w-full whitespace-normal lg:min-h-9" [disabled]="!!busy()" (click)="guard(printer.name, false, status.file)">
+                        Leave it paused
+                      </button>
+                    }
                   </div>
+                }
+                @if (!printer.guard?.paused) {
+                  <app-guard-choice
+                    [on]="!!printer.guard"
+                    [disabled]="!!busy()"
+                    (onChange)="guard(printer.name, $event, status.file)"
+                  />
+                }
+                @if (checks() && status.camera) {
+                  <app-last-check [printer]="printer.name" [file]="status.file" />
                 }
               </div>
             }
@@ -191,6 +222,7 @@ import { goesOn, problemOf, STATES } from './states';
                 }
               </hlm-native-select>
             </div>
+            <app-raw-data class="border-t px-4 py-3" [value]="status" />
           } @else {
             <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pb-3">
               <p class="min-w-0 flex-1 basis-40 text-muted-foreground wrap-anywhere">{{ printer.problem }}</p>
@@ -216,8 +248,13 @@ export class PrinterPage {
   private readonly daylight = inject(Daylight);
   protected readonly plates = PLATES;
   protected readonly known = this.slicer.printers.known;
-  /** Printers whose camera is on. None at first, because pictures take a lot of data. */
-  private readonly watched = signal<ReadonlySet<string>>(new Set());
+  /**
+   * Cameras that were turned on or off. All are off at first, because pictures take a lot of data. After
+   * an emergency pause they are on, whatever was chosen before.
+   */
+  private readonly watched = signal<Record<string, boolean>>({});
+  /** Whether slicer looks at the prints. */
+  protected readonly checks = computed(() => !!this.slicer.settings()?.monitoring.on);
 
   /** The printer that a command is on its way to. */
   protected readonly busy = signal('');
@@ -234,16 +271,26 @@ export class PrinterPage {
     return target && Math.abs(target - temperature) > 3 ? `${now} of ${target} °C` : `${now} °C`;
   }
 
-  protected watch(printer: string): void {
-    const watched = new Set(this.watched());
-    if (!watched.delete(printer)) watched.add(printer);
-    this.watched.set(watched);
+  protected time(date: string): string {
+    return clock(new Date(date));
   }
 
-  protected async control(printer: string, action: PrintControl, file: string): Promise<void> {
+  protected watch(view: string, on: boolean): void {
+    this.watched.update((watched) => ({ ...watched, [view]: on }));
+  }
+
+  protected control(printer: string, action: PrintControl, file: string): Promise<void> {
+    return this.command(printer, () => this.slicer.controlPrint(printer, action, file));
+  }
+
+  protected guard(printer: string, on: boolean, file: string): Promise<void> {
+    return this.command(printer, () => this.slicer.guardPrint(printer, on, file));
+  }
+
+  private async command(printer: string, run: () => Promise<unknown>): Promise<void> {
     this.busy.set(printer);
     try {
-      await this.slicer.controlPrint(printer, action, file);
+      await run();
     } catch (error) {
       showError(error);
       this.slicer.refresh();
@@ -289,9 +336,15 @@ export class PrinterPage {
         active: false,
         goesOn: false,
         watched: false,
+        view: name,
+        guard: undefined,
       };
     }
     const { status } = printer;
+    const guard = this.slicer
+      .guards()
+      .find((guarded) => guarded.printer === name && guarded.file === status.file);
+    const view = guard?.paused ? `${name} ${guard.paused.at}` : name;
     return {
       name,
       plate,
@@ -301,7 +354,9 @@ export class PrinterPage {
       problem: problemOf(status),
       state: goesOn(status) ? 'Heating up' : STATES[status.state],
       goesOn: goesOn(status),
-      watched: status.camera && this.watched().has(name),
+      view,
+      guard,
+      watched: status.camera && (this.watched()[view] ?? !!guard?.paused),
       active: status.state === 'printing' || status.state === 'paused' || goesOn(status),
       file: modelTitle(status.file),
       left: duration(status.secondsLeft),

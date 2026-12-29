@@ -45,5 +45,12 @@ export async function openLogin(
   core.printWatch.onNews = ({ printer, file, title, body }) => {
     push.send({ title, body, path: '/printer', id: `${printer}/${file}`, seconds: NEWS_SECONDS });
   };
+  core.guard.onNews = ({ printer, file, title, body }) => {
+    push.send({ title, body, path: '/printer', id: `${printer}/${file}`, seconds: NEWS_SECONDS });
+  };
+  core.inspections.onNews = ({ printer, file, title, body }) => {
+    const id = `checks/${printer}/${file}`;
+    push.send({ title, body, path: '/printer/checks', id, seconds: NEWS_SECONDS });
+  };
   return { core, owner, agents, push };
 }

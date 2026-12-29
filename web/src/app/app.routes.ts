@@ -1,4 +1,5 @@
-import type { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, type Routes } from '@angular/router';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'jobs' },
@@ -28,6 +29,11 @@ export const routes: Routes = [
     path: 'printer/new',
     title: 'New printer · slicer',
     loadComponent: () => import('./printer/printer-form').then((m) => m.PrinterForm),
+  },
+  {
+    path: 'printer/checks',
+    title: 'Checks · slicer',
+    loadComponent: () => import('./checks/checks-page').then((m) => m.ChecksPage),
   },
   {
     path: 'printer/:name/edit',
@@ -60,15 +66,51 @@ export const routes: Routes = [
     ],
   },
   {
-    path: 'account',
-    title: 'Account · slicer',
-    loadComponent: () => import('./account/account-page').then((m) => m.AccountPage),
+    path: 'settings',
+    title: 'Settings · slicer',
+    loadComponent: () => import('./settings/settings-page').then((m) => m.SettingsPage),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        // Next to the list there is room for the first page. On a phone the list comes first.
+        canActivate: [
+          () =>
+            !matchMedia('(min-width: 64rem)').matches ||
+            inject(Router).parseUrl('/settings/account'),
+        ],
+        children: [],
+      },
+      {
+        path: 'account',
+        loadComponent: () => import('./settings/account-page').then((m) => m.AccountPage),
+      },
+      {
+        path: 'notifications',
+        loadComponent: () =>
+          import('./settings/notifications-page').then((m) => m.NotificationsPage),
+      },
+      {
+        path: 'agents',
+        loadComponent: () => import('./settings/agents-page').then((m) => m.AgentsPage),
+      },
+      {
+        path: 'monitoring',
+        loadComponent: () => import('./settings/monitoring-page').then((m) => m.MonitoringPage),
+      },
+      {
+        path: 'activity',
+        loadComponent: () => import('./settings/log-page').then((m) => m.LogPage),
+      },
+      {
+        path: 'developer',
+        loadComponent: () => import('./settings/developer-page').then((m) => m.DeveloperPage),
+      },
+    ],
   },
-  {
-    path: 'account/activity',
-    title: 'Activity · slicer',
-    loadComponent: () => import('./account/log-page').then((m) => m.LogPage),
-  },
+  // Old addresses, also in notifications that nobody has opened yet.
+  { path: 'account', redirectTo: 'settings' },
+  { path: 'account/activity', redirectTo: 'settings/activity' },
   {
     path: 'prints/:id',
     title: 'Print request · slicer',

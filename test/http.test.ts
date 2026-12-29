@@ -32,6 +32,7 @@ test('offers all tools', async () => {
   expect(tools.map((tool) => tool.name).sort()).toEqual([
     'accept_calibration',
     'control_printer',
+    'emergency_pause',
     'get_calibration',
     'get_camera_photo',
     'get_control_request',
@@ -68,6 +69,7 @@ test('offers the guides as skills and as a tool', async () => {
     'calibrate-filament',
     'print-model',
     'read-calibration-photos',
+    'watch-print',
   ]);
   const tools = (await server.client.listTools()).tools.map((tool) => tool.name);
   for (const skill of skills) {
@@ -80,7 +82,7 @@ test('offers the guides as skills and as a tool', async () => {
     expect(content).toEqual([{ type: 'text', text: body.trimStart() }]);
     // A renamed tool must not leave a guide behind that sends agents to nowhere.
     const named = body.matchAll(
-      /`((?:accept|control|get|list|move|read|rename|save|slice|start|suggest|write)_\w+)`/g,
+      /`((?:accept|control|emergency|get|list|move|read|rename|save|slice|start|suggest|write)_\w+)`/g,
     );
     for (const [, tool = ''] of named) expect(tools).toContain(tool);
   }

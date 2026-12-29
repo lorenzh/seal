@@ -208,10 +208,13 @@ export function createLogin({ core, owner, agents, push }: Login) {
         return json(options, cookies);
       }
       case 'POST /prints/confirm': {
-        const input = await read(request, z.strictObject({ id: z.string(), proof }));
+        const input = await read(
+          request,
+          z.strictObject({ id: z.string(), proof, guarded: z.boolean().optional() }),
+        );
         core.printRequests.requireWaiting(input.id);
         await owner.prove(origin, headers, input.proof);
-        return json(await core.printRequests.confirm(input.id));
+        return json(await core.printRequests.confirm(input.id, input.guarded));
       }
       case 'POST /prints/refuse': {
         core.printRequests.refuse((await read(request, z.strictObject({ id: z.string() }))).id);
@@ -243,7 +246,10 @@ export function createLogin({ core, owner, agents, push }: Login) {
         if (input.isNew) {
           const hello = { title: 'slicer', body: 'Notifications work on this device' };
           const { endpoint } = input.device;
-          push.send({ ...hello, path: '/account', id: 'hello', seconds: 60 }, endpoint);
+          push.send(
+            { ...hello, path: '/settings/notifications', id: 'hello', seconds: 60 },
+            endpoint,
+          );
         }
         return json({ known: true });
       }

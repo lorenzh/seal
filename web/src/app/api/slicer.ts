@@ -15,7 +15,10 @@ import type {
   AskedPrints,
   Calibration,
   CalibrationRequest,
+  Check,
+  Checks,
   Folder,
+  Guard,
   Job,
   Library,
   LibraryFile,
@@ -30,6 +33,8 @@ import type {
   Profile,
   ProfileChange,
   ProfileKind,
+  Settings,
+  SettingsChange,
   SliceChoice,
   Spool,
   SpoolDetails,
@@ -54,6 +59,10 @@ export class Slicer {
 
   private readonly controlsResource = httpResource<AskedControls>(() => '/api/security/controls');
 
+  private readonly guardsResource = httpResource<Guard[]>(() => '/api/guards');
+
+  private readonly settingsResource = httpResource<Settings>(() => '/api/settings');
+
   readonly printers = lastValue(this.printersResource, []);
   readonly jobs = lastValue(this.jobsResource, []);
   readonly spools = lastValue(this.spoolsResource, []);
@@ -69,6 +78,11 @@ export class Slicer {
   readonly waitingControls = computed(() =>
     this.askedControls().requests.filter(({ state }) => state === 'waiting'),
   );
+  /** Prints with the emergency pause. */
+  readonly guards = lastValue(this.guardsResource, []);
+  readonly settings = lastValue<Settings | undefined>(this.settingsResource, undefined);
+  /** Shows more of what is going on inside. */
+  readonly developer = computed(() => this.settings()?.developer ?? false);
   readonly loaded = computed(() => this.jobs.known() && this.spools.known());
   readonly unreachable = computed(() => this.jobsResource.status() === 'error');
 
@@ -88,6 +102,8 @@ export class Slicer {
         this.libraryResource.reload();
         this.askedResource.reload();
         this.controlsResource.reload();
+        this.guardsResource.reload();
+        this.settingsResource.reload();
       }
     }, TICK_MS);
     const refresh = () => !document.hidden && this.refresh();
@@ -105,6 +121,8 @@ export class Slicer {
     this.libraryResource.reload();
     this.askedResource.reload();
     this.controlsResource.reload();
+    this.guardsResource.reload();
+    this.settingsResource.reload();
   }
 
   /** Adds an STL, PDF or Markdown file to the library, to a project or folder when there is one. */
@@ -203,13 +221,40 @@ export class Slicer {
     return this.change(this.http.post<PrintPlan>('/api/prints', request));
   }
 
-  startPrint(request: PrintRequest, confirmationCode: string): Promise<unknown> {
-    return this.change(this.http.post('/api/prints', { ...request, confirmationCode }));
+  /** `guarded` turns on the emergency pause for this print. */
+  startPrint(request: PrintRequest, confirmationCode: string, guarded: boolean): Promise<unknown> {
+    const content = { ...request, confirmationCode, guarded };
+    return this.change(this.http.post('/api/prints', content));
   }
 
   /** Starts a print that an agent asked for. */
-  confirmPrint(id: string, proof: Proof): Promise<unknown> {
-    return this.change(this.http.post('/api/security/prints/confirm', { id, proof }));
+  confirmPrint(id: string, proof: Proof, guarded: boolean): Promise<unknown> {
+    return this.change(this.http.post('/api/security/prints/confirm', { id, proof, guarded }));
+  }
+
+  /** Lets agents pause this one print, or not any more. `file` is the print that the owner sees. */
+  guardPrint(printer: string, on: boolean, file: string): Promise<unknown> {
+    const path = `/api/printers/${encodeURIComponent(printer)}/guard`;
+    return this.change(this.http.post(path, { on, file }));
+  }
+
+  changeSettings(change: SettingsChange): Promise<Settings> {
+    return this.change(this.http.patch<Settings>('/api/settings', change));
+  }
+
+  checks(before?: string): Promise<Checks> {
+    return firstValueFrom(
+      this.http.get<Checks>('/api/inspections', { params: before ? { before } : {} }),
+    );
+  }
+
+  /** Looks at a printer now. Takes some seconds. */
+  checkNow(printer: string): Promise<Check> {
+    return firstValueFrom(this.http.post<Check>('/api/inspections', { printer }));
+  }
+
+  rateCheck(id: string, right: boolean | null): Promise<Check> {
+    return firstValueFrom(this.http.patch<Check>(`/api/inspections/${id}`, { right }));
   }
 
   refusePrint(id: string): Promise<unknown> {

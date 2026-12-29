@@ -317,3 +317,18 @@ test('sends nothing to addresses that are no push service', async () => {
   expect(sent).toEqual([]);
   expect((await stat(join(dir, 'data/push-keys.json'))).mode & 0o777).toBe(0o600);
 });
+
+test('the emergency pause is on only for the print that the owner chose it for', async () => {
+  const idle = printer.status;
+  const chosen = await ask();
+  const content = { id: chosen.id, proof: { password: PASSWORD }, guarded: true };
+  const { body } = await owner.json('POST', '/api/security/prints/confirm', content);
+  expect(server.core.guard.list()).toEqual([{ printer: 'Ender', file: body.file }]);
+
+  // The same job again has the same file name. What an agent says about it does not count.
+  printer.status = idle;
+  later(10_000);
+  const again = await confirm((await ask({ guarded: true })).id, { password: PASSWORD });
+  expect(again.body.file).toBe(body.file);
+  expect(server.core.guard.list()).toEqual([]);
+});

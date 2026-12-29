@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
 import { HlmToaster } from '@spartan-ng/helm/sonner';
-import { ConnectPage } from './account/connect-page';
 import { Login } from './api/login';
 import { Notifications } from './api/notifications';
 import { LoginPage } from './layout/login-page';
 import { Shell } from './layout/shell';
+import { ConnectPage } from './settings/connect-page';
 import { Daylight } from './sky/daylight';
 
 @Component({

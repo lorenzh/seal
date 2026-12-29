@@ -15,7 +15,6 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
-import { type Question, QuestionForm } from '../account/question-form';
 import { errorText, Slicer, showError } from '../api/slicer';
 import {
   type Connection,
@@ -25,6 +24,7 @@ import {
   type PrinterInput,
   type ProfileList,
 } from '../api/types';
+import { type Question, QuestionForm } from '../settings/question-form';
 import { BackLink } from '../ui/back-link';
 import { STATES } from './states';
 

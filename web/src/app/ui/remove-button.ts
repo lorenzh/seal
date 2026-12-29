@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { HlmButton } from '@spartan-ng/helm/button';
-import { type Question, QuestionForm } from '../account/question-form';
+import { type Question, QuestionForm } from '../settings/question-form';
 
 /** Deletes something after a second yes, asked right here. */
 @Component({

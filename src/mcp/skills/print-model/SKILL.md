@@ -40,4 +40,5 @@ that the user did not talk about.
 6. **Follow.** The printer heats and prepares for some minutes before the first layer. `list_printers` shows
    the progress. With a camera, `get_camera_photo` shows whether the first layer sticks. When it looks
    wrong, tell the user at once: they stop it fastest on the Printers page of slicer. You can also ask with
-   `control_printer` to pause or stop it, and they confirm that with the link.
+   `control_printer` to pause or stop it, and they confirm that with the link. When they want you to watch
+   the whole print, follow the guide `watch-print`.

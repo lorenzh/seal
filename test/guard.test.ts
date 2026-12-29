@@ -1,0 +1,176 @@
+import { afterEach, beforeEach, expect, setSystemTime, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { actAs } from '../src/core/actor.ts';
+import { guardedPrints } from '../src/db/schema.ts';
+import { Browser } from './browser.ts';
+import { connect, PUBLIC_URL } from './client.ts';
+import { FakePrinter } from './fake-printer.ts';
+import recorded from './fixtures/printer-status.json';
+
+const PASSWORD = 'correct horse battery';
+const OTHER = { ...recorded, printFileName: '/usr/data/other.gcode' };
+
+let dir: string;
+let printer: FakePrinter;
+let server: Awaited<ReturnType<typeof connect>>;
+let owner: Browser;
+let notices: Record<string, string>[];
+let file: string;
+
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'guard-test-'));
+  printer = new FakePrinter();
+  printer.status = { ...recorded };
+  notices = [];
+  const machine = { kind: 'machine', name: 'KE', formerNames: [], compatiblePrinters: [] };
+  const index = { profiles: [machine], settings: { machine: [], process: [], filament: [] } };
+  await Bun.write(join(dir, 'orca/system-profiles.json'), JSON.stringify(index));
+  const ender = { name: 'Ender', host: '192.0.2.1', profile: 'KE', plate: 'Cool Plate' };
+  await Bun.write(join(dir, 'data/printers.json'), JSON.stringify([ender]));
+  server = await connect(
+    join(dir, 'orca'),
+    join(dir, 'data'),
+    () => printer.connect(),
+    undefined,
+    async (_, payload) => {
+      notices.push(JSON.parse(String(payload)));
+      return { statusCode: 201, body: '', headers: {} };
+    },
+  );
+  owner = new Browser(server.anonymous, PUBLIC_URL);
+  await server.owner.choosePassword(PASSWORD);
+  await owner.json('POST', '/api/session', { password: PASSWORD });
+  const device = {
+    endpoint: 'https://fcm.googleapis.com/fcm/send/abc',
+    keys: { p256dh: 'p', auth: 'a' },
+  };
+  await owner.json('POST', '/api/security/devices', { device, isNew: true });
+  notices = [];
+  file = (await owner.json('GET', '/api/printers')).body[0].status.file;
+});
+afterEach(async () => {
+  setSystemTime();
+  printer.stop();
+  await rm(dir, { recursive: true, force: true });
+});
+
+const turn = (on: boolean, name = file) =>
+  owner.json('POST', '/api/printers/Ender/guard', { on, file: name });
+const pause = (reason = 'Strands everywhere') =>
+  server.call('emergency_pause', { printer: 'Ender', reason });
+const later = (minutes: number) => setSystemTime(new Date(Date.now() + minutes * 60_000));
+const sent = () =>
+  printer.commands.filter(({ method }) => method === 'set').map(({ params }) => params);
+const actions = () =>
+  server.core.audit.list().entries.map(({ action, agent }) => [action, agent] as const);
+
+test('an agent pauses only while the owner allows it, and the print stops without an answer', async () => {
+  await expect(pause()).rejects.toThrow('only the user can turn it on');
+  expect(sent()).toEqual([]);
+  expect((await turn(true)).status).toBe(200);
+  expect((await server.call('list_printers', {}))[0].emergencyPause).toEqual({ on: true });
+
+  const paused = await pause('Strands\n everywhere');
+  expect(paused).toMatchObject({ file, paused: { by: 'Tester', reason: 'Strands everywhere' } });
+  expect(sent()).toEqual([{ pause: 1 }]);
+  expect(notices).toMatchObject([
+    { title: expect.stringContaining('is paused'), path: '/printer' },
+  ]);
+  expect(notices[0]?.body).toContain('Tester sees: Strands everywhere');
+  // Asking again is no second command.
+  await pause();
+  expect(sent()).toHaveLength(1);
+
+  later(9);
+  await server.core.guard.look();
+  expect(sent()).toHaveLength(1);
+  later(2);
+  await server.core.guard.look();
+  expect(sent()).toEqual([{ pause: 1 }, { stop: 1 }]);
+  expect(notices.at(-1)?.title).toContain('is stopped');
+  expect(server.core.guard.list()).toEqual([]);
+  expect(actions().slice(0, 3)).toEqual([
+    ['guard-stopped', 'slicer'],
+    ['guard-paused', 'Tester'],
+    ['guard-on', null],
+  ]);
+});
+
+test('an answer of the owner keeps the print', async () => {
+  await turn(true);
+  await pause();
+  expect((await turn(false)).status).toBe(200);
+  later(30);
+  await server.core.guard.look();
+  expect(sent()).toHaveLength(1);
+
+  await turn(true);
+  const resume = { action: 'resume', file };
+  await owner.json('POST', '/api/printers/Ender/control', resume);
+  await pause();
+  await owner.json('POST', '/api/printers/Ender/control', resume);
+  later(2);
+  await server.core.guard.look();
+  expect(server.core.guard.list()).toEqual([{ printer: 'Ender', file }]);
+  // A pause of its own, much later, is not the one that nobody answered.
+  await owner.json('POST', '/api/printers/Ender/control', { action: 'pause', file });
+  later(30);
+  await server.core.guard.look();
+  expect(sent().filter((params) => 'stop' in (params as object))).toEqual([]);
+});
+
+test('is good for one print only', async () => {
+  expect((await turn(true, 'other.gcode')).status).toBe(400);
+  await turn(true);
+  printer.status = OTHER;
+  await expect(pause()).rejects.toThrow('off for this print');
+  expect(sent()).toEqual([]);
+  await server.core.guard.look();
+  expect(server.core.guard.list()).toEqual([]);
+
+  printer.status = { ...recorded };
+  await turn(true);
+  await pause();
+  printer.status = OTHER;
+  later(20);
+  await server.core.guard.look();
+  expect(sent()).toHaveLength(1);
+});
+
+test('tells the owner at once when the pause does not work', async () => {
+  await turn(true);
+  printer.fault = 'ignores control';
+  await expect(pause()).rejects.toThrow('does not report it yet');
+  expect(notices).toMatchObject([{ title: expect.stringMatching(/^Look at .* now$/) }]);
+  // The printer paused late. It still must not stay hot for ever.
+  printer.status = { ...recorded, state: 5 };
+  // The clock of a test stands still, and the printer needs a running one to give up.
+  const pausedAt = new Date(Date.now() - 11 * 60_000).toISOString();
+  server.core.db.update(guardedPrints).set({ pausedAt }).run();
+  await server.core.guard.look();
+  await server.core.guard.look();
+  expect(notices.filter(({ body }) => body?.includes('could not stop'))).toHaveLength(1);
+  printer.fault = 'none';
+  await server.core.guard.look();
+  expect(server.core.guard.list()).toEqual([]);
+});
+
+test('no agent turns it on, reads the settings or sees the checks', async () => {
+  for (const [method, path, content] of [
+    ['POST', '/printers/Ender/guard', { on: true, file }],
+    ['GET', '/settings', undefined],
+    ['PATCH', '/settings', { developer: true }],
+    ['GET', '/inspections', undefined],
+    ['POST', '/inspections', { printer: 'Ender' }],
+    ['GET', '/diagnostics', undefined],
+  ] as const) {
+    expect((await server.api(method, path, content)).status).toBe(403);
+  }
+  const agent = { id: 'x', name: 'x' };
+  expect(() => actAs(agent, () => server.core.guard.begin('Ender', file))).toThrow(
+    'Only the owner',
+  );
+  expect(server.core.guard.list()).toEqual([]);
+});

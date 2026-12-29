@@ -9,9 +9,11 @@ import {
 import type { AuditAction } from '../core/audit.ts';
 import type { CalibrationTest, Scale } from '../core/calibration-tests.ts';
 import type { JobRequest } from '../core/jobs.ts';
+import type { StoredSettings } from '../core/settings.ts';
 import type { SliceResult, SliceSetup } from '../core/slice.ts';
 import type { Plate } from '../orca/plates.ts';
 import type { Connection } from '../printer/connections.ts';
+import type { Question } from '../vision/typesafe.ts';
 
 export * from './auth-schema.ts';
 
@@ -127,6 +129,45 @@ export const watchedPrints = sqliteTable('watched_prints', {
   file: text().notNull(),
   /** What the owner knows already. */
   state: text({ enum: ['printing', 'paused'] }).notNull(),
+});
+
+/** Prints that an agent may pause without asking, because the owner allowed it for this one. */
+export const guardedPrints = sqliteTable('guarded_prints', {
+  printer: text().primaryKey(),
+  file: text().notNull(),
+  /** Set once an agent used it. */
+  pausedAt: text('paused_at'),
+  pausedBy: text('paused_by'),
+  reason: text(),
+});
+
+/** What a model saw in the photos of a print. The photos are on the disk, under the same id. */
+export const inspections = sqliteTable('inspections', {
+  /** Starts with the time, so it also sorts by it. */
+  id: text().primaryKey(),
+  at: text().notNull(),
+  printer: text().notNull(),
+  file: text().notNull(),
+  layer: integer().notNull(),
+  photos: integer().notNull(),
+  model: text(),
+  answers: text({ mode: 'json' }).$type<Record<Question, number>>(),
+  tokens: integer(),
+  milliseconds: integer(),
+  /** The whole answer, for the developer mode. */
+  raw: text({ mode: 'json' }).$type<unknown>(),
+  /** Why there is no answer. */
+  problem: text(),
+  /** Whether the owner got a notification. */
+  reported: integer({ mode: 'boolean' }).notNull(),
+  /** What the owner thinks about the answer. */
+  right: integer({ mode: 'boolean' }),
+});
+
+/** What the owner chose for the whole server. The API key in it is only for its service. */
+export const settings = sqliteTable('settings', {
+  name: text().$type<keyof StoredSettings>().primaryKey(),
+  value: text({ mode: 'json' }).$type<StoredSettings[keyof StoredSettings]>().notNull(),
 });
 
 /** Who may use the server besides the owner. */

@@ -22,7 +22,7 @@ thin lines, one blue accent, and a small sky that shows how far the print is. Th
 
 - The phone comes first. Lists and details are separate pages there and stand side by side from 1024 px.
 - On a phone the navigation has three places: Parts (Jobs and Files), Printers, and Material (Spools and Profiles).
-  The two lists of a place switch in their title bar. The account is next to the printer status on top. From 1024 px
+  The two lists of a place switch in their title bar. The settings are next to the printer status on top. From 1024 px
   every page has its own entry on the left. `layout/sections.ts` decides what belongs together.
 - Light and dark follow sunrise and sunset. There is no switch.
 - Targets are at least 44 px on phones, contrast is at least 4.5:1, and nothing is cut off at 320 px
@@ -63,7 +63,12 @@ thin lines, one blue accent, and a small sky that shows how far the print is. Th
   not add a shorter way.
 - Every printer gets its own card. A printer that does not answer is asked again
   in the background, so it does not slow down the others.
-- On the printer page the camera is hidden until someone taps the camera button. The page of a print request
+- `/settings` is a list of pages, one for each topic. `settings/settings-pane.ts` is the frame of each one. A new setting
+  goes to the page of its topic, or gets a page of its own. `/account` still leads there.
+- Developer mode is a setting of the server. `ui/raw-data.ts` shows what the server sent, on jobs, printers and checks,
+  and nothing when the mode is off.
+- `/printer/checks` shows what the monitoring saw, see [monitoring](monitoring.md).
+- On the printer page the camera is hidden until someone taps the camera button, or someone used the emergency pause. The page of a print request
   shows it at once, next to the model, because that is where someone has to check the plate. A visible
   camera asks for one picture after the other, at most 5 a second, and only while it is visible. When none
   arrives it goes dark, so that an old picture never looks live.

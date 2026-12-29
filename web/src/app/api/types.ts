@@ -233,3 +233,63 @@ export type Calibration = CalibrationRequest & {
   suggestion?: { value: number; reason: string; at: string };
   result?: { value: number; revision: string | null; at: string };
 };
+
+/** A print that agents may pause without asking. */
+export type Guard = {
+  printer: string;
+  file: string;
+  /** Set once someone used it. slicer stops the print at `stopsAt` when nobody answers. */
+  paused?: { at: string; by: string; reason: string; stopsAt: string };
+};
+
+export type Monitoring = {
+  on: boolean;
+  hasKey: boolean;
+  cutPercent: number;
+  firstLayers: number;
+  firstMinutes: number;
+  laterMinutes: number;
+};
+export type Settings = { developer: boolean; monitoring: Monitoring };
+export type SettingsChange = {
+  developer?: boolean;
+  monitoring?: Partial<Omit<Monitoring, 'hasKey'>> & { key?: string };
+};
+
+/** What the model answered about a print, from 0 for no to 1 for yes. */
+export type CheckAnswers = { loose: number; tangle: number; blob: number; visible: number };
+/** One look at a print. */
+export type Check = {
+  id: string;
+  at: string;
+  printer: string;
+  file: string;
+  layer: number;
+  /** How many there are. */
+  photos: number;
+  model: string | null;
+  answers: CheckAnswers | null;
+  tokens: number | null;
+  milliseconds: number | null;
+  /** Only in developer mode. */
+  raw: unknown;
+  problem: string | null;
+  /** Whether the owner got a notification. */
+  reported: boolean;
+  /** What the owner thinks. */
+  right: boolean | null;
+};
+/** From `sure` on an answer counts as a yes. */
+export type Checks = {
+  questions: Record<keyof CheckAnswers, string>;
+  sure: number;
+  entries: Check[];
+  more: boolean;
+};
+
+export type Diagnostics = {
+  startedAt: string;
+  versions: { orca: string; bun: string; sqlite: string };
+  memoryBytes: number;
+  storage: { name: string; bytes: number }[];
+};

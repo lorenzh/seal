@@ -5,8 +5,8 @@ import {
   lucideBox,
   lucideDisc3,
   lucideFolder,
+  lucideSettings,
   lucideSlidersHorizontal,
-  lucideUserRound,
 } from '@ng-icons/lucide';
 import { Slicer } from '../api/slicer';
 import { printer3d } from '../ui/printer-icon';
@@ -23,8 +23,8 @@ import { pageOf, SECTIONS } from './sections';
       lucideBox,
       lucideDisc3,
       lucideFolder,
+      lucideSettings,
       lucideSlidersHorizontal,
-      lucideUserRound,
       printer3d,
     }),
   ],
@@ -44,13 +44,13 @@ import { pageOf, SECTIONS } from './sections';
       <div class="flex gap-2 lg:contents">
         <app-now-printing class="block min-w-0 flex-1 lg:col-start-1 lg:row-start-3" />
         <a
-          routerLink="/account"
+          routerLink="/settings"
           routerLinkActive="text-blue!"
           ariaCurrentWhenActive="page"
-          aria-label="Account"
+          aria-label="Settings"
           class="grid min-h-14 w-14 flex-none place-items-center rounded-2xl bg-background text-muted-foreground outline-none focus-visible:ring-3 lg:hidden"
         >
-          <ng-icon name="lucideUserRound" class="text-[1.4rem]" aria-hidden="true" />
+          <ng-icon name="lucideSettings" class="text-[1.4rem]" aria-hidden="true" />
         </a>
       </div>
 
@@ -169,7 +169,7 @@ export class Shell {
       waiting: 0,
     },
     { path: '/profiles', name: 'Profiles', icon: 'lucideSlidersHorizontal', count: 0, waiting: 0 },
-    { path: '/account', name: 'Account', icon: 'lucideUserRound', count: 0, waiting: 0 },
+    { path: '/settings', name: 'Settings', icon: 'lucideSettings', count: 0, waiting: 0 },
   ]);
 
   private readonly url = computed(

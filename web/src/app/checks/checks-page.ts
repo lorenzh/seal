@@ -1,0 +1,202 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { HlmButton } from '@spartan-ng/helm/button';
+import { errorText, Slicer, showError } from '../api/slicer';
+import type { Check, Checks } from '../api/types';
+import { BackLink } from '../ui/back-link';
+import { clock, day, modelTitle } from '../ui/format';
+import { RawData } from '../ui/raw-data';
+import { ANSWERS, verdictOf } from './verdict';
+
+const REFRESH_MS = 15_000;
+
+/** Every look that slicer took at a print: the photos that were sent and what came back. */
+@Component({
+  selector: 'app-checks-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [BackLink, HlmButton, RawData, RouterLink],
+  host: { class: 'flex min-h-0 flex-1 flex-col' },
+  template: `
+    <div class="pane-bar">
+      <app-back-link class="lg:block!" to="/printer" label="Back to the printers" />
+      <h1 class="pane-title">Checks</h1>
+      <a hlmBtn variant="outline" routerLink="/settings/monitoring">Settings</a>
+    </div>
+    <div class="scroll-area">
+      <div class="mx-auto grid max-w-4xl grid-cols-[minmax(0,1fr)] px-4 py-5">
+        <p class="max-w-prose text-muted-foreground">
+          What TypeSafe answered about your prints. {{ sure() }} % or more counts as a yes. slicer only tells
+          you about it, the print goes on.
+          @if (rated(); as rated) {
+            <span class="text-foreground">{{ rated }}</span>
+          }
+        </p>
+        <ul class="mt-2 divide-y">
+          @for (check of checks(); track check.id) {
+            <li class="grid grid-cols-[minmax(0,1fr)] gap-3 py-5">
+              <div class="flex flex-wrap items-baseline gap-x-3">
+                <h2 class="min-w-0 flex-1 basis-48 text-lg tracking-tight wrap-anywhere" [class.text-destructive]="check.bad">
+                  {{ check.text }}
+                </h2>
+                <p class="text-sm text-muted-foreground tabular-nums">{{ check.when }}</p>
+                <p class="basis-full text-sm text-muted-foreground wrap-anywhere">{{ check.about }}</p>
+              </div>
+              @if (check.photos.length) {
+                <div class="flex snap-x gap-2 overflow-x-auto @3xl:grid @3xl:grid-cols-3" role="group" aria-label="Photos that were sent">
+                  @for (photo of check.photos; track photo) {
+                    <a
+                      class="block w-[85%] flex-none snap-start overflow-hidden rounded-xl bg-muted outline-none focus-visible:ring-3 focus-visible:ring-inset @3xl:w-auto"
+                      target="_blank"
+                      [href]="photo"
+                    >
+                      <img class="aspect-5/2 w-full object-cover" loading="lazy" [src]="photo" [alt]="'Photo ' + ($index + 1) + ', opens in a new tab'" />
+                    </a>
+                  }
+                </div>
+              }
+              @if (check.answers.length) {
+                <dl class="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-2 @lg:grid-cols-[repeat(2,minmax(0,1fr))]">
+                  @for (answer of check.answers; track answer.name) {
+                    <div class="grid grid-cols-[minmax(0,1fr)_auto] content-start gap-x-3 gap-y-1">
+                      <dt>{{ answer.label }}</dt>
+                      <dd class="tabular-nums" [class]="answer.bad ? 'font-medium text-destructive' : ''">{{ answer.percent }} %</dd>
+                      <dd class="col-span-full h-1.5 overflow-hidden rounded-full bg-border" aria-hidden="true">
+                        <span
+                          class="block h-full rounded-full"
+                          [class]="answer.bad ? 'bg-destructive' : 'bg-blue'"
+                          [style.width.%]="answer.percent"
+                        ></span>
+                      </dd>
+                      @if (slicer.developer()) {
+                        <dd class="col-span-full text-sm text-muted-foreground">{{ answer.question }}</dd>
+                      }
+                    </div>
+                  }
+                </dl>
+                <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Was this right?">
+                  <span class="mr-1 text-muted-foreground">Was this right?</span>
+                  @for (option of options; track option.name) {
+                    <button
+                      hlmBtn
+                      [variant]="check.right === option.right ? 'secondary' : 'ghost'"
+                      [attr.aria-pressed]="check.right === option.right"
+                      (click)="rate(check.id, check.right === option.right ? null : option.right)"
+                    >
+                      {{ option.name }}
+                    </button>
+                  }
+                </div>
+              }
+              @if (slicer.developer() && check.cost) {
+                <p class="font-mono text-sm text-muted-foreground wrap-anywhere">{{ check.cost }}</p>
+              }
+              <app-raw-data label="Raw answer" [value]="check.raw" />
+            </li>
+          } @empty {
+            @if (loaded()) {
+              <li class="py-5">
+                No checks yet. Turn on the monitoring in the
+                <a class="text-blue underline underline-offset-3" routerLink="/settings/monitoring">settings</a>,
+                or try it there once.
+              </li>
+            }
+          }
+        </ul>
+        @if (problem(); as text) {
+          <p role="alert" class="text-destructive">{{ text }}</p>
+        }
+        @if (more()) {
+          <button hlmBtn variant="outline" class="justify-self-start" (click)="load(entries().at(-1)?.id)">
+            Show older
+          </button>
+        }
+      </div>
+    </div>
+  `,
+})
+export class ChecksPage {
+  protected readonly slicer = inject(Slicer);
+  protected readonly options = [
+    { name: 'Yes', right: true },
+    { name: 'No', right: false },
+  ];
+  /** Everything that was loaded so far, the newest first. */
+  protected readonly entries = signal<Check[]>([]);
+  private readonly facts = signal<Pick<Checks, 'questions' | 'sure'> | undefined>(undefined);
+  protected readonly more = signal(false);
+  protected readonly problem = signal('');
+  protected readonly loaded = computed(() => !!this.facts());
+  protected readonly sure = computed(() => Math.round((this.facts()?.sure ?? 0.7) * 100));
+  protected readonly checks = computed(() => this.entries().map((check) => this.describe(check)));
+  protected readonly rated = computed(() => {
+    const rated = this.entries().filter(({ right }) => right !== null);
+    const right = rated.filter((check) => check.right).length;
+    return rated.length ? `Right so far: ${right} of ${rated.length} that you rated.` : '';
+  });
+
+  constructor() {
+    this.load();
+    const timer = setInterval(() => !document.hidden && this.load(), REFRESH_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  protected async load(before?: string): Promise<void> {
+    try {
+      const { entries, more, ...facts } = await this.slicer.checks(before);
+      // The first load and older ones say whether there is still more below.
+      if (before || !this.loaded()) this.more.set(more);
+      this.facts.set(facts);
+      this.merge(entries);
+      this.problem.set('');
+    } catch (error) {
+      this.problem.set(errorText(error));
+    }
+  }
+
+  protected async rate(id: string, right: boolean | null): Promise<void> {
+    try {
+      const { raw, ...rated } = await this.slicer.rateCheck(id, right);
+      this.merge([{ ...rated, raw: this.slicer.developer() ? raw : null }]);
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  private merge(checks: Check[]): void {
+    this.entries.update((known) => {
+      const all = new Map([...known, ...checks].map((check) => [check.id, check]));
+      return [...all.values()].sort((a, b) => (a.id < b.id ? 1 : -1));
+    });
+  }
+
+  private describe(check: Check) {
+    const { questions, sure = 1 } = this.facts() ?? {};
+    const { id, at, printer, file, layer, answers, right, raw, reported } = check;
+    const about = [
+      modelTitle(file) || 'No print',
+      printer,
+      layer ? `layer ${layer}` : '',
+      reported ? 'you got a notification' : '',
+    ];
+    return {
+      ...{ id, right, raw, ...verdictOf(check, sure) },
+      when: `${day(at)}, ${clock(new Date(at))}`,
+      about: about.filter(Boolean).join(', '),
+      photos: Array.from({ length: check.photos }, (_, i) => `/api/inspections/${id}/photos/${i}`),
+      cost: check.model && `${check.model}, ${check.tokens} tokens, ${check.milliseconds} ms`,
+      answers: answers
+        ? ANSWERS.map(([name, label]) => ({
+            ...{ name, label, percent: Math.round(answers[name] * 100) },
+            ...{ bad: name !== 'visible' && answers[name] >= sure, question: questions?.[name] },
+          }))
+        : [],
+    };
+  }
+}

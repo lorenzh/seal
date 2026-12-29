@@ -57,6 +57,13 @@
       "when": 1798574193892,
       "tag": "0007_printer_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798584341472,
+      "tag": "0008_guard_and_monitoring",
+      "breakpoints": true
     }
   ]
 }

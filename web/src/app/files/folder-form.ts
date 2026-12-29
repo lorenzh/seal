@@ -13,9 +13,9 @@ import {
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
-import { valuesOf } from '../account/question-form';
 import { errorText, Slicer } from '../api/slicer';
 import type { Folder } from '../api/types';
+import { valuesOf } from '../settings/question-form';
 import { RemoveButton } from '../ui/remove-button';
 import { PlaceSelect } from './place-select';
 import { countOf, filesWithin, idsWithin } from './tree';

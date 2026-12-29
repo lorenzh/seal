@@ -42,12 +42,12 @@ import { SkyStrip } from '../sky/sky-strip';
             </button>
           </div>
           <p class="text-sm text-muted-foreground">
-            Only allow this if you just started it yourself. You can take it back on the Account page.
+            Only allow this if you just started it yourself. You can take it back in the settings.
           </p>
         } @else if (problem(); as text) {
           <h1 class="text-xl font-semibold tracking-tight">This did not work</h1>
           <p role="alert" class="wrap-anywhere">{{ text }}</p>
-          <a hlmBtn variant="outline" href="/account">Open slicer</a>
+          <a hlmBtn variant="outline" href="/settings">Open slicer</a>
         }
       </div>
     </main>

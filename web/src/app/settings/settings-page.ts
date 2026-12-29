@@ -1,0 +1,86 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucideBell,
+  lucideBot,
+  lucideCodeXml,
+  lucideHistory,
+  lucideScanEye,
+  lucideUserRound,
+} from '@ng-icons/lucide';
+import { Slicer } from '../api/slicer';
+
+/** Everything that belongs to the whole server or to this device, one page for each topic. */
+@Component({
+  selector: 'app-settings-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [NgIcon, RouterLink, RouterLinkActive, RouterOutlet],
+  providers: [
+    provideIcons({
+      lucideBell,
+      lucideBot,
+      lucideCodeXml,
+      lucideHistory,
+      lucideScanEye,
+      lucideUserRound,
+    }),
+  ],
+  host: { class: 'flex min-h-0 flex-1' },
+  template: `
+    <section class="pane w-full lg:w-80 lg:flex-none lg:border-r" [class.max-lg:hidden]="open()">
+      <div class="pane-bar">
+        <h1 class="pane-title">Settings</h1>
+      </div>
+      <nav aria-label="Settings" class="scroll-area p-2">
+        @for (page of pages(); track page.path) {
+          <a class="row" [routerLink]="['/settings', page.path]" routerLinkActive ariaCurrentWhenActive="page">
+            <ng-icon class="text-xl text-muted-foreground" [name]="page.icon" aria-hidden="true" />
+            <span class="min-w-0">
+              <span class="block font-medium wrap-anywhere">{{ page.name }}</span>
+              <span class="block text-sm text-muted-foreground">{{ page.about }}</span>
+            </span>
+            <span class="text-sm text-muted-foreground">{{ page.state }}</span>
+          </a>
+        }
+      </nav>
+    </section>
+    <section class="pane flex-1" [class.hidden]="!open()">
+      <router-outlet (activate)="open.set(true)" (deactivate)="open.set(false)" />
+    </section>
+  `,
+})
+export class SettingsPage {
+  private readonly slicer = inject(Slicer);
+  protected readonly open = signal(false);
+  protected readonly pages = computed(() => {
+    const settings = this.slicer.settings();
+    const state = (on: boolean | undefined) => (on === undefined ? '' : on ? 'On' : 'Off');
+    return [
+      {
+        ...{ path: 'account', icon: 'lucideUserRound', name: 'Account', state: '' },
+        about: 'Password, passkeys, signing out',
+      },
+      {
+        ...{ path: 'notifications', icon: 'lucideBell', name: 'Notifications', state: '' },
+        about: 'On this device',
+      },
+      {
+        ...{ path: 'agents', icon: 'lucideBot', name: 'Agents', state: '' },
+        about: 'Who has access',
+      },
+      {
+        ...{ path: 'monitoring', icon: 'lucideScanEye', name: 'Print monitoring' },
+        ...{ about: 'Looks for failed prints', state: state(settings?.monitoring.on) },
+      },
+      {
+        ...{ path: 'activity', icon: 'lucideHistory', name: 'Activity', state: '' },
+        about: 'Who did what',
+      },
+      {
+        ...{ path: 'developer', icon: 'lucideCodeXml', name: 'Developer' },
+        ...{ about: 'What happens inside', state: state(settings?.developer) },
+      },
+    ];
+  });
+}

@@ -6,6 +6,7 @@ import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmDialogTitle } from '@spartan-ng/helm/dialog';
 import { errorText, Slicer } from '../api/slicer';
 import type { Job, PrintPlan, Spool } from '../api/types';
+import { GuardChoice } from '../printer/guard-choice';
 import { duration, grams, modelTitle, temperatures } from '../ui/format';
 import { describeSettings, pauseText } from './job-settings';
 
@@ -20,7 +21,7 @@ export type PrintDialogContext = {
 @Component({
   selector: 'app-print-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmButton, HlmCheckbox, HlmDialogTitle],
+  imports: [GuardChoice, HlmButton, HlmCheckbox, HlmDialogTitle],
   host: { class: 'grid gap-4' },
   template: `
     <h2 hlmDialogTitle class="pr-10">Print {{ title }}?</h2>
@@ -53,6 +54,7 @@ export type PrintDialogContext = {
         <hlm-checkbox [checked]="loaded()" (checkedChange)="loaded.set($event)" />
         {{ context.spool.name }} is loaded
       </label>
+      <app-guard-choice class="mt-2 border-t pt-2" [(on)]="guarded" />
     </div>
     @if (problem(); as text) {
       <p role="alert" class="text-destructive">{{ text }}</p>
@@ -83,6 +85,7 @@ export class PrintDialog {
 
   protected readonly empty = signal(false);
   protected readonly loaded = signal(false);
+  protected readonly guarded = signal(false);
   protected readonly starting = signal(false);
   protected readonly problem = signal('');
   private readonly plan = signal<PrintPlan | undefined>(undefined);
@@ -109,7 +112,7 @@ export class PrintDialog {
     this.starting.set(true);
     this.problem.set('');
     try {
-      await this.slicer.startPrint(this.request, plan.confirmationCode);
+      await this.slicer.startPrint(this.request, plan.confirmationCode, this.guarded());
       toast.success(`${this.title} is printing`);
       this.dialog.close();
     } catch (error) {

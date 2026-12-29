@@ -7,7 +7,10 @@ import { Audit } from './audit.ts';
 import { Calibrations } from './calibrations.ts';
 import { Cleanup } from './cleanup.ts';
 import { ControlRequests } from './control-requests.ts';
+import { Diagnostics } from './diagnostics.ts';
 import { GitRepository } from './git.ts';
+import { Guard } from './guard.ts';
+import { Inspections } from './inspections.ts';
 import { Jobs } from './jobs.ts';
 import { Documents, Library } from './library.ts';
 import { Models } from './models.ts';
@@ -16,6 +19,7 @@ import { PrintWatch } from './print-watch.ts';
 import { Printers } from './printers.ts';
 import { Prints } from './prints.ts';
 import { Profiles } from './profiles.ts';
+import { Settings } from './settings.ts';
 import { Spools } from './spools.ts';
 
 /** Everything the server can do. MCP and HTTP only translate requests into calls to this. */
@@ -32,6 +36,10 @@ export type Core = {
   printRequests: PrintRequests;
   controlRequests: ControlRequests;
   printWatch: PrintWatch;
+  guard: Guard;
+  inspections: Inspections;
+  settings: Settings;
+  diagnostics: Diagnostics;
   calibrations: Calibrations;
   cleanup: Cleanup;
 };
@@ -40,6 +48,7 @@ export async function openCore(
   orcaHome: string,
   dataDir: string,
   open: (access: Access) => Printer = openPrinter,
+  judge?: ConstructorParameters<typeof Inspections>[4],
 ): Promise<Core> {
   const system = await SystemProfiles.load(join(orcaHome, 'system-profiles.json'));
   const db = await openDatabase(dataDir);
@@ -64,7 +73,10 @@ export async function openCore(
     printers,
   );
   await jobs.open();
-  const prints = new Prints(jobs, printers, profiles, spools, audit);
+  const settings = new Settings(db, audit);
+  const guard = new Guard(db, printers, audit);
+  const inspections = new Inspections(db, join(dataDir, 'inspections'), printers, settings, judge);
+  const prints = new Prints(jobs, printers, profiles, spools, audit, guard);
   const printRequests = new PrintRequests(prints, audit);
   const controlRequests = new ControlRequests(printers, prints, audit);
   const printWatch = new PrintWatch(db, printers);
@@ -94,6 +106,10 @@ export async function openCore(
     printRequests,
     controlRequests,
     printWatch,
+    guard,
+    inspections,
+    settings,
+    diagnostics: new Diagnostics(db, dataDir, Bun.env.ORCA_VERSION ?? 'unknown'),
     calibrations,
     cleanup,
   };

@@ -1,0 +1,111 @@
+import { z } from 'zod';
+
+/**
+ * Asks Jev by TypeSafe AI about photos of a print. https://docs.typesafe.ai/api/system-one describes the
+ * request. The only code that talks to them. Their support for images is not finished, so a request
+ * needs a header that says we know.
+ */
+
+const ADDRESS = 'https://api.typesafe.ai/v1/systemone';
+/** An exact version, so that the answers do not change on their own. */
+const MODEL = 'jev-1.16.0';
+const TIMEOUT_MS = 30_000;
+
+/** Each one is a single thing to see, and a high answer means yes. */
+export const QUESTIONS = {
+  loose:
+    'Did a printed part, or a piece of one, come off the build plate, so that it is tilted, shifted, curled up or dragged along by the print head?',
+  tangle:
+    'Is there a tangle of loose filament strands on the build plate, in the air or around the print head, like spaghetti?',
+  blob: 'Is there a lump of melted plastic stuck to the nozzle or to the underside of the print head?',
+  visible:
+    'Can the part that is being printed be seen well enough to judge it in at least one photo?',
+} as const;
+export type Question = keyof typeof QUESTIONS;
+
+const NOTES = [
+  'The camera sits at the front, close to the build plate. Its pictures are often grey, dark or blurred, because the plate moves.',
+  'A healthy first layer looks like thin flat lines or patches on the dark plate.',
+  'Small specks, scratches and the printed warning label on the plate are normal.',
+  'The print head hides a part of the plate. Its fan and its cables are normal.',
+];
+
+const reply = z.object({
+  model: z.string(),
+  answers: z.record(z.string(), z.object({ noul: z.number().min(0).max(1) })),
+  usage: z.object({ input_tokens: z.number(), output_tokens: z.number() }),
+});
+
+export type Judgement = {
+  model: string;
+  /** How sure it is of a yes, from 0 to 1. */
+  answers: Record<Question, number>;
+  tokens: number;
+  /** What it answered, word for word. */
+  raw: unknown;
+};
+
+/** The question was not answered. The message is for the owner. */
+export class VisionError extends Error {
+  override name = 'VisionError';
+}
+
+/** `photos` are JPEGs of one print, taken shortly after each other. */
+export async function judge(
+  photos: Uint8Array[],
+  about: string,
+  key: string,
+  send: (url: string, init: RequestInit) => Promise<Response> = fetch,
+): Promise<Judgement> {
+  // Each name in the text is replaced by its photo.
+  const assets = Object.fromEntries(
+    photos.map((photo) => [
+      crypto.randomUUID(),
+      { type: 'image', format: 'jpg', data_base64: Buffer.from(photo).toString('base64') },
+    ]),
+  );
+  const questions = Object.entries(QUESTIONS).map(([name, instructions]) => [
+    name,
+    { type: 'noul', instructions },
+  ]);
+  const state = {
+    ...{ situation: `Photos of one 3D printer, taken a few seconds apart. ${about}`, notes: NOTES },
+    photos: Object.keys(assets),
+  };
+  const content = { model: MODEL, state, questions: Object.fromEntries(questions), assets };
+  const response = await send(ADDRESS, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${key}`,
+      'Content-Type': 'application/json',
+      'TypeSafe-Danger-Zone-Images': 'true',
+    },
+    body: JSON.stringify(content),
+    // The request carries the key.
+    redirect: 'error',
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  }).catch((error: Error) => {
+    const why = error.name === 'TimeoutError' ? 'did not answer in time' : 'cannot be reached';
+    throw new VisionError(`TypeSafe ${why}`);
+  });
+  const raw = await response.json().catch(() => undefined);
+  if (!response.ok) throw new VisionError(refusal(response.status, raw, key));
+  const parsed = reply.safeParse(raw);
+  const answers = Object.keys(QUESTIONS).map((name) => [name, parsed.data?.answers[name]?.noul]);
+  if (!parsed.success || answers.some(([, value]) => value === undefined)) {
+    throw new VisionError('TypeSafe answered something that slicer does not understand');
+  }
+  const { model, usage } = parsed.data;
+  return { model, answers: Object.fromEntries(answers), tokens: usage.input_tokens, raw };
+}
+
+function refusal(status: number, raw: unknown, key: string): string {
+  if (status === 401) return 'TypeSafe does not know this API key';
+  if (status === 429) return 'TypeSafe refuses more questions for now, the limit is reached';
+  if (status === 529) return 'TypeSafe is overloaded';
+  const detail = (raw as { detail?: unknown } | undefined)?.detail;
+  const message =
+    typeof detail === 'string' ? detail : (detail as { message?: unknown } | undefined)?.message;
+  const why = typeof message === 'string' ? `: ${message.replaceAll(key, '…').slice(0, 300)}` : '';
+  return `TypeSafe answered with HTTP ${status}${why}`;
+}

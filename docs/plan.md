@@ -60,6 +60,7 @@ an agent and the web interface always get the same answer.
 | `list_calibrations` | Show the calibrations of a filament profile |
 | `list_jobs` | Find earlier jobs and when they were printed |
 | `get_camera_photo` | Show what the camera of a printer sees |
+| `emergency_pause` | Pause a print at once, when the owner turned that on for it |
 | `get_calibration` | Read one calibration with its photos |
 | `suggest_calibration` | Suggest a value with a reason |
 | `accept_calibration` | Save the suggestion to the profile |
@@ -90,7 +91,7 @@ Each one is useful by itself.
    prints. The user uploads a photo of each result, and the value found is saved to the profile with a
    reason.
    Decided: temperature, pressure advance and flow, in this order. An agent reads the photo over MCP and
-   suggests a value and saves it, or the user does in the web interface. The server itself uses no AI.
+   suggests a value and saves it, or the user does in the web interface. The server itself uses no AI for this.
    Done when one filament went through all three on the real printer.
    **Done.** One PLA went through all three on the real printer. An agent read the photos and saved the
    values. Retraction and the maximum flow come later. See [calibration](calibration.md).
@@ -104,6 +105,11 @@ Each one is useful by itself.
    Done when each one printed on a real printer.
    **Built** and tested against simulated printers. Only the Ender-3 V3 KE is tested for real. Open: people with
    the other printers. See [printing](printing.md).
+8. **Watching prints.** An emergency pause that the owner turns on for one print, and checks of the camera by a model.
+   Done when the pause and the stop after it worked on the real printer, and when enough rated checks show how often
+   the model is right.
+   **Built** and tested against simulated printers and answers. Open: both of the above. See
+   [monitoring](monitoring.md).
 
 ## Risks
 

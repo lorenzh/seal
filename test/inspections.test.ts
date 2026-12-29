@@ -1,0 +1,224 @@
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { encode } from 'jpeg-js';
+import { actAs } from '../src/core/actor.ts';
+import { Inspections } from '../src/core/inspections.ts';
+import { preparePhoto } from '../src/vision/photo.ts';
+import { judge, QUESTIONS, type Question, VisionError } from '../src/vision/typesafe.ts';
+import { connect } from './client.ts';
+import { FakePrinter } from './fake-printer.ts';
+import recorded from './fixtures/printer-status.json';
+
+const KEY = 'ts-secret-key';
+const FINE = { loose: 0.1, tangle: 0.05, blob: 0.1, visible: 0.9 };
+
+/** White above and black below. */
+function photo(width = 640, height = 480): Uint8Array<ArrayBuffer> {
+  const data = Buffer.alloc(width * height * 4, 0);
+  data.fill(255, 0, (width * height * 4) / 4);
+  return new Uint8Array(encode({ data, width, height }, 90).data);
+}
+
+describe('the monitoring', () => {
+  let dir: string;
+  let printer: FakePrinter;
+  let server: Awaited<ReturnType<typeof connect>>;
+  let inspections: Inspections;
+  let answers: (Record<Question, number> | Error)[];
+  let asked: { photos: number; about: string; key: string }[];
+  let news: string[];
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'inspections-test-'));
+    printer = new FakePrinter();
+    printer.photo = photo();
+    layer(1);
+    [answers, asked, news] = [[], [], []];
+    const machine = { kind: 'machine', name: 'KE', formerNames: [], compatiblePrinters: [] };
+    const index = { profiles: [machine], settings: { machine: [], process: [], filament: [] } };
+    await Bun.write(join(dir, 'orca/system-profiles.json'), JSON.stringify(index));
+    const ender = { name: 'Ender', host: '192.0.2.1', profile: 'KE', plate: 'Cool Plate' };
+    await Bun.write(join(dir, 'data/printers.json'), JSON.stringify([ender]));
+    server = await connect(join(dir, 'orca'), join(dir, 'data'), () => printer.connect());
+    const { db, printers, settings } = server.core;
+    inspections = new Inspections(
+      ...([db, join(dir, 'photos'), printers, settings] as const),
+      async (photos, about, key) => {
+        asked.push({ photos: photos.length, about, key });
+        const next = answers.shift() ?? FINE;
+        if (next instanceof Error) throw next;
+        return { model: 'jev-test', answers: next, tokens: 900, raw: { usage: 900 } };
+      },
+      { tickMs: 1, betweenPhotosMs: 0, secondLookMs: 0 },
+    );
+    inspections.onNews = ({ title }) => news.push(title);
+    change({ on: true, key: KEY });
+  });
+  afterEach(async () => {
+    setSystemTime();
+    printer.stop();
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const asOwner = <T>(task: () => T): T => actAs('owner', task);
+  const change = (monitoring: object) => asOwner(() => server.core.settings.change({ monitoring }));
+  const later = (minutes: number) => setSystemTime(new Date(Date.now() + minutes * 60_000));
+  const entries = () => asOwner(() => inspections.list()).entries;
+  function layer(number: number) {
+    const heat = { nozzleTemp: '220', targetNozzleTemp: 220 };
+    printer.status = { ...recorded, ...heat, layer: number, TotalLayer: 15 };
+  }
+
+  test('looks often at the first layers and less later, as the owner chose', async () => {
+    change({ firstLayers: 2, firstMinutes: 2, laterMinutes: 10 });
+    await inspections.look();
+    await inspections.look();
+    expect(asked).toMatchObject([{ photos: 3, key: KEY, about: 'It prints layer 1 of 15.' }]);
+    later(1);
+    await inspections.look();
+    expect(asked).toHaveLength(1);
+    later(1);
+    layer(2);
+    await inspections.look();
+    expect(asked).toHaveLength(2);
+    layer(3);
+    later(9);
+    await inspections.look();
+    expect(asked).toHaveLength(2);
+    later(1);
+    await inspections.look();
+    expect(asked).toHaveLength(3);
+    expect(entries()[0]).toMatchObject({ answers: FINE, tokens: 900, photos: 3, problem: null });
+  });
+
+  test('does not look when it is off, nothing prints, or the nozzle still heats up', async () => {
+    printer.status = { ...printer.status, nozzleTemp: '90' };
+    await inspections.look();
+    printer.status = { ...printer.status, state: 5, nozzleTemp: '220' };
+    later(1);
+    await inspections.look();
+    change({ on: false });
+    layer(1);
+    later(1);
+    await inspections.look();
+    expect(asked).toEqual([]);
+  });
+
+  test('tells the owner once, only after a second look, and never touches the printer', async () => {
+    const bad = { ...FINE, tangle: 0.95 };
+    answers = [bad, FINE];
+    await inspections.look();
+    expect(asked).toHaveLength(2);
+    expect(news).toEqual([]);
+
+    answers = [bad, bad];
+    later(1);
+    await inspections.look();
+    expect(news).toEqual([expect.stringContaining('may have a problem')]);
+    expect(entries()[0]).toMatchObject({ reported: true });
+    answers = [bad, bad];
+    later(1);
+    await inspections.look();
+    expect(news).toHaveLength(1);
+    expect(printer.commands.filter(({ method }) => method === 'set')).toEqual([]);
+  });
+
+  test('says so when nobody looks any more', async () => {
+    for (let i = 0; i < 4; i++) {
+      answers = [new VisionError('TypeSafe does not know this API key')];
+      await inspections.look();
+      later(1);
+    }
+    expect(news).toEqual([expect.stringContaining('cannot check it')]);
+    expect(entries()[0]?.problem).toBe('TypeSafe does not know this API key');
+    printer.photo = undefined;
+    const broken = await asOwner(() => inspections.lookNow('Ender'));
+    expect(broken).toMatchObject({ photos: 0, answers: null, problem: expect.any(String) });
+  });
+
+  test('keeps the photos that were sent, and what the owner thinks', async () => {
+    const { id } = await asOwner(() => inspections.lookNow('Ender'));
+    expect(await readdir(join(dir, 'photos', id))).toHaveLength(3);
+    expect(await asOwner(() => inspections.photoFile(id, '2'))).toEndWith('2.jpg');
+    for (const [entry, name] of [
+      [id, '3'],
+      [id, '../0'],
+      ['../photos', '0'],
+    ] as const) {
+      await expect(asOwner(() => inspections.photoFile(entry, name))).rejects.toThrow('gone');
+    }
+    expect(asOwner(() => inspections.rate(id, false)).right).toBe(false);
+  });
+
+  test('the key stays on the server', async () => {
+    const shown = change({ cutPercent: 40 });
+    expect(shown.monitoring).toEqual({
+      ...{ on: true, hasKey: true, cutPercent: 40 },
+      ...{ firstLayers: 3, firstMinutes: 1, laterMinutes: 5 },
+    });
+    expect(JSON.stringify(server.core.audit.list())).not.toContain(KEY);
+    expect(change({ key: '' }).monitoring).toMatchObject({ on: false, hasKey: false });
+    expect(() => change({ on: true })).toThrow('API key');
+  });
+});
+
+describe('TypeSafe', () => {
+  const reply = {
+    model: 'jev-1.16.0',
+    answers: Object.fromEntries(
+      Object.keys(QUESTIONS).map((name) => [name, { type: 'noul', noul: 0.5 }]),
+    ),
+    usage: { input_tokens: 4_000, output_tokens: 9 },
+  };
+  const ask = (response: () => Response, seen: RequestInit[] = []) =>
+    judge([new Uint8Array([1]), new Uint8Array([2])], 'It prints.', KEY, async (_, init) => {
+      seen.push(init);
+      return response();
+    });
+
+  test('sends every photo once and reads the answers', async () => {
+    const seen: RequestInit[] = [];
+    const judged = await ask(() => Response.json(reply), seen);
+    expect(judged).toMatchObject({ model: 'jev-1.16.0', tokens: 4_000, raw: reply });
+    expect(judged.answers.loose).toBe(0.5);
+    expect(new Headers(seen[0]?.headers).get('TypeSafe-Danger-Zone-Images')).toBe('true');
+    const { assets, state, questions } = JSON.parse(String(seen[0]?.body));
+    expect(state.photos).toEqual(Object.keys(assets));
+    expect(Object.values(assets)).toMatchObject([{ data_base64: 'AQ==' }, { data_base64: 'Ag==' }]);
+    expect(Object.keys(questions)).toEqual(Object.keys(QUESTIONS));
+  });
+
+  test('explains a failure without the key', async () => {
+    const detail = { message: `Key ${KEY} may not send images` };
+    for (const [response, words] of [
+      [() => Response.json({ detail }, { status: 400 }), 'Key … may not send images'],
+      [() => Response.json({ detail: 'no' }, { status: 401 }), 'does not know this API key'],
+      [() => new Response('oops', { status: 502 }), 'HTTP 502'],
+      [() => Response.json({ ...reply, answers: {} }), 'does not understand'],
+      [
+        () => {
+          throw new Error(`Unable to connect with ${KEY}`);
+        },
+        'cannot be reached',
+      ],
+    ] as const) {
+      const error = await ask(response).then(
+        () => undefined,
+        (reason: Error) => reason,
+      );
+      expect(error).toBeInstanceOf(VisionError);
+      expect(error?.message).toContain(words);
+      expect(error?.message).not.toContain(KEY);
+    }
+  });
+});
+
+test('a photo is made smaller and loses its upper part', async () => {
+  const cut = await preparePhoto(photo(), 30);
+  expect(await new Bun.Image(cut).metadata()).toMatchObject({ width: 1280, height: 672 });
+  // The model refuses pictures that are too low.
+  const wide = await preparePhoto(photo(1600, 400), 60);
+  expect((await new Bun.Image(wide).metadata()).height).toBeGreaterThanOrEqual(280);
+});

@@ -72,7 +72,14 @@ type Photo = { photo: Promise<Uint8Array<ArrayBuffer>>; doneAt: number };
 type Reading = { at: number; shown: Promise<PrinterStatus>; failed: boolean };
 
 /** Some printers want one connection that stays open, so all calls share it. */
-type Link = { access: string; printer: Printer; reading?: Reading; photo?: Photo };
+type Link = {
+  access: string;
+  printer: Printer;
+  reading?: Reading;
+  photo?: Photo;
+  /** The owner has a command on its way. */
+  inHand?: boolean;
+};
 
 /** The printers at home. Only the owner adds them and sees or changes their address. */
 export class Printers {
@@ -161,6 +168,26 @@ export class Printers {
   async control(name: string, action: Control, file: string, askedBy?: string): Promise<void> {
     requireOwner();
     const link = this.link(this.find(name));
+    link.inHand = true;
+    try {
+      await this.command(link, name, action, file);
+    } finally {
+      link.inHand = false;
+    }
+    this.audit.add(DONE[action], `${fileTitle(file)} on ${name}${by(askedBy)}`);
+  }
+
+  /**
+   * Pauses or stops a print without the owner. Only `Guard` calls it, for a print that the owner allowed
+   * it for. It never gets in the way of the owner.
+   */
+  async halt(name: string, action: 'pause' | 'stop', file: string): Promise<void> {
+    const link = this.link(this.find(name));
+    if (link.inHand) throw new PrinterError('The owner controls the printer right now');
+    await this.command(link, name, action, file);
+  }
+
+  private async command(link: Link, name: string, action: Control, file: string): Promise<void> {
     this.onControl(name, action, file);
     try {
       await link.printer.control(action, file);
@@ -170,7 +197,6 @@ export class Printers {
     }
     // Once more, because a look at the printer in the meantime still saw the old state.
     this.onControl(name, action, file);
-    this.audit.add(DONE[action], `${fileTitle(file)} on ${name}${by(askedBy)}`);
   }
 
   /** Moves the head of a printer that does nothing else. Homes it first when it has to. */

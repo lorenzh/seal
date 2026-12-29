@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
@@ -9,26 +8,22 @@ import { Login, type Security } from '../api/login';
 import { Notifications } from '../api/notifications';
 import { errorText, showError } from '../api/slicer';
 import { day } from '../ui/format';
-import { AgentsSection } from './agents-section';
-import { AppSection } from './app-section';
 import { type Question, QuestionForm, valuesOf } from './question-form';
+import { SettingsPane } from './settings-pane';
 
 type Area = 'password' | 'passkeys' | 'two-factor';
 
-/** How the owner signs in, and who else may use the server. */
+/** How the owner signs in. */
 @Component({
   selector: 'app-account-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AgentsSection, AppSection, HlmButton, HlmInput, HlmLabel, QuestionForm, RouterLink],
-  host: { class: 'flex min-h-0 flex-1 flex-col' },
+  imports: [HlmButton, HlmInput, HlmLabel, QuestionForm, SettingsPane],
+  host: { class: 'contents' },
   template: `
-    <div class="pane-bar">
-      <h1 class="pane-title">Account</h1>
-      <button hlmBtn variant="outline" (click)="signOut()">Sign out</button>
-    </div>
-    <div class="scroll-area">
+    <app-settings-pane name="Account">
+      <button bar hlmBtn variant="outline" (click)="signOut()">Sign out</button>
       @if (security(); as security) {
-        <div class="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] divide-y px-4">
+        <div class="-my-5 divide-y">
           <section class="grid grid-cols-[minmax(0,1fr)] gap-3 py-5" aria-labelledby="own-password">
             <h2 id="own-password" class="text-lg tracking-tight">Password</h2>
             @if (askedIn('password'); as asked) {
@@ -156,27 +151,11 @@ type Area = 'password' | 'passkeys' | 'two-factor';
               </button>
             }
           </section>
-
-          <app-app-section />
-
-          <app-agents-section [agents]="security.agents" (changed)="reload()" />
-
-          <section class="grid grid-cols-[minmax(0,1fr)] gap-3 py-5" aria-labelledby="activity">
-            <div class="grid grid-cols-[minmax(0,1fr)] gap-1">
-              <h2 id="activity" class="text-lg tracking-tight">Activity</h2>
-              <p class="text-muted-foreground">
-                Sign-ins, prints and changes, by you and by your agents.
-              </p>
-            </div>
-            <a hlmBtn variant="outline" class="h-auto min-h-11 max-w-full justify-self-start whitespace-normal lg:min-h-9" routerLink="/account/activity">
-              Show activity
-            </a>
-          </section>
         </div>
       } @else if (problem(); as text) {
-        <p role="alert" class="p-4 text-destructive">{{ text }}</p>
+        <p role="alert" class="text-destructive">{{ text }}</p>
       }
-    </div>
+    </app-settings-pane>
   `,
 })
 export class AccountPage {

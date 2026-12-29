@@ -1,6 +1,7 @@
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { encode } from 'jpeg-js';
 import { openLogin } from '../src/auth/open.ts';
 import { actAs } from '../src/core/actor.ts';
 import { openCore } from '../src/core/core.ts';
@@ -31,7 +32,16 @@ function open({ connection, secret, serial }: Access) {
   if (connection === 'elegoo') return elegoo.connect();
   return printer.connect();
 }
-const core = await openCore(ORCA_HOME, dataDir, open);
+const size = { width: 1280, height: 720 };
+const gray = Buffer.alloc(size.width * size.height * 4, 120);
+printer.photo = new Uint8Array(encode({ data: gray, ...size }, 80).data);
+/** Every third check finds something. */
+let checks = 0;
+const core = await openCore(ORCA_HOME, dataDir, open, async () => {
+  const tangle = ++checks % 3 === 0 ? 0.91 : 0.08;
+  const answers = { loose: 0.12, tangle, blob: 0.35, visible: 0.94 };
+  return { model: 'simulated', answers, tokens: 3_900, raw: { model: 'simulated', answers } };
+});
 if (!core.printers.hasAny()) {
   const profile = 'Creality Ender-3 V3 KE 0.4 nozzle';
   const ender = { name: 'Ender', host: '192.0.2.1', profile, plate: 'Textured PEI Plate' as const };
@@ -42,6 +52,8 @@ if (!login.owner.hasUser()) {
   await login.owner.choosePassword('slicer-development');
 }
 core.printWatch.start(5_000);
+core.guard.start(5_000);
+core.inspections.start();
 const handle = createFetchHandler(
   login,
   [DEV_URL],

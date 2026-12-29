@@ -31,10 +31,10 @@ that names the agent, its website and where the answer goes, and asks the owner.
 identify themselves by the address of a document on their website, so there is no open registration. A
 sign-in is valid only for the address it was made on.
 
-**Key.** For scripts, and for agents that use the address at home without HTTPS. Create one on the Account
-page or with the command below. It is shown once.
+**Key.** For scripts, and for agents that use the address at home without HTTPS. Create one under "Agents"
+in the settings or with the command below. It is shown once.
 
-An agent is looked up at every call. Removing it on the Account page works at once, and drops the requests that still wait.
+An agent is looked up at every call. Removing it in the settings works at once, and drops the requests that still wait.
 
 ## Prints that agents ask for
 
@@ -58,10 +58,14 @@ for: `src/core/control-requests.ts` holds the request, and only the owner lets i
 or password. A request is good for one command and 10 minutes, and for the print that ran when the agent
 asked. When the command fails, the agent has to ask again. `src/core/requests.ts` has what both kinds share.
 
+The emergency pause is the exception: the owner turns it on for one print, and then an agent may pause that print
+without asking. See [monitoring](monitoring.md).
+
 ## Notifications
 
-They come when an agent asks for a print or for control of a printer, and when a print ends or needs help, see
-[printing](printing.md).
+They come when an agent asks for a print or for control of a printer, when a print ends or needs help, see
+[printing](printing.md), and when someone used the emergency pause or a check found something, see
+[monitoring](monitoring.md).
 
 `src/push/` sends them through the push service of the browser maker, encrypted for the device. The service
 sees when one is sent, but not what it says. The server sends only to the services of Google, Mozilla, Apple
@@ -72,7 +76,7 @@ time slicer opens there it signs the device up again and sends a test notificati
 
 ## Activity
 
-"Show activity" on the Account page lists sign-ins, prints and changes, with "You" or the name of the
+"Activity" in the settings lists sign-ins, prints and changes, with "You" or the name of the
 agent. Failed sign-ins in a row are counted in one entry. Entries are deleted after a year.
 
 New actions belong in the log: call `Audit` in the core, not in the API or the MCP tools.

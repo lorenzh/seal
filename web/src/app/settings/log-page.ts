@@ -2,23 +2,18 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { HlmButton } from '@spartan-ng/helm/button';
 import { type LogEntry, Login } from '../api/login';
 import { errorText } from '../api/slicer';
-import { BackLink } from '../ui/back-link';
 import { clock, day } from '../ui/format';
 import { actionText } from './log-text';
+import { SettingsPane } from './settings-pane';
 
 /** Who did what, the newest first. */
 @Component({
   selector: 'app-log-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BackLink, HlmButton],
-  host: { class: 'flex min-h-0 flex-1 flex-col' },
+  imports: [HlmButton, SettingsPane],
+  host: { class: 'contents' },
   template: `
-    <div class="pane-bar">
-      <app-back-link class="lg:block" to="/account" label="Back to the account" />
-      <h1 class="pane-title">Activity</h1>
-    </div>
-    <div class="scroll-area">
-      <div class="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-5 px-4 py-5">
+    <app-settings-pane name="Activity">
         @for (group of days(); track group.day) {
           <section class="grid grid-cols-[minmax(0,1fr)] gap-1">
             <h2 class="text-sm text-muted-foreground">{{ group.day }}</h2>
@@ -49,8 +44,7 @@ import { actionText } from './log-text';
             Show older
           </button>
         }
-      </div>
-    </div>
+    </app-settings-pane>
   `,
 })
 export class LogPage {

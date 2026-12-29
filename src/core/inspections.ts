@@ -1,0 +1,282 @@
+import { mkdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { desc, eq, lt } from 'drizzle-orm';
+import type { Db } from '../db/database.ts';
+import { inspections } from '../db/schema.ts';
+import { PrinterError, type PrinterStatus } from '../printer/printer.ts';
+import { preparePhoto } from '../vision/photo.ts';
+import { judge as askTypeSafe, QUESTIONS, type Question, VisionError } from '../vision/typesafe.ts';
+import { requireOwner } from './actor.ts';
+import type { PrintNews } from './print-watch.ts';
+import { fileTitle, type Printers } from './printers.ts';
+import { RequestError } from './request-error.ts';
+import type { Monitoring, Settings } from './settings.ts';
+
+/** From here on it counts as a yes. What lies below stays visible to the owner. */
+const SURE = 0.7;
+/** What counts as the first layers when a printer does not know its layer. */
+const FIRST_MS = 20 * 60_000;
+const PAGE = 30;
+const KEPT = 300;
+/** After this many failures in a row the owner hears that nobody looks. */
+const MOST_FAILURES = 3;
+
+const PROBLEMS: [Question, string][] = [
+  ['loose', 'a part came off the plate'],
+  ['tangle', 'loose filament strands'],
+  ['blob', 'a lump at the nozzle'],
+];
+
+export type Timing = { tickMs: number; betweenPhotosMs: number; secondLookMs: number };
+const TIMING: Timing = { tickMs: 10_000, betweenPhotosMs: 4_000, secondLookMs: 15_000 };
+const PHOTOS = 3;
+
+export type Inspection = typeof inspections.$inferSelect;
+
+/** What slicer remembers about a print while it runs. */
+type Followed = {
+  file: string;
+  since: number;
+  lookedAt: number;
+  failures: number;
+  told: Set<string>;
+};
+
+/**
+ * Looks at running prints with a model that understands pictures, and tells the owner when something
+ * seems wrong. It never touches the printer: nobody knows yet how often it is right.
+ */
+export class Inspections {
+  onNews: (news: PrintNews) => void = () => {};
+  private readonly followed = new Map<string, Followed>();
+  private readonly busy = new Set<string>();
+
+  constructor(
+    private readonly db: Db,
+    private readonly dir: string,
+    private readonly printers: Printers,
+    private readonly settings: Settings,
+    private readonly judge: typeof askTypeSafe = askTypeSafe,
+    private readonly timing = TIMING,
+  ) {}
+
+  /** The newest first, with the questions that the answers belong to. */
+  list({
+    printer,
+    before,
+    limit = PAGE,
+  }: {
+    printer?: string;
+    before?: string;
+    limit?: number;
+  } = {}) {
+    requireOwner();
+    const entries = this.db
+      .select()
+      .from(inspections)
+      .where(before === undefined ? undefined : lt(inspections.id, before))
+      .orderBy(desc(inspections.id))
+      .all()
+      .filter((entry) => printer === undefined || entry.printer === printer);
+    const { developer } = this.settings.get();
+    return {
+      ...{ questions: QUESTIONS, sure: SURE, more: entries.length > limit },
+      // The whole answer is long, and only a developer reads it.
+      entries: entries
+        .slice(0, limit)
+        .map((entry) => (developer ? entry : { ...entry, raw: null })),
+    };
+  }
+
+  /** The owner says whether slicer was right, to find out how good it is. */
+  rate(id: string, right: boolean | null): Inspection {
+    requireOwner();
+    const [entry] = this.db
+      .update(inspections)
+      .set({ right })
+      .where(eq(inspections.id, id))
+      .returning()
+      .all();
+    if (!entry) throw new RequestError('This check is gone');
+    return entry;
+  }
+
+  /** One of the pictures that were sent. */
+  async photoFile(id: string, name: string): Promise<string> {
+    requireOwner();
+    const entry = this.db.select().from(inspections).where(eq(inspections.id, id)).get();
+    const file = join(this.dir, id, `${Number(name)}.jpg`);
+    if (!entry || !/^\d$/.test(name) || !(await Bun.file(file).exists())) {
+      throw new RequestError('This photo is gone');
+    }
+    return file;
+  }
+
+  /** Looks once, whatever the printer does, to try it out. */
+  async lookNow(printer: string): Promise<Inspection> {
+    requireOwner();
+    if (!this.settings.get().monitoring.key) {
+      throw new RequestError('Enter an API key of TypeSafe in the settings first');
+    }
+    const status = await (await this.printers.get(printer)).device.status();
+    if (!status.camera) throw new RequestError(`${printer} has no camera that slicer can use`);
+    return this.alone(printer, () => this.inspect(printer, status));
+  }
+
+  /** Looks again and again. A slow check of one printer does not hold up the others. */
+  start(): void {
+    const next = async () => {
+      await this.look().catch((error) => console.error('Looking at the prints failed:', error));
+      setTimeout(next, this.timing.tickMs).unref();
+    };
+    next();
+  }
+
+  /** Begins the checks that are due, and returns once they are done. */
+  async look(): Promise<void> {
+    const { monitoring } = this.settings.get();
+    if (!monitoring.on) {
+      this.followed.clear();
+      return;
+    }
+    const printers = await this.printers.list();
+    await Promise.all(
+      printers.map(async (printer) => {
+        if (!printer.online) return;
+        const { name, status } = printer;
+        if (status.state !== 'printing') return;
+        // It still heats up, so there is nothing to see.
+        const { temperature, target } = status.nozzle;
+        if (!status.camera || !target || temperature < target - 15 || this.busy.has(name)) return;
+        const print = this.follow(name, status.file);
+        if (Date.now() - print.lookedAt < pace(status, print, monitoring)) return;
+        print.lookedAt = Date.now();
+        await this.alone(name, () => this.check(name, status, print));
+      }),
+    );
+  }
+
+  private follow(printer: string, file: string): Followed {
+    const known = this.followed.get(printer);
+    if (known?.file === file) return known;
+    const print = { file, since: Date.now(), lookedAt: 0, failures: 0, told: new Set<string>() };
+    this.followed.set(printer, print);
+    return print;
+  }
+
+  private async check(printer: string, status: PrinterStatus, print: Followed): Promise<void> {
+    const first = await this.inspect(printer, status);
+    if (first.problem) {
+      print.failures++;
+      if (print.failures === MOST_FAILURES) {
+        this.tell(printer, print, 'nobody looks', 'slicer cannot check it', first.problem);
+      }
+      return;
+    }
+    print.failures = 0;
+    if (!seen(first).length) return;
+    // Something that only passes by, like a blurred cable, is gone in the next pictures.
+    await Bun.sleep(this.timing.secondLookMs);
+    const second = await this.inspect(printer, status);
+    const both = seen(second).filter(([name]) => seen(first).some(([other]) => other === name));
+    for (const [name, words] of both) {
+      const told = this.tell(
+        printer,
+        print,
+        name,
+        'may have a problem',
+        `It looks like ${words}. slicer did not pause it, so look at the camera`,
+      );
+      if (told) this.change(second.id, { reported: true });
+    }
+  }
+
+  /** Once for each kind of problem and print, so that nobody starts to ignore it. */
+  private tell(
+    printer: string,
+    { file, told }: Followed,
+    kind: string,
+    what: string,
+    more: string,
+  ): boolean {
+    if (told.has(kind)) return false;
+    told.add(kind);
+    this.onNews({
+      printer,
+      file,
+      title: `${fileTitle(file)} ${what}`,
+      body: `${printer}. ${more}.`,
+    });
+    return true;
+  }
+
+  /** Takes the photos, asks and remembers the answer. A failure is an entry too. */
+  private async inspect(printer: string, status: PrinterStatus): Promise<Inspection> {
+    const { key, cutPercent } = this.settings.get().monitoring;
+    const id = Bun.randomUUIDv7();
+    const entry: Inspection = {
+      ...{ id, at: new Date().toISOString(), printer, file: status.file, layer: status.layer },
+      ...{ photos: 0, model: null, answers: null, tokens: null, milliseconds: null, raw: null },
+      ...{ problem: null, reported: false, right: null },
+    };
+    try {
+      const photos: Uint8Array[] = [];
+      for (let i = 0; i < PHOTOS; i++) {
+        if (i > 0) await Bun.sleep(this.timing.betweenPhotosMs);
+        photos.push(await preparePhoto(await this.printers.photo(printer), cutPercent));
+      }
+      await mkdir(join(this.dir, id), { recursive: true });
+      await Promise.all(photos.map((photo, i) => Bun.write(join(this.dir, id, `${i}.jpg`), photo)));
+      entry.photos = photos.length;
+      const began = performance.now();
+      const about = status.totalLayers
+        ? `It prints layer ${status.layer} of ${status.totalLayers}.`
+        : '';
+      const { model, answers, tokens, raw } = await this.judge(photos, about, key);
+      const milliseconds = Math.round(performance.now() - began);
+      Object.assign(entry, { model, answers, tokens, raw, milliseconds });
+    } catch (error) {
+      const known = error instanceof VisionError || error instanceof PrinterError;
+      if (!known) console.error('A check failed:', error);
+      entry.problem = known ? error.message : 'The photo could not be prepared';
+    }
+    this.db.insert(inspections).values(entry).run();
+    await this.prune();
+    return entry;
+  }
+
+  private async alone<T>(printer: string, task: () => Promise<T>): Promise<T> {
+    if (this.busy.has(printer)) throw new RequestError('slicer looks at this printer right now');
+    this.busy.add(printer);
+    try {
+      return await task();
+    } finally {
+      this.busy.delete(printer);
+    }
+  }
+
+  /** The photos show the room, so they do not stay for ever. */
+  private async prune(): Promise<void> {
+    const ids = this.db.select({ id: inspections.id }).from(inspections);
+    for (const { id } of ids.orderBy(desc(inspections.id)).all().slice(KEPT)) {
+      this.db.delete(inspections).where(eq(inspections.id, id)).run();
+      await rm(join(this.dir, id), { recursive: true, force: true });
+    }
+  }
+
+  private change(id: string, details: Partial<Inspection>): void {
+    this.db.update(inspections).set(details).where(eq(inspections.id, id)).run();
+  }
+}
+
+/** The problems that it is sure to see. */
+function seen({ answers }: Inspection): [Question, string][] {
+  return PROBLEMS.filter(([name]) => (answers?.[name] ?? 0) >= SURE);
+}
+
+/** How long to wait between two looks. */
+function pace({ layer }: PrinterStatus, { since }: Followed, settings: Monitoring): number {
+  const { firstLayers, firstMinutes, laterMinutes } = settings;
+  const early = layer ? layer <= firstLayers : firstLayers > 0 && Date.now() - since < FIRST_MS;
+  return (early ? firstMinutes : laterMinutes) * 60_000;
+}

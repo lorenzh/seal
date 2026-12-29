@@ -6,6 +6,7 @@ import type { Proof } from '../api/login';
 import { Slicer } from '../api/slicer';
 import type { AskedPrint } from '../api/types';
 import { describeSettings, pauseText } from '../jobs/job-settings';
+import { GuardChoice } from '../printer/guard-choice';
 import { PrinterCamera } from '../printer/printer-camera';
 import { BackLink } from '../ui/back-link';
 import { clock, duration, grams, modelTitle, temperatures } from '../ui/format';
@@ -24,7 +25,7 @@ const ANSWERED: Record<Exclude<AskedPrint['state'], 'waiting'>, string> = {
 @Component({
   selector: 'app-print-request-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BackLink, HlmCheckbox, PartViewer, PrinterCamera, ProofForm],
+  imports: [BackLink, GuardChoice, HlmCheckbox, PartViewer, PrinterCamera, ProofForm],
   host: { class: 'flex min-h-0 flex-1 flex-col' },
   template: `
     <div class="pane-bar">
@@ -98,6 +99,7 @@ const ANSWERED: Record<Exclude<AskedPrint['state'], 'waiting'>, string> = {
                   <hlm-checkbox [checked]="loaded()" (checkedChange)="loaded.set($event)" />
                   <span class="min-w-0 wrap-anywhere">{{ spool()?.name ?? 'The right spool' }} is loaded</span>
                 </label>
+                <app-guard-choice class="mt-2 border-t pt-2" [(on)]="guarded" />
               </div>
               <app-proof-form
                 [action]="{ name: 'Start print', busy: 'Starting', refuse: 'Do not print' }"
@@ -165,13 +167,14 @@ export class PrintRequestPage {
 
   protected readonly empty = signal(false);
   protected readonly loaded = signal(false);
+  protected readonly guarded = signal(false);
 
   protected time(date: string): string {
     return clock(new Date(date));
   }
 
   protected readonly confirm = async (proof: Proof): Promise<void> => {
-    await this.slicer.confirmPrint(this.id(), proof);
+    await this.slicer.confirmPrint(this.id(), proof, this.guarded());
     toast.success(`${this.title()} is printing`);
     await this.router.navigateByUrl('/printer');
   };

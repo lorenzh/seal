@@ -2,19 +2,20 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { HlmButton } from '@spartan-ng/helm/button';
 import { Notifications } from '../api/notifications';
 import { showError } from '../api/slicer';
+import { SettingsPane } from './settings-pane';
 
 /** Turns on notifications on this device, and offers to install slicer. */
 @Component({
-  selector: 'app-app-section',
+  selector: 'app-notifications-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmButton],
+  imports: [HlmButton, SettingsPane],
+  host: { class: 'contents' },
   template: `
-    <section class="grid grid-cols-[minmax(0,1fr)] gap-3 py-5" aria-labelledby="this-device">
-      <div class="grid grid-cols-[minmax(0,1fr)] gap-1">
-        <h2 id="this-device" class="text-lg tracking-tight">Notifications</h2>
+    <app-settings-pane name="Notifications">
         <p class="text-muted-foreground">
           @switch (notifications.state()) {
-            @case ('on') { On. This device tells you when an agent wants to print. }
+            @case ('on') { On. This device tells you when an agent needs your answer, when a print ends or stops, and when
+              something looks wrong. }
             @case ('insecure') { To turn them on, open slicer on its HTTPS address. }
             @case ('install-first') {
               Add slicer to your home screen first: tap Share, then "Add to Home Screen". Open it from
@@ -22,10 +23,10 @@ import { showError } from '../api/slicer';
             }
             @case ('unsupported') { This browser has no notifications. }
             @case ('blocked') { Your browser blocks them. Allow them in its settings for this site. }
-            @default { Hear about it on this device when an agent wants to print. }
+            @default { Hear on this device when an agent needs your answer, when a print ends or stops, and when
+              something looks wrong. }
           }
         </p>
-      </div>
       <div class="flex flex-wrap gap-2 empty:hidden">
         @switch (notifications.state()) {
           @case ('off') {
@@ -45,10 +46,10 @@ import { showError } from '../api/slicer';
           </button>
         }
       </div>
-    </section>
+    </app-settings-pane>
   `,
 })
-export class AppSection {
+export class NotificationsPage {
   protected readonly notifications = inject(Notifications);
   protected readonly wrapping = 'h-auto min-h-11 max-w-full whitespace-normal lg:min-h-9';
   protected readonly busy = signal(false);

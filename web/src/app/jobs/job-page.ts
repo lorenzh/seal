@@ -31,6 +31,7 @@ import { Daylight } from '../sky/daylight';
 import { sortSpools } from '../spools/sorting';
 import { BackLink } from '../ui/back-link';
 import { clock, duration, grams, modelTitle, shortName, temperatures } from '../ui/format';
+import { RawData } from '../ui/raw-data';
 import { RemoveButton } from '../ui/remove-button';
 import { PartViewer } from '../viewer/part-viewer';
 import type { Size } from '../viewer/scene';
@@ -55,6 +56,7 @@ import { SettingsEditor } from './settings-editor';
     NgIcon,
     PartViewer,
     PlateEditor,
+    RawData,
     RemoveButton,
     RouterLink,
     SettingsEditor,
@@ -219,6 +221,8 @@ import { SettingsEditor } from './settings-editor';
               </dl>
             }
           }
+
+          <app-raw-data class="px-4 pb-4" [value]="job()" />
 
           @if (job() && !waiting()) {
             <app-remove-button

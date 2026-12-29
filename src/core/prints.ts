@@ -1,6 +1,7 @@
 import { describe } from '../printer/printer.ts';
 import { requireOwner } from './actor.ts';
 import type { Audit } from './audit.ts';
+import type { Guard } from './guard.ts';
 import { describeSettings } from './job-settings.ts';
 import type { Jobs } from './jobs.ts';
 import type { Printers } from './printers.ts';
@@ -36,6 +37,7 @@ export class Prints {
     private readonly profiles: Profiles,
     private readonly spools: Spools,
     private readonly audit: Audit,
+    private readonly guard: Guard,
   ) {}
 
   async prepare(request: PrintRequest): Promise<PrintPlan> {
@@ -65,7 +67,8 @@ export class Prints {
     };
   }
 
-  start(request: PrintRequest, confirmationCode: string): Promise<StartedPrint> {
+  /** `guarded` turns on the emergency pause for this print. */
+  start(request: PrintRequest, confirmationCode: string, guarded = false): Promise<StartedPrint> {
     requireOwner();
     return this.inTurn(() => {
       const plan = this.plans.get(confirmationCode);
@@ -75,7 +78,7 @@ export class Prints {
         );
       }
       // Used up before the attempt: if it fails halfway, a retry needs a new yes.
-      return this.print(request, undefined, () => this.plans.delete(confirmationCode));
+      return this.print(request, { guarded }, () => this.plans.delete(confirmationCode));
     });
   }
 
@@ -92,7 +95,7 @@ export class Prints {
    */
   async print(
     request: PrintRequest,
-    askedBy: string | undefined,
+    { askedBy, guarded }: { askedBy?: string; guarded: boolean },
     beforeStart: () => void,
   ): Promise<StartedPrint> {
     requireOwner();
@@ -105,6 +108,9 @@ export class Prints {
       texturedPlate: printer.plate === 'Textured PEI Plate',
     });
     this.audit.add('print-started', `${printTitle(plan)}${askedBy ? `, asked by ${askedBy}` : ''}`);
+    // The same job has the same file, and an earlier yes does not count for this print.
+    if (guarded) this.guard.begin(printer.name, file);
+    else this.guard.turnOff(printer.name);
     const used = await this.spools.subtract(spool.id, job.id, job.result.filamentGrams);
     return { started: true, printer: printer.name, file, spool: used };
   }

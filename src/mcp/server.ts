@@ -53,6 +53,8 @@ To print: call start_print and give the user the link from its answer. The print
 confirms it there. get_print_request waits for that and tells how it went.
 To pause, resume or stop a print, or to move the head of a printer that does nothing: call control_printer.
 It asks the user in the same way, and get_control_request tells what became of it.
+To watch a print for the user: load the skill watch-print. When something goes wrong, emergency_pause pauses
+a print at once, if the user turned that on for this print.
 To change settings: save_profile changes them for every later print, so do it only when the user wants that.
 To calibrate a filament: start_calibration slices a test print, which prints like any other job. The user
 adds photos in the web interface or gives them to you: send those as JPEG without location data with
@@ -290,11 +292,18 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     'list_printers',
     {
       description:
-        'Lists the printers with their machine profile, build plate and current state, like progress and temperatures. space is where a printer can print. moveRange is where its head can go, and is missing when slicer cannot move it.',
+        'Lists the printers with their machine profile, build plate and current state, like progress and temperatures. space is where a printer can print. moveRange is where its head can go, and is missing when slicer cannot move it. emergencyPause tells whether you may pause the running print without asking.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true },
     },
-    () => answer(() => core.printers.list()),
+    () =>
+      answer(async () => {
+        const guards = core.guard.list();
+        return (await core.printers.list()).map((printer) => {
+          const guard = guards.find(({ printer: name }) => name === printer.name);
+          return { ...printer, emergencyPause: { on: !!guard, ...guard?.paused } };
+        });
+      }),
   );
 
   server.registerTool(
@@ -406,6 +415,20 @@ the command from get_upload_command. Look at them with get_calibration, call sug
       answer(async () =>
         describe(await core.controlRequests.ask(printer, action, position), 'controls'),
       ),
+  );
+
+  server.registerTool(
+    'emergency_pause',
+    {
+      description:
+        'Pauses a print at once, without asking, when it goes wrong: a part came off the plate, loose strands of filament, or a lump at the nozzle. Works only while the user turned the emergency pause on for exactly this print, see emergencyPause in list_printers. Look at two photos some seconds apart first. The user gets a notification with your reason. When they do not answer within 10 minutes, slicer stops the print. You cannot undo it: only the user resumes.',
+      inputSchema: z.object({
+        printer: z.string().describe('Name from list_printers'),
+        reason: z.string().min(1).max(200).describe('What you see, in one short sentence'),
+      }),
+      annotations: { destructiveHint: true },
+    },
+    ({ printer, reason }) => answer(() => core.guard.pause(printer, reason)),
   );
 
   server.registerTool(

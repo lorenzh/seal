@@ -1,19 +1,21 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { type AgentAccess, Login } from '../api/login';
+import { errorText } from '../api/slicer';
 import { day } from '../ui/format';
 import { type Question, QuestionForm } from './question-form';
+import { SettingsPane } from './settings-pane';
 
 /** The agents that have access. */
 @Component({
-  selector: 'app-agents-section',
+  selector: 'app-agents-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmButton, QuestionForm],
+  imports: [HlmButton, QuestionForm, SettingsPane],
+  host: { class: 'contents' },
   template: `
-    <section class="grid grid-cols-[minmax(0,1fr)] gap-3 py-5" aria-labelledby="agents">
+    <app-settings-pane name="Agents">
       <div class="grid grid-cols-[minmax(0,1fr)] gap-1">
-        <h2 id="agents" class="text-lg tracking-tight">Agents</h2>
         <p class="text-muted-foreground">
           @if (signIn) {
             Give your agent this address. It opens a page here that asks you first.
@@ -52,7 +54,9 @@ import { type Question, QuestionForm } from './question-form';
             </li>
           }
         </ul>
-      } @else {
+      } @else if (problem(); as text) {
+        <p role="alert" class="text-destructive">{{ text }}</p>
+      } @else if (loaded()) {
         <p>No agent has access.</p>
       }
       @if (key(); as key) {
@@ -76,13 +80,14 @@ import { type Question, QuestionForm } from './question-form';
           Add a key
         </button>
       }
-    </section>
+    </app-settings-pane>
   `,
 })
-export class AgentsSection {
+export class AgentsPage {
   private readonly login = inject(Login);
-  readonly agents = input.required<AgentAccess[]>();
-  readonly changed = output();
+  protected readonly agents = signal<AgentAccess[]>([]);
+  protected readonly loaded = signal(false);
+  protected readonly problem = signal('');
   protected readonly address = `${location.origin}/mcp`;
   /** Agents can only sign in through the browser on HTTPS addresses. */
   protected readonly signIn = isSecureContext;
@@ -97,6 +102,10 @@ export class AgentsSection {
     name: { label: 'Name', value: '' },
     run: async ({ password, name }) => this.key.set(await this.login.addAgentKey(password, name)),
   };
+
+  constructor() {
+    this.load();
+  }
 
   protected removal({ id, name }: AgentAccess): Question {
     return {
@@ -123,6 +132,16 @@ export class AgentsSection {
   protected close(done: boolean): void {
     this.adding.set(false);
     this.removing.set('');
-    if (done) this.changed.emit();
+    if (done) this.load();
+  }
+
+  private async load(): Promise<void> {
+    this.problem.set('');
+    try {
+      this.agents.set((await this.login.security()).agents);
+      this.loaded.set(true);
+    } catch (error) {
+      this.problem.set(errorText(error));
+    }
   }
 }

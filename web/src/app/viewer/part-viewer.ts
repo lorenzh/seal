@@ -19,7 +19,7 @@ import { lucidePause, lucideX } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmSlider } from '@spartan-ng/helm/slider';
 import { HlmToggleGroup, HlmToggleGroupItem } from '@spartan-ng/helm/toggle-group';
-import type { PlateObject } from '../api/types';
+import type { BuildSpace, PlateObject } from '../api/types';
 import { millimeters } from '../jobs/job-settings';
 import { plainObject, sameObjects } from '../jobs/plate';
 import { Daylight } from '../sky/daylight';
@@ -124,6 +124,8 @@ export class PartViewer {
   readonly objects = input<PlateObject[]>();
   /** The job whose G-code to show. Without one there is only the model. */
   readonly jobId = input<string>();
+  /** Of the printer, for the models. The G-code brings its own. */
+  readonly space = input<BuildSpace>();
   readonly color = input<string>();
   /** Heights where the print should pause. */
   readonly pauses = model<number[]>([]);
@@ -167,6 +169,10 @@ export class PartViewer {
   /** Stays the same while the jobs load again, so that the view does not jump. */
   private readonly shown = computed(() => this.objects() ?? [plainObject(this.modelId(), '')], {
     equal: sameObjects,
+  });
+  /** The printers load again and again, and the same plate should not draw anew. */
+  private readonly plate = computed(() => this.space(), {
+    equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   });
   /** As text, so that turning a model does not load it again. */
   private readonly modelIds = computed(() =>
@@ -233,7 +239,7 @@ export class PartViewer {
         // For a moment after another model came, until it is loaded too.
         if (pieces.length < this.shown().length) return;
         try {
-          this.measured.emit(scene.showModels(pieces));
+          this.measured.emit(scene.showModels(pieces, this.plate()));
         } catch {
           this.message.set('The preview could not be loaded');
         }

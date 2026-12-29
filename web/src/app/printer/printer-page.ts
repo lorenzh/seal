@@ -14,7 +14,7 @@ import { Daylight } from '../sky/daylight';
 import { clock, duration, modelTitle } from '../ui/format';
 import { printer3d } from '../ui/printer-icon';
 import { PrinterCamera } from './printer-camera';
-import { goesOn, STATES } from './states';
+import { goesOn, problemOf, STATES } from './states';
 
 @Component({
   selector: 'app-printer-page',
@@ -117,9 +117,9 @@ import { goesOn, STATES } from './states';
             </a>
           }
           @if (printer.status; as status) {
-            @if (status.errorCode) {
-              <p role="alert" class="px-4 pb-3 text-destructive">
-                The printer reports error {{ status.errorCode }}. Look at its display.
+            @if (printer.problem) {
+              <p role="alert" class="px-4 pb-3 text-destructive wrap-anywhere">
+                The printer reports: {{ printer.problem }}. Look at its display.
               </p>
             }
             @if (printer.watched) {
@@ -134,10 +134,12 @@ import { goesOn, STATES } from './states';
                 <hlm-progress [value]="status.progressPercent" aria-label="Progress of the print">
                   <hlm-progress-indicator />
                 </hlm-progress>
-                <p class="flex flex-wrap justify-between gap-x-3 text-muted-foreground tabular-nums">
-                  <span>{{ printer.left }} left</span>
-                  <span>Done at {{ printer.end }}</span>
-                </p>
+                @if (status.secondsLeft) {
+                  <p class="flex flex-wrap justify-between gap-x-3 text-muted-foreground tabular-nums">
+                    <span>{{ printer.left }} left</span>
+                    <span>Done at {{ printer.end }}</span>
+                  </p>
+                }
                 @if (stopping()?.printer === printer.name) {
                   <app-question-form [question]="stopping()!.question" (closed)="stopping.set(undefined)" />
                 } @else if (printer.goesOn) {
@@ -171,7 +173,7 @@ import { goesOn, STATES } from './states';
                 <dt>Bed</dt>
                 <dd>{{ heat(status.bed) }}</dd>
               </div>
-              @if (printer.active) {
+              @if (printer.active && status.totalLayers) {
                 <div>
                   <dt>Layer</dt>
                   <dd>{{ status.layer }} of {{ status.totalLayers }}</dd>
@@ -190,8 +192,8 @@ import { goesOn, STATES } from './states';
               </hlm-native-select>
             </div>
           } @else {
-            <div class="flex items-center justify-between gap-3 px-4 pb-3">
-              <p class="text-muted-foreground">Is it switched on?</p>
+            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pb-3">
+              <p class="min-w-0 flex-1 basis-40 text-muted-foreground wrap-anywhere">{{ printer.problem }}</p>
               <ng-container [ngTemplateOutlet]="edit" [ngTemplateOutletContext]="{ $implicit: printer.name }" />
             </div>
           }
@@ -281,6 +283,8 @@ export class PrinterPage {
         requests,
         controls,
         state: 'Not reachable',
+        // The server says why, but the first question is always the same.
+        problem: `Is it switched on? ${printer.problem}`,
         status: undefined,
         active: false,
         goesOn: false,
@@ -294,6 +298,7 @@ export class PrinterPage {
       requests,
       controls,
       status,
+      problem: problemOf(status),
       state: goesOn(status) ? 'Heating up' : STATES[status.state],
       goesOn: goesOn(status),
       watched: status.camera && this.watched().has(name),

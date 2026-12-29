@@ -1,4 +1,4 @@
-import { cp, exists, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
+import { cp, exists, mkdir, mkdtemp, readdir, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -13,8 +13,8 @@ export const SYSTEM_SUFFIX = ' (system)';
 /** Orca skips a user profile without a version. The value itself does not matter. */
 export const PROFILE_VERSION = '1.0.0.0';
 
-/** The bundled vendors we use. A printer from another vendor needs its vendor added here. */
-export const VENDORS = ['Creality', 'OrcaFilamentLibrary'];
+/** Orca's name for the profiles that all vendors may use. */
+export const SHARED_VENDOR = 'OrcaFilamentLibrary';
 
 /**
  * A throwaway Orca data directory for one run.
@@ -25,13 +25,21 @@ export const VENDORS = ['Creality', 'OrcaFilamentLibrary'];
 export class OrcaDataDir implements AsyncDisposable {
   private constructor(readonly path: string) {}
 
-  static async create(orcaHome: string, profilesDir: string): Promise<OrcaDataDir> {
+  /** Orca reads only profiles of these vendors, which saves it time. Without them it reads all. */
+  static async create(
+    orcaHome: string,
+    profilesDir: string,
+    vendors?: string[],
+  ): Promise<OrcaDataDir> {
     const dir = new OrcaDataDir(await mkdtemp(join(tmpdir(), 'orca-')));
     try {
       await mkdir(join(dir.path, 'system'));
-      for (const vendor of VENDORS) {
-        const file = `${vendor}.opc`;
-        await symlink(join(orcaHome, 'resources/profiles', file), join(dir.path, 'system', file));
+      const bundled = join(orcaHome, 'resources/profiles');
+      const wanted = vendors && new Set([...vendors, SHARED_VENDOR].map((name) => `${name}.opc`));
+      for (const file of await readdir(bundled)) {
+        if (wanted ? wanted.has(file) : file.endsWith('.opc')) {
+          await symlink(join(bundled, file), join(dir.path, 'system', file));
+        }
       }
       for (const kind of PROFILE_KINDS) {
         const source = join(profilesDir, kind);

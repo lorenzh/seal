@@ -33,7 +33,7 @@ const spool = (id: string, filamentProfile: string, remainingGrams: number) => (
 });
 
 async function open(
-  answers: { printer?: object; spools?: object[]; job?: object } = {},
+  answers: { printer?: object; printers?: object[]; spools?: object[]; job?: object } = {},
   inputs: Record<string, string> = { id: 'j1' },
 ) {
   TestBed.configureTestingModule({
@@ -48,7 +48,7 @@ async function open(
     fixture.detectChanges();
   };
   fixture.detectChanges();
-  http.expectOne('/api/printers').flush([{ ...PRINTER, ...answers.printer }]);
+  http.expectOne('/api/printers').flush(answers.printers ?? [{ ...PRINTER, ...answers.printer }]);
   http.expectOne('/api/jobs').flush([answers.job ?? JOB]);
   http
     .expectOne('/api/spools')
@@ -97,7 +97,15 @@ it.each([
   ['The printer is not reachable', { printer: { online: false, status: undefined } }],
   ['The printer has the Cool Plate', { printer: { plate: 'Cool Plate' } }],
   ['Not enough filament on this spool', { spools: [spool('pla', 'PLA', 20)] }],
-  ['busy until', { printer: { status: { ...STATUS, state: 'printing', ready: false } } }],
+  [
+    'busy until',
+    { printer: { status: { ...STATUS, state: 'printing', ready: false, secondsLeft: 600 } } },
+  ],
+  // Not every printer tells how long it takes.
+  [
+    'The printer is busy',
+    { printer: { status: { ...STATUS, state: 'printing', ready: false, secondsLeft: 0 } } },
+  ],
 ])('does not print and says why: %s', async (reason, answers) => {
   const { main, button } = await open(answers);
   expect(button().disabled).toBe(true);
@@ -196,5 +204,23 @@ it('sets infill, support, speed and a pause for one print', async () => {
       ...{ enable_support: '1', support_type: 'tree(auto)' },
     },
     ...{ speed: 200, pauses: [8.2] },
+  });
+});
+
+it('takes the process and the plate of another printer along', async () => {
+  const other = { ...PRINTER, name: 'Voron', profile: 'V2', plate: 'Cool Plate' };
+  const { page, settle, http } = await open({ printers: [PRINTER, other] });
+  pick(page, 'printer', 'Voron');
+  await settle();
+  const names = ['0.08mm Extra Fine @V2', '0.20mm Standard @V2'];
+  http
+    .expectOne('/api/profiles/process?printer=V2')
+    .flush({ total: 2, profiles: names.map((name) => ({ name, source: 'system' })) });
+  await settle();
+  const button = [...page.querySelectorAll('button')].find((b) => b.textContent?.includes('Slice'));
+  button?.click();
+  const { request } = http.expectOne((r) => r.method === 'POST' && r.url === '/api/jobs');
+  expect(request.body).toEqual({
+    ...{ ...JOB.request, printer: 'V2', process: '0.20mm Standard @V2', plate: 'Cool Plate' },
   });
 });

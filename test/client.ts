@@ -5,7 +5,8 @@ import { actAs } from '../src/core/actor.ts';
 import { openCore } from '../src/core/core.ts';
 import type { PrintRequest } from '../src/core/prints.ts';
 import { createFetchHandler } from '../src/http.ts';
-import type { Printer } from '../src/printer/creality.ts';
+import type { Access } from '../src/printer/connections.ts';
+import type { Printer } from '../src/printer/printer.ts';
 
 export const URL_BASE = 'http://slicer.test:8765';
 /** A second address, behind a proxy that adds HTTPS. */
@@ -16,7 +17,7 @@ export const FIXTURES = join(import.meta.dir, 'fixtures');
 export async function connect(
   orcaHome: string,
   dataDir: string,
-  openPrinter?: (host: string) => Printer,
+  openPrinter?: (access: Access) => Printer,
   webDir?: string,
   sendPush: Parameters<typeof openLogin>[3] = async () => {
     throw new Error('This test sends no notifications');

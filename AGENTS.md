@@ -8,7 +8,8 @@ Read [docs/plan.md](docs/plan.md) before the first change: it holds the design, 
 
 Milestone 5 is built: a library of models and documents, slicing, profiles, spools, printing and guided calibration over MCP and in
 the web interface.
-Printing works on a real Ender-3 V3 KE. Read [docs/slicing.md](docs/slicing.md) before changing how Orca is
+Printing works on a real Ender-3 V3 KE. The connections for other printers only ran
+against simulated ones. Read [docs/slicing.md](docs/slicing.md) before changing how Orca is
 called, [docs/printing.md](docs/printing.md) before changing how the printer is called,
 [docs/calibration.md](docs/calibration.md) before changing the calibration prints,
 [docs/login.md](docs/login.md) before changing who may do what, and
@@ -45,7 +46,7 @@ Create a folder with its first file, not before.
 | `src/core/` | Rules for files, profiles, jobs, spools and printers. Knows nothing about MCP or HTTP |
 | `src/db/` | Tables, migrations, and the takeover of the old JSON files |
 | `src/orca/` | The only code that starts the Orca CLI |
-| `src/printer/` | The only code that talks to a printer. Starts with the stock Creality interface |
+| `src/printer/` | The only code that talks to a printer. `printer.ts` has the rules for all, every other file one protocol |
 | `src/mcp/` | MCP tools. Each one checks its input and calls the core |
 | `src/mcp/skills/` | Guides for agents, served as MCP skills and through `read_guide`. Change them together with the tools they name |
 | `src/auth/` | Who may use the server: owner, agents and the only code that calls Better Auth |
@@ -66,9 +67,11 @@ Example: a new `duplicate_profile` tool gets its rule and test in `src/core/`, a
 - Keep logic out of `src/mcp/` and `src/api.ts`. Both use the core.
 - Pin the exact OrcaSlicer version. An upgrade is its own change and compares G-code before and after.
 - Record the Orca version and profile commit with every job.
-- Never start a print without the user's explicit yes for that job. Tests use `test/fake-printer.ts`.
+- Never start a print without the user's explicit yes for that job. Tests use the simulated printers in `test/`.
 - Agents only ask for prints, and to pause, resume, stop or move. Every new way to make the printer do
   something needs `requireOwner` in the core, and the proof of the owner when an agent asked.
+- The secret of a printer never leaves the server, except to that printer. No API answer, MCP tool, log or error
+  contains it, and none that an agent reads contains an address: `reasonOf` in `src/printer/printer.ts` cuts it out. Say with which real printers a connection was tested, in `testedWith`, and nothing more.
 - Only the owner deletes. What belongs together goes together:
   `src/core/cleanup.ts` decides. A model stays on the disk while the library or a job needs it.
 - Uploaded files are not trusted. Never serve one so that a browser opens it as a page of this server.

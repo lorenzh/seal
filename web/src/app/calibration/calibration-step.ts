@@ -192,6 +192,8 @@ export class CalibrationStep {
   readonly test = input.required<CalibrationTest>();
   readonly about = input.required<string>();
   readonly filament = input.required<string>();
+  /** The name of the printer to test on. */
+  readonly printer = input<string>();
   readonly process = input<string>();
   readonly calibration = input<Calibration>();
   /** The profile got new values after this test was sliced. */
@@ -249,11 +251,10 @@ export class CalibrationStep {
 
   protected start(): Promise<void> {
     return this.run(async () => {
-      const [printer, process] = [this.slicer.printers()[0], this.process()];
+      const [printer, process] = [this.printer(), this.process()];
       if (!printer || !process) return;
-      const { name } = printer;
       await this.slicer.startCalibration({
-        ...{ filament: this.filament(), test: this.test(), printer: name, process },
+        ...{ filament: this.filament(), test: this.test(), printer, process },
       });
     });
   }

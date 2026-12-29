@@ -28,11 +28,15 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PlateObject } from '../api/types';
-import type { Toolpath } from './gcode';
+import type { PlateArea, Toolpath } from './gcode';
 
 /** Width, depth and height in millimeters. */
 export type Size = [number, number, number];
 export type Piece = Pick<PlateObject, 'copies' | 'rotation' | 'scale'> & { stl: ArrayBuffer };
+
+/** For a printer that does not tell how large it is. */
+const USUAL_PLATE: PlateArea = { x: [0, 220], y: [0, 220] };
+const GRID_MM = 20;
 
 /** Between two pieces, only to look at. */
 const GAP = 4;
@@ -120,7 +124,7 @@ export class PartScene {
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.addEventListener('change', () => this.requestDraw());
     this.scene.add(this.plate, this.pauses);
-    this.showPlate(220, 220);
+    this.showPlate(USUAL_PLATE);
   }
 
   resize(width: number, height: number): void {
@@ -154,7 +158,7 @@ export class PartScene {
     geometry.setAttribute('ends', new InstancedBufferAttribute(toolpath.ends, 4));
     geometry.setAttribute('shape', new InstancedBufferAttribute(toolpath.shapes, 4));
     this.layerEnds = toolpath.layerEnds;
-    this.showPlate(toolpath.bed.width, toolpath.bed.depth);
+    this.showPlate(toolpath.plate ?? USUAL_PLATE);
     this.show(geometry, LINE_VERTEX);
 
     const min = new Vector3(Infinity, Infinity, 0);
@@ -186,8 +190,9 @@ export class PartScene {
    * Shows models next to each other and returns how large they are. Orca finds the real places when it
    * slices. Here they only have to be visible.
    */
-  showModels(pieces: Piece[]): Size[] {
-    this.showPlate(220, 220);
+  showModels(pieces: Piece[], plate = USUAL_PLATE): Size[] {
+    this.showPlate(plate);
+    const [middleX, middleY] = [plate.x, plate.y].map(([from, to]) => (from + to) / 2);
     const parts = pieces.map(({ stl, rotation, scale, copies }) => {
       const geometry = positionsOf(new STLLoader().parse(stl));
       const { x, y, z } = rotation;
@@ -201,11 +206,14 @@ export class PartScene {
       geometry.translate(-(min.x + max.x) / 2, -(min.y + max.y) / 2, -min.z);
       return { geometry, size, copies };
     });
-    const places = inRows(parts.flatMap(({ size, copies }) => Array<Vector3>(copies).fill(size)));
+    const places = inRows(
+      parts.flatMap(({ size, copies }) => Array<Vector3>(copies).fill(size)),
+      plate.x[1] - plate.x[0],
+    );
     const placed = parts.flatMap(({ geometry, copies }) =>
       Array.from({ length: copies }, () => {
         const [x, y] = places.shift() ?? [0, 0];
-        return geometry.clone().translate(110 + x, 110 + y, 0);
+        return geometry.clone().translate(middleX + x, middleY + y, 0);
       }),
     );
     const all = placed.length === 1 ? placed[0] : mergeGeometries(placed);
@@ -260,15 +268,15 @@ export class PartScene {
     this.scene.add(this.part);
   }
 
-  private showPlate(width: number, depth: number): void {
+  private showPlate({ x: [left, right], y: [front, back] }: PlateArea): void {
     this.clearPlate();
-    const plate = new Mesh(new PlaneGeometry(width, depth), this.bedMaterial);
-    plate.position.set(width / 2, depth / 2, -0.4);
+    const plate = new Mesh(new PlaneGeometry(right - left, back - front), this.bedMaterial);
+    plate.position.set((left + right) / 2, (front + back) / 2, -0.4);
     const points: number[] = [];
     // Just above the underside of the part, so the lines do not cross it when seen from below.
     const z = 0.05;
-    for (let x = 0; x <= width; x += 20) points.push(x, 0, z, x, depth, z);
-    for (let y = 0; y <= depth; y += 20) points.push(0, y, z, width, y, z);
+    for (let x = left; x <= right; x += GRID_MM) points.push(x, front, z, x, back, z);
+    for (let y = front; y <= back; y += GRID_MM) points.push(left, y, z, right, y, z);
     const grid = new BufferGeometry();
     grid.setAttribute('position', new Float32BufferAttribute(points, 3) as BufferAttribute);
     this.plate.add(plate, new LineSegments(grid, this.gridMaterial));
@@ -332,9 +340,9 @@ function positionsOf(loaded: BufferGeometry): BufferGeometry {
 }
 
 /** The middle of every piece, in rows around the middle of the plate. */
-function inRows(sizes: Vector3[]): [number, number][] {
+function inRows(sizes: Vector3[], plateWidth: number): [number, number][] {
   const area = sizes.reduce((sum, { x, y }) => sum + (x + GAP) * (y + GAP), 0);
-  const width = Math.min(220, Math.max(Math.sqrt(area) * 1.1, ...sizes.map(({ x }) => x)));
+  const width = Math.min(plateWidth, Math.max(Math.sqrt(area) * 1.1, ...sizes.map(({ x }) => x)));
   const rows: { depth: number; width: number; pieces: number[] }[] = [];
   sizes.forEach(({ x, y }, i) => {
     let row = rows.at(-1);

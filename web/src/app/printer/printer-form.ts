@@ -17,15 +17,25 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
 import { type Question, QuestionForm } from '../account/question-form';
 import { errorText, Slicer, showError } from '../api/slicer';
-import { PLATES, type PrinterDetails, type ProfileList } from '../api/types';
+import {
+  type Connection,
+  PLATES,
+  type PrinterAccess,
+  type PrinterDetails,
+  type PrinterInput,
+  type ProfileList,
+} from '../api/types';
 import { BackLink } from '../ui/back-link';
 import { STATES } from './states';
 
-const NEW: PrinterDetails = {
+const NEW: PrinterInput = {
   name: '',
   host: '',
   profile: 'Creality Ender-3 V3 KE 0.4 nozzle',
   plate: 'Textured PEI Plate',
+  connection: 'creality',
+  secret: '',
+  serial: '',
 };
 
 /** Adds a printer, or changes and removes one. */
@@ -59,6 +69,32 @@ const NEW: PrinterDetails = {
               <input hlmInput id="printer-name" autocomplete="off" [formField]="fields.name" />
             </div>
             <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
+              <label hlmLabel for="connection">Connection</label>
+              <hlm-native-select
+                selectId="connection"
+                [value]="model().connection"
+                (valueChange)="changeConnection($event ?? '')"
+              >
+                @for (option of connections(); track option.id) {
+                  <option hlmNativeSelectOption [value]="option.id" [selected]="option.id === model().connection">
+                    {{ option.name }}
+                  </option>
+                }
+              </hlm-native-select>
+              @if (connection(); as connection) {
+                <div class="grid gap-1 text-sm text-muted-foreground">
+                  <p>For {{ connection.printers }}.</p>
+                  <p>
+                    @if (connection.testedWith.length) {
+                      Tested with: {{ connection.testedWith.join(', ') }}.
+                    } @else {
+                      Not tested with a real printer yet. Stay close to the first print.
+                    }
+                  </p>
+                </div>
+              }
+            </div>
+            <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
               <label hlmLabel for="host">Address in your network</label>
               <input
                 hlmInput
@@ -72,14 +108,49 @@ const NEW: PrinterDetails = {
               />
               <p id="host-help" class="text-sm text-muted-foreground">
                 The printer shows it in its network settings. Give it a fixed one in your router.
+                @if (connection()?.port; as port) {
+                  For another port than {{ port }}, add it like 192.0.2.20:{{ port + 1 }}.
+                }
               </p>
+            </div>
+            @if (connection()?.serial; as serial) {
+            <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
+                <label hlmLabel for="serial">Serial number</label>
+                <input
+                  hlmInput
+                  id="serial"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                  aria-describedby="serial-help"
+                  [formField]="fields.serial"
+                />
+                <p id="serial-help" class="text-sm text-muted-foreground">{{ serial.help }}</p>
+              </div>
+            }
+            @if (connection()?.secret; as secret) {
+            <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
+                <label hlmLabel for="secret">{{ secret.name }}{{ secret.required ? '' : ', if it has one' }}</label>
+                <input
+                  hlmInput
+                  id="secret"
+                  type="password"
+                  autocomplete="new-password"
+                  aria-describedby="secret-help"
+                  [placeholder]="hasSecret() ? 'Saved. Leave it empty to keep it.' : ''"
+                  [formField]="fields.secret"
+                />
+                <p id="secret-help" class="text-sm text-muted-foreground">{{ secret.help }}</p>
+              </div>
+            }
+            <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
               <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <button
                   hlmBtn
                   type="button"
                   variant="outline"
                   [class]="wrapping"
-                  [disabled]="!host() || testing()"
+                  [disabled]="!reachable() || testing()"
                   (click)="test()"
                 >
                   {{ testing() ? 'Looking' : 'Test connection' }}
@@ -97,19 +168,32 @@ const NEW: PrinterDetails = {
             </div>
             <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
               <label hlmLabel for="machine">Machine profile</label>
+              <input
+                hlmInput
+                #machineSearch
+                type="search"
+                autocomplete="off"
+                aria-label="Search machine profiles"
+                placeholder="Search, for example for Voron 2.4"
+                [value]="search()"
+                (input)="search.set(machineSearch.value.trim())"
+              />
               <hlm-native-select
                 selectId="machine"
                 [value]="model().profile"
                 (valueChange)="fields.profile().value.set($event ?? '')"
               >
+                @if (!model().profile) {
+                  <option hlmNativeSelectOption value="" selected>Choose your printer and nozzle</option>
+                }
                 @for (option of machines(); track option) {
                   <option hlmNativeSelectOption [value]="option" [selected]="option === model().profile">
                     {{ option }}
                   </option>
                 }
               </hlm-native-select>
-              <p class="text-sm text-muted-foreground">
-                Only the Ender-3 V3 KE with its own firmware works so far.
+              <p class="text-sm text-muted-foreground" role="status">
+                {{ hidden() ? hidden() + ' more. Search to find them.' : 'It has to fit your printer and its nozzle.' }}
               </p>
             </div>
             <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
@@ -169,43 +253,95 @@ export class PrinterForm {
     const error = this.printer.error();
     return error && errorText(error);
   });
-  private readonly saved = computed(() => (this.printer.hasValue() ? this.printer.value() : NEW));
+  private readonly saved = computed<PrinterInput>(() => {
+    if (!this.printer.hasValue()) return NEW;
+    const { hasSecret: _, serial, ...details } = this.printer.value();
+    return { ...details, serial: serial ?? '', secret: '' };
+  });
   protected readonly model = linkedSignal(() => ({ ...this.saved() }));
   protected readonly fields = form(this.model, (path) => {
     required(path.name);
     maxLength(path.name, 60);
     required(path.host);
     required(path.profile);
+    required(path.serial, { when: () => !!this.connection()?.serial });
+    required(path.secret, {
+      when: () => !!this.connection()?.secret?.required && !this.hasSecret(),
+    });
   });
+
+  private readonly known = httpResource<Connection[]>(() => '/api/printer-connections');
+  protected readonly connections = computed(() =>
+    this.known.hasValue() ? this.known.value() : [],
+  );
+  protected readonly connection = computed(() =>
+    this.connections().find(({ id }) => id === this.model().connection),
+  );
+  /** Whether the server has one for this connection. It never tells it. */
+  protected readonly hasSecret = computed(
+    () =>
+      this.printer.hasValue() &&
+      this.printer.value().hasSecret &&
+      this.saved().connection === this.model().connection,
+  );
   /** What was edited. Someone may have changed the plate somewhere else in the meantime. */
   private readonly edited = computed(() => {
     const before = this.saved();
     return Object.fromEntries(
       Object.entries(this.model()).filter(
-        ([key, value]) => value !== before[key as keyof PrinterDetails],
+        ([key, value]) => value !== before[key as keyof PrinterInput],
       ),
-    ) as Partial<PrinterDetails>;
+    ) as Partial<PrinterInput>;
   });
   protected readonly changed = computed(() => Object.keys(this.edited()).length > 0);
-  protected readonly host = computed(() => this.model().host.trim());
+  /** What it takes to reach the printer. The server fills in a secret that it knows. */
+  private readonly access = computed<PrinterAccess>(() => {
+    const { connection, host, secret, serial } = this.model();
+    return {
+      ...{ connection, host: host.trim(), name: this.name() },
+      ...(secret && { secret }),
+      ...(serial && { serial }),
+    };
+  });
+  protected readonly reachable = computed(
+    () => !!this.access().host && this.fields.secret().valid() && this.fields.serial().valid(),
+  );
   /** Belongs to one address, so it goes away when that is edited. */
   protected readonly found = linkedSignal<string, { ok: boolean; text: string } | undefined>({
-    source: this.host,
+    source: () => JSON.stringify(this.access()),
     computation: () => undefined,
   });
 
-  /** The list of all machines is long, and only this one can print. */
+  /** Starts with the printers that this connection is made for. */
+  protected readonly search = signal('');
   private readonly profiles = httpResource<ProfileList>(() => ({
     url: '/api/profiles/machine',
-    params: { search: 'Ender-3 V3 KE' },
+    params: { search: this.search() || (this.connection()?.machines ?? '') },
   }));
-  protected readonly machines = computed(() => {
-    const names = this.profiles.hasValue()
-      ? this.profiles.value().profiles.map((profile) => profile.name)
-      : [];
-    const current = this.model().profile;
-    return names.includes(current) ? names : [current, ...names];
+  private readonly listed = linkedSignal<ProfileList | undefined, ProfileList>({
+    source: () => (this.profiles.hasValue() ? this.profiles.value() : undefined),
+    computation: (list, previous) => list ?? previous?.value ?? { total: 0, profiles: [] },
   });
+  protected readonly machines = computed(() => {
+    const names = this.listed().profiles.map((profile) => profile.name);
+    const current = this.model().profile;
+    return !current || names.includes(current) ? names : [current, ...names];
+  });
+  protected readonly hidden = computed(() => this.listed().total - this.listed().profiles.length);
+
+  /** Another connection is another printer, so nothing that belongs to the old one stays. */
+  protected changeConnection(connection: string): void {
+    const saved = this.saved();
+    const back = connection === saved.connection;
+    this.search.set('');
+    this.model.update((model) => ({
+      ...model,
+      connection,
+      secret: '',
+      serial: back ? saved.serial : '',
+      profile: back ? saved.profile : '',
+    }));
+  }
 
   protected readonly removal = computed<Question>(() => ({
     title: `Remove ${this.name()}? A print that runs on it goes on.`,
@@ -217,17 +353,17 @@ export class PrinterForm {
   }));
 
   protected async test(): Promise<void> {
-    const host = this.host();
+    const access = this.access();
     this.testing.set(true);
-    const found = await this.slicer.testPrinter(host).then(
-      ({ state, camera }) => ({
+    const found = await this.slicer.testPrinter(access).then(
+      ({ model, status: { state, camera } }) => ({
         ok: true,
-        text: `Found an Ender-3 V3 KE${camera ? ' with a camera' : ''}. State: ${STATES[state]}`,
+        text: `Found: ${model}${camera ? ', with a camera' : ''}. State: ${STATES[state]}`,
       }),
       (error) => ({ ok: false, text: errorText(error) }),
     );
     this.testing.set(false);
-    if (host === this.host()) this.found.set(found);
+    if (access === this.access()) this.found.set(found);
   }
 
   protected async save(event: Event): Promise<void> {

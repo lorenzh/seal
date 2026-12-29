@@ -10,9 +10,9 @@ bun run build:web   # writes web/dist
 bun run dev         # http://localhost:8790
 ```
 
-`dev` runs the real server with real slicing and `test/fake-printer.ts`. It never connects to a real
-printer, and its data is gone when it stops. The password is `slicer-development`. `/dev/printing` and `/dev/idle` switch what the simulated
-printer does. After a change, run `build:web` again and reload.
+`dev` runs the real server with real slicing and simulated printers of every kind (`test/fake-*.ts`). It
+never connects to a real printer, and its data is gone when it stops. The password is `slicer-development`.
+`/dev/printing` and `/dev/idle` switch what the simulated Creality does. After a change, run `build:web` again and reload.
 
 ## Design
 
@@ -33,6 +33,9 @@ thin lines, one blue accent, and a small sky that shows how far the print is. Th
 
 - `Slicer` in `web/src/app/api/slicer.ts` holds jobs, files, spools and printers and asks for them again every
   few seconds, because agents change them too. Choices on a page must survive that.
+- The form for a printer builds itself from `/api/printer-connections`: which fields it needs, and with which real
+  printers a connection was tested. A saved secret never comes back, the field only says that there is one.
+- The plate in the 3D view has the size of the chosen printer.
 - The server answers printer states from a cache of 5 seconds, so that open pages do not flood the
   printer. A print always checks the printer itself.
 - `Login` in `web/src/app/api/login.ts` knows who is signed in. Any answer with status 401 shows the login

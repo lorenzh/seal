@@ -10,7 +10,7 @@ import { RequestError } from '../core/request-error.ts';
 import type { Asked } from '../core/requests.ts';
 import { OrcaError } from '../orca/cli.ts';
 import { PROFILE_KINDS } from '../orca/data-dir.ts';
-import { CONTROLS, MOVE_RANGE, PrinterError } from '../printer/creality.ts';
+import { CONTROLS, PrinterError } from '../printer/printer.ts';
 import { sliceInput } from '../slice-input.ts';
 import { GUIDES, readGuide, skills } from './guides.ts';
 
@@ -290,7 +290,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     'list_printers',
     {
       description:
-        'Lists the printers with their machine profile, build plate and current state, like progress and temperatures.',
+        'Lists the printers with their machine profile, build plate and current state, like progress and temperatures. space is where a printer can print. moveRange is where its head can go, and is missing when slicer cannot move it.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true },
     },
@@ -385,8 +385,6 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     ({ id }) => answer(async () => describe(await core.printRequests.answerFor(id, WAIT_MS))),
   );
 
-  const axis = (name: keyof typeof MOVE_RANGE) =>
-    z.number().min(MOVE_RANGE[name][0]).max(MOVE_RANGE[name][1]);
   server.registerTool(
     'control_printer',
     {
@@ -396,9 +394,11 @@ the command from get_upload_command. Look at them with get_calibration, call sug
         printer: z.string().describe('Name from list_printers'),
         action: z.enum([...CONTROLS, 'move']),
         position: z
-          .object({ x: axis('x'), y: axis('y'), z: axis('z') })
+          .object({ x: z.number(), y: z.number(), z: z.number() })
           .optional()
-          .describe('Only for move: where the nozzle goes, in millimeters. 0, 0 is front left'),
+          .describe(
+            'Only for move: where the nozzle goes, in millimeters. It has to be in the moveRange of the printer',
+          ),
       }),
       annotations: { destructiveHint: false },
     },

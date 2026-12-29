@@ -50,6 +50,7 @@ const ANSWERED: Record<Exclude<AskedPrint['state'], 'waiting'>, string> = {
                   [modelId]="modelId"
                   [objects]="objects()"
                   [color]="spool()?.color"
+                  [space]="printer()?.space"
                   [pauses]="pauses()"
                 />
               } @placeholder {

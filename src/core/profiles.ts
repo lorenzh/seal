@@ -8,7 +8,7 @@ import {
   type ProfileKind,
   SYSTEM_SUFFIX,
 } from '../orca/data-dir.ts';
-import type { SystemProfiles } from '../orca/system-profiles.ts';
+import { buildSpace, type MachineInfo, type SystemProfiles } from '../orca/system-profiles.ts';
 import type { Audit } from './audit.ts';
 import type { Commit, GitRepository } from './git.ts';
 import { RequestError } from './request-error.ts';
@@ -53,6 +53,11 @@ export type SaveProfile = {
 };
 
 export type ProfileChoice = { printer: string; process: string; filament: string };
+const CHOICE_KINDS = [
+  ['printer', 'machine'],
+  ['process', 'process'],
+  ['filament', 'filament'],
+] as const;
 
 /** User profiles in the data volume, on top of the system profiles that ship with Orca. */
 export class Profiles {
@@ -67,16 +72,19 @@ export class Profiles {
 
   async list(
     kind: ProfileKind,
-    filter: { printer?: string; search?: string } = {},
+    filter: { printer?: string | string[]; search?: string } = {},
   ): Promise<{ total: number; profiles: ProfileSummary[] }> {
-    const printerNames = filter.printer ? await this.lineage('machine', filter.printer) : undefined;
+    // With several printers, what fits one of them is enough.
+    const printers = [filter.printer ?? []].flat();
+    const lineages = await Promise.all(printers.map((name) => this.lineage('machine', name)));
+    const printerNames = printers.length ? lineages.flat() : undefined;
     const search = filter.search?.toLowerCase() ?? '';
     const matches: (ProfileSummary & { specific: boolean })[] = [];
 
     for (const name of await this.userProfileNames(kind)) {
       if (!name.toLowerCase().includes(search)) continue;
-      const printers = await this.compatiblePrinters(kind, name);
-      if (printerNames && !fits(printers, printerNames)) continue;
+      const madeFor = await this.compatiblePrinters(kind, name);
+      if (printerNames && !fits(madeFor, printerNames)) continue;
       const { inherits } = await this.readFile(kind, name);
       matches.push({ name, source: 'user', inherits, specific: true });
     }
@@ -165,10 +173,38 @@ export class Profiles {
     return (await this.lineage(kind, name)).at(-1) ?? name;
   }
 
+  /** Who made a printer and how large it is. A profile of the user can have a size of its own. */
+  async machine(name: string): Promise<MachineInfo> {
+    const names = await this.lineage('machine', name);
+    const system = this.system.find('machine', names.at(-1) ?? '');
+    let { area, height }: { area?: unknown; height?: unknown } = {};
+    for (const userName of names.slice(0, -1)) {
+      const file = await this.readFile('machine', userName);
+      area ??= file.printable_area;
+      height ??= file.printable_height;
+    }
+    const { vendor = '', space } = system ?? {};
+    if (area === undefined && height === undefined) return { vendor, space };
+    const corners = space && [
+      ...space.x.map((x) => `${x}x${space.y[0]}`),
+      ...space.x.map((x) => `${x}x${space.y[1]}`),
+    ];
+    return { vendor, space: buildSpace(area ?? corners, height ?? space?.height) };
+  }
+
+  /** Whose profiles Orca has to read for a job. */
+  vendors(choice: ProfileChoice): Promise<string[]> {
+    return Promise.all(CHOICE_KINDS.map(([key, kind]) => this.vendor(kind, choice[key])));
+  }
+
+  private async vendor(kind: ProfileKind, name: string): Promise<string> {
+    return this.system.find(kind, await this.systemProfile(kind, name))?.vendor ?? '';
+  }
+
   private async read(kind: ProfileKind, name: string): Promise<Profile> {
-    await this.lineage(kind, name);
+    const vendor = await this.vendor(kind, name);
     const isUser = await this.isUserProfile(kind, name);
-    await using dataDir = await OrcaDataDir.create(this.orcaHome, this.repository.path);
+    await using dataDir = await OrcaDataDir.create(this.orcaHome, this.repository.path, [vendor]);
     const resolved = await this.resolve(dataDir, kind, name);
     const file = isUser ? await this.readFile(kind, name) : {};
     const ownSettings = settingsOf(file);
@@ -265,7 +301,8 @@ export class Profiles {
       candidate[setting] = value ?? undefined;
     }
 
-    await using dataDir = await OrcaDataDir.create(this.orcaHome, this.repository.path);
+    const vendor = await this.vendor(kind, inherits);
+    await using dataDir = await OrcaDataDir.create(this.orcaHome, this.repository.path, [vendor]);
     await dataDir.write(kind, name, { ...candidate, type: kind, name, from: 'User', inherits });
     const resolved = await this.resolve(dataDir, kind, name);
 

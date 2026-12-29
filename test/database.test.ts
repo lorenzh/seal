@@ -7,7 +7,9 @@ import type { SystemProfileIndex } from '../src/orca/system-profiles.ts';
 import { connect } from './client.ts';
 
 const INDEX: SystemProfileIndex = {
-  profiles: [{ kind: 'filament', name: 'PLA', formerNames: [], compatiblePrinters: [] }],
+  profiles: [
+    { vendor: 'V', kind: 'filament', name: 'PLA', formerNames: [], compatiblePrinters: [] },
+  ],
   settings: { machine: [], process: [], filament: [] },
 };
 const [OLD, NEW] = ['01a2b935-ce53-7357-8795-74b305ab5891', '01a2b935-ce53-7357-8795-74b305ab5892'];
@@ -86,7 +88,10 @@ test('takes over the printers once, also into a database that is in use', async 
   await Bun.write(file, JSON.stringify([ENDER, SECOND]));
   const { core } = await open();
   const list = () => actAs('owner', () => ['Ender', 'Second'].map((n) => core.printers.config(n)));
-  expect(list()).toEqual([ENDER, SECOND] as ReturnType<typeof list>);
+  const added = { connection: 'creality' as const, serial: null, hasSecret: false };
+  expect(list()).toEqual(
+    [ENDER, SECOND].map((p) => ({ ...p, ...added })) as ReturnType<typeof list>,
+  );
   expect(await Bun.file(file).exists()).toBe(false);
   expect(await Bun.file(`${file}.imported`).json()).toEqual([ENDER, SECOND]);
 

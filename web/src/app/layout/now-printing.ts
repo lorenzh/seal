@@ -53,12 +53,18 @@ export class NowPrinting {
       const end = clock(new Date(this.daylight.now().getTime() + next.secondsLeft * 1000));
       if (others.length) {
         const title = `${others.length + 1} prints running`;
-        return { title, share: '', detail: `Next one done at ${end}` };
+        return { title, share: '', detail: next.secondsLeft ? `Next one done at ${end}` : '' };
       }
       return {
         title: modelTitle(next.file),
         share: `${next.progressPercent} %`,
-        detail: goesOn(next) ? 'Heating up' : next.state === 'paused' ? 'Paused' : `Done at ${end}`,
+        detail: goesOn(next)
+          ? 'Heating up'
+          : next.state === 'paused'
+            ? 'Paused'
+            : next.secondsLeft
+              ? `Done at ${end}`
+              : 'Printing',
       };
     }
     const printers = this.slicer.printers();

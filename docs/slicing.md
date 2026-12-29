@@ -4,9 +4,9 @@ How the server uses OrcaSlicer. See the [README](../README.md) for how to run it
 
 ## Profiles
 
-A profile is either a system profile that ships with Orca, or a user profile in `data/profiles/`. Only
-Creality profiles and Orca's filament library are loaded. Add another vendor in
-`src/orca/data-dir.ts` and in the `profiles` stage of the `Dockerfile`.
+A profile is either a system profile that ships with Orca, or a user profile in `data/profiles/`. All vendors
+that Orca ships are there. For one run Orca reads only those that the job needs and its filament library, because
+reading all of them takes much longer.
 
 - **Reading.** `get_profile` returns what Orca itself exports for the profile, limited to the settings
   that Orca's own profiles of that kind use, plus those the profile sets.
@@ -15,7 +15,8 @@ Creality profiles and Orca's filament library are loaded. Add another vendor in
 - **Slicing.** A job records the profile commit when it is created, and slices with the files of that
   commit even if a profile changes while it waits.
 - **Listing.** Orca ships its system profiles in a binary file. `scripts/index-profiles.ts` reads
-  their names and printers from Orca's repository while the image is built.
+  their names, vendors, printers and build spaces from Orca's repository while the image is built. Prusa describes
+  its printers with conditions, which the script evaluates. It fails on a condition it does not know.
 
 ## More than one model on a plate
 
@@ -38,6 +39,8 @@ A job can differ from its process profile without a new profile: `settings`, `sp
   (`machine_pause_gcode`) into the finished G-code, right before the first layer above the height. The result
   lists the heights that are really printed by then. Orca's own G-code for layer changes is no way to do that:
   support has layers of its own in between and would pause twice.
+- Orca writes other comments for Bambu Lab printers, like `; CHANGE_LAYER` for `;LAYER_CHANGE`. The pauses and the
+  preview know both.
 - A pause above the last layer or a print one part after another is refused.
 
 ## What Orca's CLI needs

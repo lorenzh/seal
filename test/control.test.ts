@@ -8,11 +8,19 @@ import { type PrintNews, PrintWatch } from '../src/core/print-watch.ts';
 import { Printers } from '../src/core/printers.ts';
 import { type Db, openDatabase } from '../src/db/database.ts';
 import { printers as table } from '../src/db/schema.ts';
-import type { Control } from '../src/printer/creality.ts';
+import type { Access } from '../src/printer/connections.ts';
+import type { Control } from '../src/printer/printer.ts';
 import { FakePrinter } from './fake-printer.ts';
 
 const FILE = 'Bracket-05ab5897.gcode';
 const PRINTER = { host: '192.0.2.1', profile: 'KE', plate: 'Textured PEI Plate' as const };
+const PROFILES = {
+  systemProfile: async () => 'KE',
+  machine: async () => ({
+    vendor: 'Creality',
+    space: { x: [0, 220], y: [0, 220], height: 245 } as const,
+  }),
+};
 const printing = { state: 1, deviceState: 1, printFileName: `/usr/data/${FILE}` };
 
 let dir: string;
@@ -25,15 +33,15 @@ let news: PrintNews[];
 
 /** Opens everything on the same data, like after a restart. */
 const open = () => {
-  const connect = (host: string) => (host === PRINTER.host ? printer : other).connect();
-  printers = new Printers(db, { systemProfile: async () => 'KE' }, connect, new Audit(db));
+  const connect = ({ host }: Access) => (host === PRINTER.host ? printer : other).connect();
+  printers = new Printers(db, PROFILES, connect, new Audit(db));
   watch = new PrintWatch(db, printers);
   watch.onNews = (entry) => news.push(entry);
 };
 /** Sets what the printer reports and looks at it, without the answer from before. */
 const see = async (status: Record<string, unknown>) => {
   printer.status = { ...printer.status, ...status };
-  Reflect.get(printers, 'readings').clear();
+  for (const link of Reflect.get(printers, 'links').values()) link.reading = undefined;
   await watch.look();
 };
 const control = (action: Control, file = FILE, as: Parameters<typeof actAs>[0] = 'owner') =>
@@ -142,6 +150,7 @@ test('a printer that is off for a while has no news', async () => {
   expect(news).toEqual([]);
   printer = new FakePrinter();
   printer.status = status;
+  open();
   await see({ state: 2, deviceState: 0 });
   expect(news).toHaveLength(1);
 });

@@ -36,6 +36,9 @@ short version for the web interface is `HOW_TO_READ` in `src/core/calibration-te
 `src/core/calibration-tests.ts` plans every test. The models come from Orca's repository when the image is
 built, see `scripts/export-calibration-models.ts`.
 
+- With several printers the owner chooses on which one to test. The value then belongs to that printer's filament
+  profile.
+- The pressure advance test needs Klipper, because the G-code sets the value the way Klipper wants it.
 - Temperature and pressure advance change with the height through `layer_change_gcode`. The G-code is
   never edited afterwards.
 - Every flow pad needs its own flow ratio. That works with `--load-assemble-list` and `print_params` for

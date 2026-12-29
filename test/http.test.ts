@@ -10,9 +10,9 @@ import { connect } from './client.ts';
 // These need no Orca, only an index of system profiles.
 const INDEX: SystemProfileIndex = {
   profiles: [
-    { kind: 'machine', name: 'KE', formerNames: [], compatiblePrinters: [] },
-    { kind: 'process', name: 'Standard', formerNames: [], compatiblePrinters: ['KE'] },
-    { kind: 'filament', name: 'PLA', formerNames: [], compatiblePrinters: [] },
+    { vendor: 'V', kind: 'machine', name: 'KE', formerNames: [], compatiblePrinters: [] },
+    { vendor: 'V', kind: 'process', name: 'Standard', formerNames: [], compatiblePrinters: ['KE'] },
+    { vendor: 'V', kind: 'filament', name: 'PLA', formerNames: [], compatiblePrinters: [] },
   ],
   settings: { machine: [], process: [], filament: [] },
 };

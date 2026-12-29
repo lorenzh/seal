@@ -5,7 +5,12 @@ import { openLogin } from '../src/auth/open.ts';
 import { actAs } from '../src/core/actor.ts';
 import { openCore } from '../src/core/core.ts';
 import { createFetchHandler } from '../src/http.ts';
+import type { Access } from '../src/printer/connections.ts';
+import { certificates, FakeBambu } from './fake-bambu.ts';
+import { FakeElegoo } from './fake-elegoo.ts';
+import { FakeMoonraker } from './fake-moonraker.ts';
 import { FakePrinter } from './fake-printer.ts';
+import { FakePrusaLink } from './fake-prusalink.ts';
 import recorded from './fixtures/printer-status.json';
 
 // Runs the whole server with real slicing and a simulated printer, to work on the web interface.
@@ -16,7 +21,17 @@ const dataDir = DEV_DATA ?? (await mkdtemp(join(tmpdir(), 'slicer-dev-')));
 const printer = new FakePrinter();
 printer.busyMs = 8_000;
 const idle = printer.status;
-const core = await openCore(ORCA_HOME, dataDir, () => printer.connect());
+const [moonraker, prusa, elegoo] = [new FakeMoonraker(), new FakePrusaLink(), new FakeElegoo()];
+const bambu = await FakeBambu.start(await certificates());
+/** The address does not matter. The keys are in the files of the simulated printers. */
+function open({ connection, secret, serial }: Access) {
+  if (connection === 'moonraker') return moonraker.connect(secret ?? '');
+  if (connection === 'prusalink') return prusa.connect(secret ?? '');
+  if (connection === 'bambu') return bambu.connect(secret ?? '', serial ?? '');
+  if (connection === 'elegoo') return elegoo.connect();
+  return printer.connect();
+}
+const core = await openCore(ORCA_HOME, dataDir, open);
 if (!core.printers.hasAny()) {
   const profile = 'Creality Ender-3 V3 KE 0.4 nozzle';
   const ender = { name: 'Ender', host: '192.0.2.1', profile, plate: 'Textured PEI Plate' as const };

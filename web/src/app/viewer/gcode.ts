@@ -1,3 +1,5 @@
+import type { BuildSpace } from '../api/types';
+
 /** The printed lines of a G-code file from Orca, ready for the graphics card. */
 export type Toolpath = {
   /** Four numbers per line: x and y of its start, x and y of its end. */
@@ -8,15 +10,26 @@ export type Toolpath = {
   layerEnds: Uint32Array;
   /** After how many layers the printer waits for someone. */
   pauses: number[];
-  bed: { width: number; depth: number };
+  /** Undefined when the G-code does not tell it. */
+  plate?: PlateArea;
 };
+
+/** From and to on both axes, in millimeters. */
+export type PlateArea = Pick<BuildSpace, 'x' | 'y'>;
 
 export const KIND = { outside: 0, inside: 1, support: 2 } as const;
 
 const OUTSIDE = /^(Outer wall|Overhang wall|Top surface|Bottom surface|Bridge|Ironing)/;
 const SUPPORT = /^(Support|Skirt|Brim)/;
 /** What makes the usual firmwares wait. */
-const PAUSE = /^(PAUSE|M0|M1|M25|M226|M600|M601)\b/i;
+const PAUSE = /^(PAUSE|M0|M1|M25|M226|M600|M601|M400 U1)\b/i;
+/** Orca writes these comments for Bambu Lab printers, and shorter ones for all others. */
+const BAMBU: [string, string][] = [
+  ['; CHANGE_LAYER', ';LAYER_CHANGE'],
+  ['; FEATURE: ', ';TYPE:'],
+  ['; LINE_WIDTH: ', ';WIDTH:'],
+  ['; LAYER_HEIGHT: ', ';HEIGHT:'],
+];
 const ARC_STEP_MM = 1;
 
 class Numbers {
@@ -45,7 +58,7 @@ export class GcodeReader {
   private readonly shapes = new Numbers();
   private readonly layerEnds: number[] = [];
   private readonly pauses = new Set<number>();
-  private bed = { width: 220, depth: 220 };
+  private plate?: PlateArea;
   private x = 0;
   private y = 0;
   private z = 0;
@@ -74,11 +87,12 @@ export class GcodeReader {
       layerEnds: Uint32Array.from(this.layerEnds),
       // After the last layer there is nothing to wait for.
       pauses: [...this.pauses].filter((layer) => layer > 0 && layer < this.layerEnds.length),
-      bed: this.bed,
+      plate: this.plate,
     };
   }
 
-  private comment(line: string): void {
+  private comment(comment: string): void {
+    const line = usual(comment);
     if (line.startsWith(';LAYER_CHANGE')) {
       this.endLayer();
       this.started = true;
@@ -96,8 +110,12 @@ export class GcodeReader {
         .slice(19)
         .split(',')
         .map((corner) => corner.split('x').map(Number));
-      const [width, depth] = [0, 1].map((axis) => Math.max(...corners.map((c) => c[axis])));
-      if (width > 0 && depth > 0) this.bed = { width, depth };
+      const range = (axis: number): [number, number] => {
+        const values = corners.map((corner) => corner[axis]);
+        return [Math.min(...values), Math.max(...values)];
+      };
+      const plate = { x: range(0), y: range(1) };
+      if ([plate.x, plate.y].every(([from, to]) => to > from)) this.plate = plate;
     }
   }
 
@@ -153,6 +171,11 @@ export class GcodeReader {
     const open = this.ends.length / 4 > (this.layerEnds.at(-1) ?? 0);
     return this.layerEnds.length + (open ? 1 : 0);
   }
+}
+
+function usual(comment: string): string {
+  const known = comment[1] === ' ' && BAMBU.find(([bambu]) => comment.startsWith(bambu));
+  return known ? known[1] + comment.slice(known[0].length) : comment;
 }
 
 function parameter(line: string, letter: string): number | undefined {

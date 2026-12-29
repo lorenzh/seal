@@ -147,15 +147,19 @@ async function flowPlan(
 ): Promise<TestPlan> {
   const before = number(filament, 'filament_flow_ratio');
   const area = [machine.printable_area ?? []].flat().map((corner) => corner.split('x').map(Number));
-  const [width = 0, depth = 0] = [0, 1].map((axis) => Math.max(...area.map((c) => c[axis] ?? 0)));
+  // A round plate has its middle at 0.
+  const [middleX = 0, middleY = 0] = [0, 1].map((axis) => {
+    const values = area.map((corner) => corner[axis] ?? 0);
+    return (Math.min(...values) + Math.max(...values)) / 2;
+  });
   const modifiers = Array.from({ length: 11 }, (_, i) => round((i - 5) / 100));
   const rows = Math.ceil(modifiers.length / PAD.columns);
 
   const pads = await Promise.all(
     modifiers.map(async (modifier, i) => {
       // From the least flow at the back left to the most at the front right.
-      const x = width / 2 + ((i % PAD.columns) - (PAD.columns - 1) / 2) * PAD.distance;
-      const y = depth / 2 - (Math.floor(i / PAD.columns) - (rows - 1) / 2) * PAD.distance;
+      const x = middleX + ((i % PAD.columns) - (PAD.columns - 1) / 2) * PAD.distance;
+      const y = middleY - (Math.floor(i / PAD.columns) - (rows - 1) / 2) * PAD.distance;
       const pad = await readModel(modelsDir, join('flow', `${modifier}.stl`));
       return {
         mesh: pad.placedAt(x, y),

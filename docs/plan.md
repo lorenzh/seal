@@ -7,7 +7,8 @@ agents slice through it from any computer on the home network.
 
 In scope first: profiles, slicing, printers, filament spools and an MCP interface.
 Since milestone 4 also a web interface. Since milestone 5 also guided calibration. Since milestone 6 also
-access from outside the home network. Later: a second printer. Out of scope: WebMCP and a slicer of our
+access from outside the home network. Since milestone 7 also printers of other makers.
+Out of scope: WebMCP and a slicer of our
 own.
 
 ## Design
@@ -19,7 +20,7 @@ Claude Code, Codex ──MCP over HTTP──┐
                                     ├─> core ──> Orca CLI
 Web interface ───────HTTP API───────┘     ├────> profiles (Git, data volume)
                                           ├────> jobs and spools (data volume)
-                                          └────> printer (stock Creality interface)
+                                          └────> printers (one connection per kind)
 ```
 
 The core owns every rule. The MCP tools and the HTTP API only translate requests into core calls, so
@@ -98,6 +99,11 @@ Each one is useful by itself.
    Done when the owner and an agent use the server through a proxy from outside the home network.
    **Built** and tested in a browser, with the identity of Claude Code. Open: a real agent and phone through
    a real proxy. See [login](login.md).
+7. **Printers of other makers.** Moonraker, PrusaLink, Bambu Lab and Elegoo next to the stock Creality interface,
+   with the profiles of all vendors in Orca.
+   Done when each one printed on a real printer.
+   **Built** and tested against simulated printers. Only the Ender-3 V3 KE is tested for real. Open: people with
+   the other printers. See [printing](printing.md).
 
 ## Risks
 
@@ -118,5 +124,7 @@ Each one is useful by itself.
   [source](https://github.com/SoftFever/OrcaSlicer/blob/main/src/slic3r/Utils/CrealityPrint.cpp)
   shows the requests. It is not a documented API, so a firmware update can break it. Prove it in
   milestone 3. Rooting the printer and installing Moonraker is only the fallback.
+- **Protocols nobody promised.** Bambu Lab and Elegoo do not document theirs, and a firmware update can break them.
+  A print counts only when the printer reports it, so a change shows up as an error and not as a wrong success.
 - **The preview is our own.** It draws the printed lines of the G-code, without travel moves, seams or
   speeds. Open critical parts in desktop Orca as well.

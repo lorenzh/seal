@@ -113,12 +113,13 @@ export class ProfilesPage {
   protected readonly search = signal('');
 
   protected readonly list = httpResource<ProfileList>(() => {
-    const printer = this.slicer.printers()[0]?.profile;
+    // What fits one of the printers.
+    const printer = this.slicer.printers().map(({ profile }) => profile);
     return {
       url: `/api/profiles/${this.kind()}`,
       params: {
         ...(this.search() && { search: this.search() }),
-        ...(printer && this.kind() !== 'machine' && { printer }),
+        ...(printer.length && this.kind() !== 'machine' && { printer }),
       },
     };
   });

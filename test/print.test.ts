@@ -11,7 +11,7 @@ import { FakePrinter } from './fake-printer.ts';
 import recorded from './fixtures/printer-status.json';
 
 const profile = (kind: 'machine' | 'process' | 'filament', name: string) => ({
-  ...{ kind, name, formerNames: [], compatiblePrinters: [] },
+  ...{ vendor: 'V', kind, name, formerNames: [], compatiblePrinters: [] },
 });
 const INDEX: SystemProfileIndex = {
   profiles: [

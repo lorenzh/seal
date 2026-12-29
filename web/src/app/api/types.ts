@@ -13,8 +13,11 @@ export type PrinterStatus = {
   ready: boolean;
   camera: boolean;
   errorCode: number;
+  /** What is wrong, for printers that say it in words. */
+  problem?: string;
   file: string;
   progressPercent: number;
+  /** Both are 0 when the printer does not tell them. */
   layer: number;
   totalLayers: number;
   secondsLeft: number;
@@ -24,13 +27,47 @@ export type PrinterStatus = {
 
 export type PrintControl = 'pause' | 'resume' | 'stop';
 
-export type Printer = { name: string; profile: string; plate: Plate } & (
+/** Where a printer can print, in millimeters. A round plate has its middle at 0. */
+export type BuildSpace = { x: [number, number]; y: [number, number]; height: number };
+
+export type Printer = { name: string; profile: string; plate: Plate; space?: BuildSpace } & (
   | { online: true; status: PrinterStatus }
   | { online: false; problem: string }
 );
 
-/** What the owner edits. Only they see the address. */
-export type PrinterDetails = { name: string; host: string; profile: string; plate: Plate };
+/** What the owner edits. Only they see the address. The server never tells the secret. */
+export type PrinterDetails = {
+  name: string;
+  host: string;
+  profile: string;
+  plate: Plate;
+  connection: string;
+  serial: string | null;
+  hasSecret: boolean;
+};
+/** What the owner enters. An empty secret is as before. */
+export type PrinterInput = Omit<PrinterDetails, 'serial' | 'hasSecret'> & {
+  secret: string;
+  serial: string;
+};
+export type PrinterAccess = Pick<PrinterInput, 'connection' | 'host'> & {
+  secret?: string;
+  serial?: string;
+  /** The printer that is edited, whose secret the server knows. */
+  name?: string;
+};
+
+/** A way to talk to printers. */
+export type Connection = {
+  id: string;
+  name: string;
+  printers: string;
+  testedWith: string[];
+  secret?: { name: string; required: boolean; help: string };
+  serial?: { help: string };
+  port?: number;
+  machines: string;
+};
 
 export type JobResult = {
   orcaVersion: string;

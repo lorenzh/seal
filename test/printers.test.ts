@@ -6,12 +6,34 @@ import { Audit } from '../src/core/audit.ts';
 import { Printers } from '../src/core/printers.ts';
 import { openDatabase } from '../src/db/database.ts';
 import { printers as table } from '../src/db/schema.ts';
-import { PrinterError, readStatus } from '../src/printer/creality.ts';
+import type { Access } from '../src/printer/connections.ts';
+import { readStatus } from '../src/printer/creality.ts';
+import { Printer, PrinterError, type PrinterStatus } from '../src/printer/printer.ts';
 import recorded from './fixtures/printer-status.json';
 
 afterEach(() => {
   setSystemTime();
 });
+
+const PROFILES = {
+  systemProfile: async () => 'KE',
+  machine: async () => ({
+    vendor: 'Creality',
+    space: { x: [0, 220], y: [0, 220], height: 245 } as const,
+  }),
+};
+
+class StatusOnly extends Printer {
+  constructor(override readonly status: () => Promise<PrinterStatus>) {
+    super({ replyMs: 1, startMs: 1, pollMs: 1 });
+  }
+  photo = unused;
+  checkModel = unused;
+  upload = unused;
+  start = unused;
+  send = unused;
+}
+const unused = () => Promise.reject(new Error('Not in this test'));
 
 test('a printer that is off does not hold up the others after the first look', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'printers-test-'));
@@ -20,16 +42,9 @@ test('a printer that is off does not hold up the others after the first look', a
   const db = await openDatabase(dir);
   db.insert(table).values(hosts).run();
   let answer = Promise.withResolvers<ReturnType<typeof readStatus>>();
-  const open = (host: string) => ({
-    status: () => (host === 'on' ? Promise.resolve(readStatus(recorded)) : answer.promise),
-    identify: () => Promise.reject(new Error('Not in this test')),
-    photo: () => Promise.reject(new Error('Not in this test')),
-    print: () => Promise.reject(new Error('Not in this test')),
-    control: () => Promise.reject(new Error('Not in this test')),
-    move: () => Promise.reject(new Error('Not in this test')),
-  });
-  const profiles = { systemProfile: async () => 'KE' };
-  const printers = new Printers(db, profiles, open, new Audit(db));
+  const open = ({ host }: Access) =>
+    new StatusOnly(() => (host === 'on' ? Promise.resolve(readStatus(recorded)) : answer.promise));
+  const printers = new Printers(db, PROFILES, open, new Audit(db));
   const online = async () => (await printers.list()).map((printer) => printer.online);
 
   answer.promise.catch(() => undefined);

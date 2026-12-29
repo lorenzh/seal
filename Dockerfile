@@ -23,8 +23,7 @@ ARG ORCA_COMMIT=3c88cf761ea11187b6b7fb48b2e0dd85ddf8a49a
 RUN git clone --quiet --depth 1 --filter=blob:none --sparse --branch "v${ORCA_VERSION}" \
     https://github.com/OrcaSlicer/OrcaSlicer.git /orca \
   && test "$(git -C /orca rev-parse HEAD)" = "${ORCA_COMMIT}" \
-  && git -C /orca sparse-checkout set --no-cone \
-    '/resources/profiles/Creality/**/*.json' '/resources/profiles/OrcaFilamentLibrary/**/*.json'
+  && git -C /orca sparse-checkout set --no-cone '/resources/profiles/**/*.json'
 COPY src/orca src/orca
 COPY scripts scripts
 RUN bun scripts/index-profiles.ts /orca/resources/profiles /system-profiles.json
@@ -60,6 +59,7 @@ COPY src src
 FROM runtime AS test
 COPY bun.lock ./
 RUN bun install --frozen-lockfile
+COPY scripts scripts
 COPY test test
 USER ubuntu
 CMD ["bun", "test"]

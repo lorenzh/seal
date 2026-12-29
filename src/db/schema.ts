@@ -11,6 +11,7 @@ import type { CalibrationTest, Scale } from '../core/calibration-tests.ts';
 import type { JobRequest } from '../core/jobs.ts';
 import type { SliceResult, SliceSetup } from '../core/slice.ts';
 import type { Plate } from '../orca/plates.ts';
+import type { Connection } from '../printer/connections.ts';
 
 export * from './auth-schema.ts';
 
@@ -102,12 +103,18 @@ export const calibrations = sqliteTable(
   (table) => [index('calibrations_filament').on(table.filament)],
 );
 
+/** The secret and the serial number, like the address, are only for the owner and the printer. */
 export const printers = sqliteTable('printers', {
   /** Keeps the order in which they were added. */
   position: integer().primaryKey({ autoIncrement: true }),
   name: text().notNull().unique(),
+  /** What it speaks. */
+  connection: text().$type<Connection>().notNull().default('creality'),
   /** Address in the home network. Agents neither see nor change it. */
   host: text().notNull(),
+  /** API key, password or access code. It never leaves the server, except to this printer. */
+  secret: text(),
+  serial: text(),
   /** The machine profile that describes this printer. */
   profile: text().notNull(),
   /** The build plate that is on the printer. */

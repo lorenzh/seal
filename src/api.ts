@@ -4,7 +4,8 @@ import type { Core } from './core/core.ts';
 import { isMarkdown } from './core/library.ts';
 import { RequestError } from './core/request-error.ts';
 import { PLATES } from './orca/plates.ts';
-import { CONTROLS } from './printer/creality.ts';
+import { CONNECTIONS } from './printer/connections.ts';
+import { CONTROLS } from './printer/printer.ts';
 import { sliceInput } from './slice-input.ts';
 
 /** The JSON routes of the web interface. Like the MCP tools they only translate requests into core calls. */
@@ -22,7 +23,13 @@ const printerDetails = z.strictObject({
   host: z.string().trim().min(1).max(253),
   profile: z.string().min(1),
   plate: z.enum(PLATES),
+  connection: z.enum(CONNECTIONS).optional(),
+  secret: z.string().trim().max(200).optional(),
+  serial: z.string().trim().max(40).optional(),
 });
+const printerAccess = printerDetails
+  .pick({ connection: true, host: true, secret: true, serial: true })
+  .extend({ name: z.string().optional() });
 const printControl = z.strictObject({ action: z.enum(CONTROLS), file: z.string().min(1) });
 const settingValue = z.union([z.string(), z.array(z.string())]);
 const profileChange = z.strictObject({
@@ -62,9 +69,11 @@ const ROUTES: Route[] = [
   route('POST', '/printers', async ({ core, request }) =>
     core.printers.add(await body(request, printerDetails)),
   ),
-  route('POST', '/printers/test', async ({ core, request }) =>
-    core.printers.test((await body(request, printerDetails.pick({ host: true }))).host),
-  ),
+  route('POST', '/printers/test', async ({ core, request }) => {
+    const { name, ...access } = await body(request, printerAccess);
+    return core.printers.test(access, name);
+  }),
+  route('GET', '/printer-connections', ({ core }) => core.printers.connections()),
   route('GET', '/printers/:id', ({ core, id }) => core.printers.config(id)),
   route('PATCH', '/printers/:id', async ({ core, id, request }) => {
     await core.printers.change(id, await body(request, printerDetails.partial()));
@@ -155,7 +164,7 @@ const ROUTES: Route[] = [
 
   route('GET', '/profiles/:id', ({ core, id, query }) =>
     core.profiles.list(kind.parse(id), {
-      printer: query.get('printer') ?? undefined,
+      printer: query.getAll('printer'),
       search: query.get('search') ?? undefined,
     }),
   ),

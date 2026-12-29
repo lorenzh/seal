@@ -1,7 +1,8 @@
 import { join } from 'node:path';
 import { type Db, openDatabase } from '../db/database.ts';
 import { SystemProfiles } from '../orca/system-profiles.ts';
-import { CrealityPrinter, type Printer } from '../printer/creality.ts';
+import { type Access, openPrinter } from '../printer/connections.ts';
+import type { Printer } from '../printer/printer.ts';
 import { Audit } from './audit.ts';
 import { Calibrations } from './calibrations.ts';
 import { Cleanup } from './cleanup.ts';
@@ -38,7 +39,7 @@ export type Core = {
 export async function openCore(
   orcaHome: string,
   dataDir: string,
-  openPrinter: (host: string) => Printer = (host) => new CrealityPrinter(host),
+  open: (access: Access) => Printer = openPrinter,
 ): Promise<Core> {
   const system = await SystemProfiles.load(join(orcaHome, 'system-profiles.json'));
   const db = await openDatabase(dataDir);
@@ -50,7 +51,7 @@ export async function openCore(
   const documents = new Documents(join(dataDir, 'documents'));
   const library = new Library(db, models, documents, audit);
   const profiles = new Profiles(orcaHome, repository, system, audit);
-  const printers = new Printers(db, profiles, openPrinter, audit);
+  const printers = new Printers(db, profiles, open, audit);
   const spools = new Spools(db, profiles, audit);
   const jobs = new Jobs(
     db,

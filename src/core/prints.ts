@@ -1,3 +1,4 @@
+import { describe } from '../printer/printer.ts';
 import { requireOwner } from './actor.ts';
 import type { Audit } from './audit.ts';
 import { describeSettings } from './job-settings.ts';
@@ -100,7 +101,9 @@ export class Prints {
     beforeStart();
 
     const file = printerFileName(job.modelName, job.id);
-    await printer.connection.print(await this.jobs.gcodeFile(job.id), file);
+    await printer.device.print(await this.jobs.gcodeFile(job.id), file, {
+      texturedPlate: printer.plate === 'Textured PEI Plate',
+    });
     this.audit.add('print-started', `${printTitle(plan)}${askedBy ? `, asked by ${askedBy}` : ''}`);
     const used = await this.spools.subtract(spool.id, job.id, job.result.filamentGrams);
     return { started: true, printer: printer.name, file, spool: used };
@@ -136,10 +139,9 @@ export class Prints {
         `The job needs ${result.filamentGrams.toFixed(1)} g, but the spool has ${spool.remainingGrams} g left`,
       );
     }
-    const status = await printer.connection.status();
+    const status = await printer.device.status();
     if (!status.ready) {
-      const error = status.errorCode ? ` with error ${status.errorCode}` : '';
-      throw new RequestError(`${printer.name} is not ready, it is ${status.state}${error}`);
+      throw new RequestError(`${printer.name} is not ready, it is ${describe(status)}`);
     }
     return { job, printer, spool };
   }

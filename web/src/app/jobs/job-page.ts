@@ -26,6 +26,7 @@ import {
   type PlateObject,
   type ProfileList,
 } from '../api/types';
+import { defaultProcess } from '../profiles/default-process';
 import { Daylight } from '../sky/daylight';
 import { sortSpools } from '../spools/sorting';
 import { BackLink } from '../ui/back-link';
@@ -38,8 +39,6 @@ import { isPlain, objectsOf, plainObject, sameObjects } from './plate';
 import { PlateEditor } from './plate-editor';
 import { PrintDialog, type PrintDialogContext } from './print-dialog';
 import { SettingsEditor } from './settings-editor';
-
-const DEFAULT_PROCESS = /^0\.20mm Standard/;
 
 /** One job: its preview, what it was sliced with, and the way to print it. Also a new model. */
 @Component({
@@ -89,6 +88,7 @@ const DEFAULT_PROCESS = /^0\.20mm Standard/;
             [objects]="objects()"
             [jobId]="rearranged() ? undefined : done()?.id"
             [color]="spool()?.color"
+            [space]="printer()?.space"
             [pauses]="settings().pauses ?? []"
             (pausesChange)="setPauses($event)"
             [planned]="repaused()"
@@ -135,7 +135,7 @@ const DEFAULT_PROCESS = /^0\.20mm Standard/;
                   type="single"
                   [nullable]="false"
                   [value]="process()"
-                  (valueChange)="process.set($any($event))"
+                  (valueChange)="chosenProcess.set($any($event))"
                   aria-labelledby="height"
                   class="grid w-full grid-cols-[repeat(auto-fit,minmax(3.5rem,1fr))] switch-frame"
                 >
@@ -147,7 +147,7 @@ const DEFAULT_PROCESS = /^0\.20mm Standard/;
                 </div>
               } @else {
                 <label hlmLabel for="process">Process</label>
-                <hlm-native-select selectId="process" [value]="process()" (valueChange)="process.set($event ?? '')">
+                <hlm-native-select selectId="process" [value]="process()" (valueChange)="chosenProcess.set($event ?? '')">
                   @for (name of processNames(); track name) {
                     <option hlmNativeSelectOption [value]="name" [selected]="name === process()">
                       {{ short(name) }}
@@ -162,7 +162,7 @@ const DEFAULT_PROCESS = /^0\.20mm Standard/;
             @if (slicer.printers().length > 1) {
               <div class="grid gap-1.5">
                 <label hlmLabel for="printer">Printer</label>
-                <hlm-native-select selectId="printer" [value]="printer()?.name" (valueChange)="printerName.set($event ?? '')">
+                <hlm-native-select selectId="printer" [value]="printer()?.name" (valueChange)="changePrinter($event ?? '')">
                   @for (option of slicer.printers(); track option.name) {
                     <option hlmNativeSelectOption [value]="option.name" [selected]="option.name === printer()?.name">
                       {{ option.name }}
@@ -353,9 +353,15 @@ export class JobPage {
   protected readonly processNames = computed(() =>
     this.processes.hasValue() ? this.processes.value().profiles.map((profile) => profile.name) : [],
   );
-  protected readonly process = this.choose(() => {
-    const names = this.processNames();
-    return this.job()?.request.process ?? names.find((n) => DEFAULT_PROCESS.test(n)) ?? names[0];
+  protected readonly chosenProcess = this.choose(
+    () => this.job()?.request.process ?? defaultProcess(this.processNames()),
+  );
+  /** Another printer can need another one. The job keeps its own, even when that is deleted by now. */
+  protected readonly process = computed(() => {
+    const [names, chosen, asked] = [this.processNames(), this.chosenProcess(), this.job()?.request];
+    const isOwn = asked?.process === chosen && asked?.printer === this.printer()?.profile;
+    if (!chosen || !names.length || isOwn || names.includes(chosen)) return chosen;
+    return names.find((name) => shortName(name) === shortName(chosen)) ?? defaultProcess(names);
   });
   /** Orca's own profiles differ in their layer height. With others in between, names say more. */
   protected readonly layerHeights = computed(() => {
@@ -444,11 +450,17 @@ export class JobPage {
     if (!printer.online) return 'The printer is not reachable';
     const { ready, state, secondsLeft } = printer.status;
     if (state === 'printing') {
+      if (!secondsLeft) return 'The printer is busy';
       const end = new Date(this.daylight.now().getTime() + secondsLeft * 1000);
       return `The printer is busy until ${clock(end)}`;
     }
     return ready ? '' : 'The printer needs attention';
   });
+
+  protected changePrinter(name: string): void {
+    this.printerName.set(name);
+    this.plate.set(this.printer()?.plate);
+  }
 
   protected setPauses(pauses: number[]): void {
     this.settings.update((settings) => ({ ...settings, pauses }));

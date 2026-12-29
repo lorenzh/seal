@@ -10,7 +10,7 @@ import { actAs, currentActor, ForbiddenError } from './core/actor.ts';
 import { RequestError } from './core/request-error.ts';
 import { actorOf, createLogin, forAgent, type Login, signInFirst } from './login.ts';
 import { createMcpServer } from './mcp/server.ts';
-import { PrinterError } from './printer/creality.ts';
+import { PrinterError } from './printer/printer.ts';
 import { webFile } from './web-files.ts';
 
 /** Everything that needs a login. MCP has a gate of its own. All other paths are the pages of the web interface. */

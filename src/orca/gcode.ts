@@ -25,3 +25,8 @@ export function numberSetting(settings: Map<string, string>, key: string): numbe
   if (Number.isNaN(value)) throw new Error(`The G-code has no usable value for ${key}`);
   return value;
 }
+
+/** The package for Bambu Lab printers, next to the G-code that is in it. */
+export function bambuPackage(gcodeFile: string): string {
+  return `${gcodeFile}.3mf`;
+}

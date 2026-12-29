@@ -1,15 +1,18 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, extname, join, resolve } from 'node:path';
+import { unzipSync, zipSync } from 'fflate';
 import { type PlacedPart, readWithOrca, type SettingValue, sliceWithOrca } from '../orca/cli.ts';
 import { OrcaDataDir } from '../orca/data-dir.ts';
-import { numberSetting, readSettings, textSetting } from '../orca/gcode.ts';
+import { bambuPackage, numberSetting, readSettings, textSetting } from '../orca/gcode.ts';
 import { bedTemperatureKey, type Plate } from '../orca/plates.ts';
 import { atSpeed, type JobSettings } from './job-settings.ts';
 import { addPauses } from './pauses.ts';
 import { isTurnedOrScaled, type PlateObject, turnAndScale } from './plate-objects.ts';
 import { RequestError } from './request-error.ts';
 import { Mesh } from './stl.ts';
+
+const PACKAGE = 'package.gcode.3mf';
 
 export type SliceRequest = JobSettings & {
   /** One model as it is. The G-code is named after it. */
@@ -24,6 +27,8 @@ export type SliceRequest = JobSettings & {
   filament: string;
   /** The build plate on the printer. It decides the bed temperature, so there is no default. */
   plate: Plate;
+  /** Bambu Lab printers take the G-code only in a package, which goes next to it. */
+  forBambu?: boolean;
   setup?: SliceSetup;
 };
 
@@ -53,7 +58,13 @@ export type SliceResult = {
   pauses?: number[];
 };
 
-export type SliceLocations = { orcaHome: string; profilesDir: string; outputDir: string };
+export type SliceLocations = {
+  orcaHome: string;
+  profilesDir: string;
+  outputDir: string;
+  /** Whose profiles the request needs. All of them without it, which is slower. */
+  vendors?: string[];
+};
 
 export async function slice(
   request: SliceRequest,
@@ -63,7 +74,8 @@ export async function slice(
   const modelFile = resolve(request.modelFile);
   const name = request.name ?? basename(modelFile);
 
-  await using dataDir = await OrcaDataDir.create(locations.orcaHome, locations.profilesDir);
+  const { orcaHome, profilesDir, vendors } = locations;
+  await using dataDir = await OrcaDataDir.create(orcaHome, profilesDir, vendors);
   const workDir = await mkdtemp(join(tmpdir(), 'slice-'));
   try {
     const output = await sliceWithOrca({
@@ -79,6 +91,7 @@ export async function slice(
       filamentFile: await dataDir.profileFile('filament', request.filament, setup.filament),
       plate,
       outputDir: workDir,
+      packageName: request.forBambu ? PACKAGE : undefined,
     });
 
     const gcode = await Bun.file(output.gcodeFile).text();
@@ -100,6 +113,10 @@ export async function slice(
     await mkdir(locations.outputDir, { recursive: true });
     const gcodeFile = join(locations.outputDir, `${basename(name, extname(name))}.gcode`);
     await Bun.write(gcodeFile, paused?.gcode ?? Bun.file(output.gcodeFile));
+    if (request.forBambu) {
+      const made = await Bun.file(join(workDir, PACKAGE)).bytes();
+      await Bun.write(bambuPackage(gcodeFile), paused ? replaceGcode(made, paused.gcode) : made);
+    }
 
     return {
       ...output,
@@ -116,6 +133,18 @@ export async function slice(
   } finally {
     await rm(workDir, { recursive: true, force: true });
   }
+}
+
+/** Orca makes the package before slicer adds the pauses. The printer compares the checksum in it. */
+export function replaceGcode(bambu: Uint8Array, gcode: string): Uint8Array {
+  const files = unzipSync(bambu);
+  const plate = 'Metadata/plate_1.gcode';
+  if (!files[plate]) throw new Error('The package for Bambu Lab printers has no G-code');
+  const bytes = new TextEncoder().encode(gcode);
+  files[plate] = bytes;
+  const checksum = new Bun.CryptoHasher('md5').update(bytes).digest('hex').toUpperCase();
+  files[`${plate}.md5`] = new TextEncoder().encode(checksum);
+  return zipSync(files);
 }
 
 async function sha256(files: string[]): Promise<string> {

@@ -22,6 +22,8 @@ export type SliceRun = {
   filamentFile: string;
   plate: Plate;
   outputDir: string;
+  /** Also writes a 3MF with the G-code under this name into `outputDir`. */
+  packageName?: string;
 };
 
 export type SliceOutput = {
@@ -38,6 +40,7 @@ export async function sliceWithOrca(run: SliceRun): Promise<SliceOutput> {
     ...['--load-filaments', run.filamentFile],
     ...['--curr-bed-type', run.plate],
     ...['--slice', '0', '--export-statistics', '--outputdir', run.outputDir],
+    ...(run.packageName ? ['--export-3mf', run.packageName] : []),
     ...(areFiles(run.model)
       ? // Centre a single model like the desktop does on import. Left alone, the CLI also turns it by 90
         // degrees on bed slingers, which changes the toolpath.

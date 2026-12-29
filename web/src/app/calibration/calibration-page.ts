@@ -9,10 +9,13 @@ import {
   inject,
   input,
   linkedSignal,
+  signal,
   untracked,
 } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCheck, lucideChevronDown } from '@ng-icons/lucide';
+import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
 import { Slicer } from '../api/slicer';
 import {
   CALIBRATION_TESTS,
@@ -20,6 +23,7 @@ import {
   type CalibrationTest,
   type ProfileList,
 } from '../api/types';
+import { defaultProcess } from '../profiles/default-process';
 import { BackLink } from '../ui/back-link';
 import { day, shortName } from '../ui/format';
 import { CalibrationStep } from './calibration-step';
@@ -48,7 +52,7 @@ const STEPS: Record<CalibrationTest, { name: string; about: string }> = {
 @Component({
   selector: 'app-calibration-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BackLink, CalibrationStep, NgIcon],
+  imports: [BackLink, CalibrationStep, HlmLabel, HlmNativeSelect, HlmNativeSelectOption, NgIcon],
   providers: [provideIcons({ lucideCheck, lucideChevronDown })],
   host: { class: 'flex min-h-0 flex-1 flex-col' },
   template: `
@@ -56,6 +60,23 @@ const STEPS: Record<CalibrationTest, { name: string; about: string }> = {
       <app-back-link [to]="['/profiles', 'filament', name()]" label="Back to the profile" />
       <h1 class="pane-title">Calibrate {{ short(name()) }}</h1>
     </div>
+    @if (slicer.printers().length > 1) {
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-4 py-2.5">
+        <label hlmLabel for="calibrate-on">Test on</label>
+        <hlm-native-select
+          class="min-w-0 flex-1 basis-40"
+          selectId="calibrate-on"
+          [value]="printer()?.name"
+          (valueChange)="printerName.set($event ?? undefined)"
+        >
+          @for (option of slicer.printers(); track option.name) {
+            <option hlmNativeSelectOption [value]="option.name" [selected]="option.name === printer()?.name">
+              {{ option.name }}
+            </option>
+          }
+        </hlm-native-select>
+      </div>
+    }
     @if (calibrations.hasValue()) {
       <ol class="scroll-area">
         @for (step of steps(); track step.test) {
@@ -94,6 +115,7 @@ const STEPS: Record<CalibrationTest, { name: string; about: string }> = {
                 [test]="step.test"
                 [about]="step.about"
                 [filament]="name()"
+                [printer]="printer()?.name"
                 [process]="process()"
                 [calibration]="step.latest"
                 [outdated]="step.outdated"
@@ -113,7 +135,7 @@ const STEPS: Record<CalibrationTest, { name: string; about: string }> = {
 export class CalibrationPage {
   readonly name = input.required<string>();
 
-  private readonly slicer = inject(Slicer);
+  protected readonly slicer = inject(Slicer);
   private readonly injector = inject(Injector);
   protected readonly short = shortName;
 
@@ -122,13 +144,21 @@ export class CalibrationPage {
     url: '/api/calibrations',
     params: { filament: this.name() },
   }));
+  /** Chosen here. Otherwise the one of the last test, because the values belong together. */
+  protected readonly printerName = signal<string | undefined>(undefined);
+  protected readonly printer = computed(() => {
+    const printers = this.slicer.printers();
+    const last = this.calibrations.hasValue() ? this.calibrations.value()[0]?.printer : undefined;
+    const named = (wanted?: string) => printers.find(({ name }) => name === wanted);
+    return named(this.printerName()) ?? named(last) ?? printers[0];
+  });
   private readonly processes = httpResource<ProfileList>(() => {
-    const printer = this.slicer.printers()[0]?.profile;
+    const printer = this.printer()?.profile;
     return printer ? { url: '/api/profiles/process', params: { printer } } : undefined;
   });
   protected readonly process = computed(() => {
-    const names = this.processes.hasValue() ? this.processes.value().profiles : [];
-    return names.find(({ name }) => name.startsWith('0.20mm Standard'))?.name ?? names[0]?.name;
+    const profiles = this.processes.hasValue() ? this.processes.value().profiles : [];
+    return defaultProcess(profiles.map(({ name }) => name));
   });
 
   protected readonly steps = computed(() => {

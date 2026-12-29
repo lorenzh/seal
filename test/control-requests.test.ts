@@ -24,7 +24,10 @@ beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'control-request-test-'));
   printer = new FakePrinter();
   notices = [];
-  const machine = { kind: 'machine', name: 'KE', formerNames: [], compatiblePrinters: [] };
+  const machine = {
+    ...{ kind: 'machine', name: 'KE', formerNames: [], compatiblePrinters: [] },
+    ...{ vendor: 'Creality', space: { x: [0, 220], y: [0, 220], height: 245 } },
+  };
   const index = { profiles: [machine], settings: { machine: [], process: [], filament: [] } };
   await Bun.write(join(dir, 'orca/system-profiles.json'), JSON.stringify(index));
   const ender = { name: 'Ender', host: '192.0.2.1', profile: 'KE', plate: 'Cool Plate' };

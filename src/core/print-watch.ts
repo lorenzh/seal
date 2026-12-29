@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from '../db/database.ts';
 import { watchedPrints } from '../db/schema.ts';
-import type { PrinterStatus } from '../printer/creality.ts';
+import { type PrinterStatus, problemOf } from '../printer/printer.ts';
 import { fileTitle, type Printers } from './printers.ts';
 
 const LOOK_MS = 30_000;
@@ -49,14 +49,15 @@ export class PrintWatch {
   }
 
   private compare(printer: string, status: PrinterStatus): void {
-    const { state, file, errorCode } = status;
+    const { state, file } = status;
+    const problem = problemOf(status);
     const before = this.find(printer);
     if (state === 'printing' || state === 'paused') {
       if (before?.file === file && before.state === state) return;
       this.remember({ printer, file, state });
       if (state === 'paused' && before?.file === file) {
-        const why = errorCode
-          ? `It reports error ${errorCode}.`
+        const why = problem
+          ? `It reports: ${problem}.`
           : 'It is a pause you planned, or the printer needs filament or help.';
         this.tell(before, 'is paused', why);
       }
@@ -64,8 +65,8 @@ export class PrintWatch {
     }
     if (!before) return;
     if (state === 'finished') this.tell(before, 'is finished', 'Take it off the build plate.');
-    else if (state === 'failed' || errorCode) {
-      const why = errorCode ? `The printer reports error ${errorCode}.` : 'Look at the printer.';
+    else if (state === 'failed' || problem) {
+      const why = problem ? `The printer reports: ${problem}.` : 'Look at the printer.';
       this.tell(before, 'failed', why);
     }
     // Not when it is busy, which it can be for a moment while it prints.

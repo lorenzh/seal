@@ -32,7 +32,30 @@ describe('GcodeReader', () => {
       ...[0.5, 0.5, 0.25, KIND.inside],
     ]);
     expect([...toolpath.layerEnds]).toEqual([2, 3]);
-    expect(toolpath.bed).toEqual({ width: 300, depth: 250 });
+    expect(toolpath.plate).toEqual({ x: [0, 300], y: [0, 250] });
+  });
+
+  it('reads the comments for Bambu Lab printers and a plate around 0', () => {
+    const toolpath = read(`
+      ; printable_area = -90x-90,90x-90,90x90,-90x90
+      M83
+      ; CHANGE_LAYER
+      ; Z_HEIGHT: 0.2
+      ; LAYER_HEIGHT: 0.2
+      ; FEATURE: Outer wall
+      ; LINE_WIDTH: 0.5
+      G1 Z.2
+      G1 X10 E1
+      M400 U1
+      ; CHANGE_LAYER
+      ; FEATURE: Support
+      G1 X0 E1
+    `);
+    expect([...toolpath.shapes].map((n) => Math.round(n * 10) / 10)).toEqual([
+      ...[0.2, 0.5, 0.2, KIND.outside],
+      ...[0.2, 0.5, 0.2, KIND.support],
+    ]);
+    expect(toolpath).toMatchObject({ pauses: [1], plate: { x: [-90, 90], y: [-90, 90] } });
   });
 
   it('understands absolute extrusion', () => {

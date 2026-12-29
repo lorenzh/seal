@@ -22,6 +22,13 @@ test('pauses between two layers, once for each place', () => {
   expect(paused.replaceAll(stop, '')).toBe(gcode);
 });
 
+test('finds the layers of Bambu Lab printers, which have other comments', () => {
+  const layer = (z: number) => `; CHANGE_LAYER\n; Z_HEIGHT: ${z}\n; LAYER_HEIGHT: 0.2\nG1 X1\n`;
+  const { gcode, pauses } = addPauses(layer(0.2) + layer(0.4) + layer(0.6), [0.4], 'M400 U1');
+  expect(pauses).toEqual([0.4]);
+  expect(gcode).toBe(`${layer(0.2)}${layer(0.4)};PAUSE_PRINT\nM400 U1\n${layer(0.6)}`);
+});
+
 test('pauses once where support has layers of its own', () => {
   const { gcode, pauses } = addPauses(layers(0.2, 0.4, 0.512941, 0.6), [0.4], 'M601');
   expect(pauses).toEqual([0.4]);

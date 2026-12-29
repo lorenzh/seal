@@ -6,6 +6,7 @@ import { type Db, withoutNulls } from '../db/database.ts';
 import { jobs } from '../db/schema.ts';
 import { OrcaError } from '../orca/cli.ts';
 import type { Plate } from '../orca/plates.ts';
+import { BAMBU_VENDOR } from '../orca/system-profiles.ts';
 import type { GitRepository } from './git.ts';
 import { type JobSettings, jobSettings } from './job-settings.ts';
 import type { Library } from './library.ts';
@@ -191,12 +192,15 @@ export class Jobs {
         ...object,
         file: await this.models.file(object.modelId),
       }));
+      const vendors = await this.profiles.vendors(choice);
+      const { vendor } = await this.profiles.machine(choice.printer);
       const { gcodeFile: _, ...result } = await slice(
         {
           ...{ ...choice, modelFile, name: job.modelName, setup: job.setup },
+          forBambu: vendor === BAMBU_VENDOR,
           ...(placed && { objects: await Promise.all(placed) }),
         },
-        { orcaHome: this.orcaHome, profilesDir, outputDir: join(this.dir, job.id) },
+        { orcaHome: this.orcaHome, profilesDir, outputDir: join(this.dir, job.id), vendors },
       );
       this.store({ ...job, status: 'done', finishedAt: new Date().toISOString(), result });
     } catch (error) {

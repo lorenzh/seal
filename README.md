@@ -78,9 +78,22 @@ access in its sandbox.
 
 ## Add a printer
 
-Only the Ender-3 V3 KE with its stock firmware works so far. Give it a fixed address in the router, then
-choose "Add printer" on the Printers page. "Test connection" looks whether the right kind of printer
-answers there. Only you can add, change and remove printers, and agents do not see their addresses.
+| Connection | For | Tested with |
+| --- | --- | --- |
+| Creality | Ender-3 V3 KE with its stock firmware | Ender-3 V3 KE |
+| Klipper with Moonraker | Voron, Sovol, Qidi, rooted Creality and others | Not yet |
+| PrusaLink | Prusa MK4, MINI, XL, CORE One, MK3 with PrusaLink | Not yet |
+| Bambu Lab | A1, A1 mini, A2L, P1P, P1S, P2S, X1, H2S in Developer Mode | Not yet |
+| Elegoo and OpenCentauri | Centauri Carbon, not the Carbon 2 | Not yet |
+
+**Not yet** means that it only ran against a simulated printer. Stay next to your first print, and
+[tell us](docs/printing.md#try-a-connection-on-a-real-printer) how it went.
+
+Give the printer a fixed address in the router, then choose "Add printer" on the Printers page. "Test connection"
+looks whether the right kind of printer answers there. Only you can add, change and remove printers. Agents see
+neither their addresses nor their passwords.
+
+A filament profile belongs to the printers it is made for, so a spool works with those only.
 
 The build plate is the one that is on the printer now. Slicing uses it by default, and a job for another
 plate does not print. Change it on the Printers page when you change the plate.
@@ -135,7 +148,7 @@ Everything lives in `data/`. Back up this folder.
 | `data/profiles/` | User profiles as a Git repository. `git log` shows every change and its reason |
 | `data/models/` | Uploaded STL files |
 | `data/documents/` | Uploaded PDF and Markdown files |
-| `data/slicer.db` | SQLite database with printers, spools, projects, jobs, calibrations, the login and the activity log. Keep it private |
+| `data/slicer.db` | SQLite database with printers and their passwords, spools, projects, jobs, calibrations, the login and the activity log. Keep it private |
 | `data/jobs/` | One folder per job, with its G-code |
 | `data/calibrations/` | One folder per calibration, with its photos |
 | `data/auth-secret` | Protects the login in the database. Keep it private |

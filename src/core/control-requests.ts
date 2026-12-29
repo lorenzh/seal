@@ -4,7 +4,7 @@ import {
   type Position,
   requireControl,
   requireReady,
-} from '../printer/creality.ts';
+} from '../printer/printer.ts';
 import type { Audit } from './audit.ts';
 import { fileTitle, type Printers } from './printers.ts';
 import type { Prints } from './prints.ts';
@@ -45,8 +45,8 @@ export class ControlRequests extends Requests<ControlRequest> {
     if ((action === 'move') !== (position !== undefined)) {
       throw new RequestError('Pass a position to move, and only then');
     }
-    if (position) checkPosition(position);
-    const status = await (await this.printers.get(printer)).connection.status();
+    if (position) checkPosition(position, await this.printers.moveRange(printer));
+    const status = await (await this.printers.get(printer)).device.status();
     if (action === 'move') {
       requireReady(status);
       const { x, y, z } = position as Position;

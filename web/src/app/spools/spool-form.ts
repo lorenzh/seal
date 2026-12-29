@@ -126,8 +126,8 @@ export class SpoolForm {
   protected readonly changed = computed(() => !sameValues(this.model(), this.saved()));
 
   private readonly profiles = httpResource<ProfileList>(() => {
-    const printer = this.slicer.printers()[0]?.profile;
-    return { url: '/api/profiles/filament', params: { ...(printer && { printer }) } };
+    const printer = this.slicer.printers().map(({ profile }) => profile);
+    return { url: '/api/profiles/filament', params: { printer } };
   });
   protected readonly profileNames = computed(() => {
     const names = this.profiles.hasValue()

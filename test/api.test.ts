@@ -4,15 +4,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { jobs, printers } from '../src/db/schema.ts';
-import type { SystemProfileIndex } from '../src/orca/system-profiles.ts';
+import type { MachineInfo, SystemProfileIndex } from '../src/orca/system-profiles.ts';
 import { Browser } from './browser.ts';
 import { connect, URL_BASE } from './client.ts';
 import { FakePrinter } from './fake-printer.ts';
 
-const entry = { formerNames: [], compatiblePrinters: [] };
+const entry = { vendor: 'Creality', formerNames: [], compatiblePrinters: [] };
+const KE: MachineInfo = {
+  vendor: 'Creality',
+  space: { x: [0, 220], y: [0, 220], height: 245 },
+};
 const INDEX: SystemProfileIndex = {
   profiles: [
-    { ...entry, kind: 'machine', name: 'KE' },
+    { ...entry, kind: 'machine', name: 'KE', ...KE },
     { ...entry, kind: 'process', name: 'Standard' },
     { ...entry, kind: 'filament', name: 'PLA 50% & more' },
   ],
@@ -20,6 +24,7 @@ const INDEX: SystemProfileIndex = {
 };
 const PRINTER = { name: 'My Ender', host: '192.0.2.1', profile: 'KE', plate: 'Cool Plate' };
 const OTHER = { ...PRINTER, name: 'Second', host: '192.0.2.2' };
+const SHOWN = { connection: 'creality', serial: null, hasSecret: false };
 const SPOOL = { name: 'White', filamentProfile: 'PLA 50% & more', remainingGrams: 500 };
 const job = (last: string, name: string) => ({
   id: `01a2b935-ce53-7357-8795-74b305ab589${last}`,
@@ -94,7 +99,10 @@ test('an agent changes the plate of one printer, but never sees or moves its add
     const { status } = await server.api(method, path, content);
     expect([method, path, status]).toEqual([method, path, 403]);
   }
-  expect(await printersNow(await ownerBrowser())).toEqual([{ ...PRINTER, ...change }, OTHER]);
+  expect(await printersNow(await ownerBrowser())).toEqual([
+    { ...PRINTER, ...SHOWN, ...change },
+    { ...OTHER, ...SHOWN },
+  ]);
   const { body } = await server.api('GET', '/printers');
   expect(body[0]).toMatchObject({ name: 'My Ender', online: true, status: { state: 'finished' } });
   expect(JSON.stringify(body)).not.toContain('192.0.2.1');
@@ -125,12 +133,12 @@ test('the owner adds, changes and removes a printer', async () => {
 
   expect((await owner.json('PATCH', path, { name: 'Office' })).status).toBe(200);
   expect((await owner.json('GET', '/api/printers/Office')).body).toEqual({
-    ...added,
+    ...{ ...added, ...SHOWN },
     name: 'Office',
   });
   expect((await owner.json('DELETE', '/api/printers/Office')).status).toBe(200);
   expect(await names()).toEqual(['My Ender', 'Second']);
-  expect(await printersNow(owner)).toEqual([PRINTER, OTHER]);
+  expect(await printersNow(owner)).toEqual([PRINTER, OTHER].map((p) => ({ ...p, ...SHOWN })));
   const { entries } = (await owner.json('GET', '/api/security/audit')).body;
   expect(entries.slice(0, 3).map((e: Record<string, string>) => [e.action, e.subject])).toEqual([
     ['printer-removed', 'Office'],
@@ -142,7 +150,10 @@ test('the owner adds, changes and removes a printer', async () => {
 test('tells whether the right kind of printer answers, without touching it', async () => {
   const owner = await ownerBrowser();
   const look = () => owner.json('POST', '/api/printers/test', { host: '192.0.2.3' });
-  expect(await look()).toMatchObject({ status: 200, body: { state: 'finished', camera: true } });
+  expect(await look()).toMatchObject({
+    status: 200,
+    body: { model: 'Ender-3 V3 KE', status: { state: 'finished', camera: true } },
+  });
   printer.model = 'K1';
   expect(await look()).toMatchObject({
     status: 502,

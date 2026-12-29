@@ -1,6 +1,8 @@
 import { RequestError } from './request-error.ts';
 
 const SAME_HEIGHT_MM = 0.001;
+/** Orca writes other comments for Bambu Lab printers. */
+const LAYER = /^;(?:LAYER_CHANGE\r?\n;Z:| CHANGE_LAYER\r?\n; Z_HEIGHT: )(.+)$/gm;
 
 /**
  * Has the printer wait when everything up to each height is printed. Orca could do that in its
@@ -13,7 +15,7 @@ export function addPauses(
   command: string,
 ): { gcode: string; pauses: number[] } {
   if (command.trim() === '') throw new RequestError('This printer profile has no pause command');
-  const layers = [...gcode.matchAll(/^;LAYER_CHANGE\r?\n;Z:(.+)$/gm)].map((found) => ({
+  const layers = [...gcode.matchAll(LAYER)].map((found) => ({
     start: found.index,
     z: Number(found[1]),
   }));

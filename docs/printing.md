@@ -1,5 +1,41 @@
 # Printing
 
+`src/printer/printer.ts` holds what is the same for all printers: when a print may start, what counts as
+started, and that a command only reaches the print that the owner saw. Every connection is a subclass that knows
+one protocol, and `src/printer/connections.ts` lists them.
+
+| Connection | Printers | Tested with | Move | Camera |
+| --- | --- | --- | --- | --- |
+| Creality | Ender-3 V3 KE with its own firmware | **Ender-3 V3 KE** | Yes | Yes |
+| Moonraker | Klipper with Mainsail or Fluidd | Nothing real yet | Yes | Yes, when it has a snapshot on the printer |
+| PrusaLink | MK4, MINI, XL, CORE One, MK3 with PrusaLink | Nothing real yet | No | No |
+| Bambu Lab | A1, A1 mini, A2L, P1P, P1S, P2S, X1, H2S | Nothing real yet | No | A1, A2L and P1 only |
+| Elegoo | Centauri Carbon, also with OpenCentauri | Nothing real yet | No | Yes |
+
+**Tested** means that someone uploaded, started, paused and resumed a print on the real printer. All others are
+written after documentation and the source of other programs, and run only against the simulated printers in
+`test/`. The form in the web interface says so. To add a printer to the list, try it, then add it to `testedWith`.
+
+### Try a connection on a real printer
+
+Stand next to it, with an empty plate and a small part. Keep a finger near its own stop button.
+
+1. "Test connection" finds the printer, and the card shows the right state and temperatures.
+2. Start a print. The card shows it within 30 seconds, and progress and time look right.
+3. Pause it, resume it, then stop it. After each one the card shows the new state.
+4. Start a print while another one runs. slicer has to refuse it.
+5. Where slicer can move the head: an agent asks for a small move at Z 50, and you confirm it.
+
+Then open an issue with the model, its firmware version and what happened.
+
+### Secrets
+
+The API key, password or access code is in `slicer.db`, unencrypted, because the server needs it for every
+request. Only the owner can set it. No answer of the API or the MCP tools contains it, not even for the owner. It
+is dropped when the owner changes the connection.
+
+## Creality
+
 `src/printer/creality.ts` talks to the stock firmware of the Ender-3 V3 KE. The interface has no
 documentation and no login. What we know comes from
 [Orca's source](https://github.com/SoftFever/OrcaSlicer/blob/main/src/slic3r/Utils/CrealityPrint.cpp),
@@ -37,7 +73,7 @@ a recording of our own printer.
   pictures instead and share them between all who watch.
 - Some numbers arrive as strings.
 
-## Pause and resume
+### Pause and resume
 
 Seen on the real printer on 2026-12-29, with TPU at 210 °C in layer 3:
 
@@ -50,13 +86,14 @@ Seen on the real printer on 2026-12-29, with TPU at 210 °C in layer 3:
   [The notes by destinal](https://github.com/destinal/scribbler/blob/main/docs/creality-lan-protocol.md) say
   that a KE hangs after that until it is switched off. slicer refuses it, and shows no buttons meanwhile.
 
-## Moving the head
+### Moving the head
 
 `move` takes a place in millimeters and sends absolute G-code in one command. The printer's own web page uses
 `setPosition`, which moves by a distance, so an old position would lead to the wrong place.
 
 - Only while the printer is ready. During a print or a pause it is refused.
-- X and Y from 0 to 220, Z from 5 to 240, see `MOVE_RANGE`. The lowest height keeps the nozzle off the plate.
+- Within the build space of the machine profile, with 5 mm less at the bottom and at the top. For the KE that is
+  X and Y from 0 to 220 and Z from 5 to 240. `list_printers` shows it as `moveRange`.
 - Up before it goes sideways, and down only after that.
 - When `autohome` does not show all three axes it homes first with `G28`. That goes down to the middle of the
   plate, so the page asks whether the plate is empty.
@@ -64,6 +101,47 @@ Seen on the real printer on 2026-12-29, with TPU at 210 °C in layer 3:
 
 **Try it on the real printer with the owner next to it before anyone relies on it.** Start with an empty plate and
 a small move at Z 50, and check that `deviceState` and `curPosition` change as expected.
+
+## Moonraker
+
+`src/printer/moonraker.ts` follows the [documentation](https://moonraker.readthedocs.io).
+
+- Moonraker answers a command when its macro is done, which can take minutes. slicer waits only a moment for a
+  refusal, and then looks at the state.
+- Layers show only when the G-code tells them to Klipper with `SET_PRINT_STATS_INFO`.
+- Pictures come only from a snapshot address on the printer itself. Its settings must not make this server read
+  other pages. The API key is not sent to the camera.
+- The connection has no encryption, like all of them except Bambu Lab. Keep the printers in your home network.
+
+## PrusaLink
+
+`src/printer/prusalink.ts` follows the
+[description](https://github.com/prusa3d/Prusa-Link-Web/blob/master/spec/openapi.yaml) and the firmware. It signs in
+as `maker` with a digest, so the password itself never travels. The file goes to the first storage that can be
+written, which is the USB drive on most printers. `ATTENTION` shows as a pause that needs someone at the display.
+
+## Bambu Lab
+
+`src/printer/bambu.ts` follows [OpenBambuAPI](https://github.com/Doridian/OpenBambuAPI) and
+[ha-bambulab](https://github.com/greghesp/ha-bambulab). It never uses their cloud.
+
+- The printer needs LAN Only Mode **and** Developer Mode. Without the second one it shows its state, but refuses
+  commands.
+- The certificate has to come from Bambu Lab (`bambu-ca.pem`) and carry the serial number. The access code goes
+  nowhere else.
+- One MQTT connection stays open, because a P1 or A1 gets slow when it often has to send its full state.
+- It prints a package (`.gcode.3mf`) and not bare G-code. Orca writes it, and slicer replaces the G-code in it when
+  the job has pauses.
+- **AMS:** it prints from the slot that is loaded, or from the only one with filament. With several filled slots and none
+  loaded it refuses, because slicer does not know which spool is where. AMS HT is not supported.
+- Printers with two nozzles, like the H2D, are refused.
+
+## Elegoo Centauri Carbon
+
+`src/printer/elegoo.ts` follows the
+[notes of OpenCentauri](https://github.com/OpenCentauri/OpenCentauri/blob/main/docs/software/api.md) and Orca's
+`ElegooLink.cpp`. The printer has no login. The Centauri Carbon 2 speaks something else and is refused, and so are
+the resin printers.
 
 ## Pauses in the G-code
 
@@ -80,6 +158,7 @@ It stays quiet about what the owner did in slicer and about a print that was sto
 The table `watched_prints` holds what was running at the last look, so a restart of the server loses nothing.
 A printer that does not answer says nothing about its print: the news comes when it is back.
 
+`test/connections.test.ts` runs the same rules against a simulated printer of every new kind.
 `test/fake-printer.ts` answers with the recorded state. Its upload, list and start behave as
 the real printer did, and so do pause and resume. Stop follows the code of the printer's web page, and moving
 is what we expect.

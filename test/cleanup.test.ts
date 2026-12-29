@@ -1,0 +1,190 @@
+import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { exists, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { actAs } from '../src/core/actor.ts';
+import { calibrations, jobs } from '../src/db/schema.ts';
+import { connect } from './client.ts';
+import { FakePrinter } from './fake-printer.ts';
+
+const PLATE = 'Textured PEI Plate' as const;
+const id = (last: number) => `01a2b935-ce53-7357-8795-74b305ab589${last}`;
+const job = (last: number, modelId: string) => ({
+  id: id(last),
+  status: 'done' as const,
+  createdAt: '2026-12-01T10:00:00.000Z',
+  profileCommit: 'abc',
+  modelName: 'part.stl',
+  request: { modelId, printer: 'KE', process: 'S', filament: 'PLA', plate: PLATE },
+  result: {
+    ...{ orcaVersion: '2.5.5', modelSha256: 'abc', layerHeight: 0.2, filamentMillimeters: 800 },
+    ...{ printSeconds: 448, filamentGrams: 2 },
+    nozzleTemperature: { firstLayer: 220, otherLayers: 210 },
+    bedTemperature: { firstLayer: 55, otherLayers: 55 },
+  },
+});
+const own = (kind: string, name: string, inherits: string) => ({
+  ...{ type: kind, name, inherits, from: 'User', version: '1.0.0.0' },
+});
+
+let dir: string;
+let printer: FakePrinter;
+let server: Awaited<ReturnType<typeof connect>>;
+const data = (...path: string[]) => join(dir, 'data', ...path);
+const git = (...args: string[]) => Bun.$`git -C ${data('profiles')} ${args}`.text();
+const asOwner = <T>(task: () => T) => actAs('owner', task);
+const removeJob = (last: number) => asOwner(() => server.core.cleanup.removeJob(id(last)));
+const removeProfile = (kind: 'machine' | 'process' | 'filament', name: string) =>
+  asOwner(() => server.core.cleanup.removeProfile(kind, name));
+const removed = () =>
+  server.core.audit
+    .list()
+    .entries.filter(({ action }) => action.endsWith('-removed'))
+    .map(({ action, subject }) => `${action} ${subject}`);
+
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'cleanup-test-'));
+  printer = new FakePrinter();
+  const system = (kind: string, name: string) => ({
+    ...{ kind, name, formerNames: [], compatiblePrinters: [] },
+  });
+  const index = {
+    profiles: [system('machine', 'KE'), system('process', 'S'), system('filament', 'PLA')],
+    settings: { machine: [], process: [], filament: [] },
+  };
+  await Bun.write(join(dir, 'orca/system-profiles.json'), JSON.stringify(index));
+  const ender = { name: 'Ender', host: '192.0.2.1', profile: 'My KE', plate: PLATE };
+  await Bun.write(data('printers.json'), JSON.stringify([ender]));
+  for (const profile of [
+    own('machine', 'My KE', 'KE'),
+    own('filament', 'My PLA', 'PLA'),
+    own('filament', 'My white PLA', 'My PLA'),
+    own('process', 'Fuzzy', 'S'),
+  ]) {
+    await Bun.write(
+      data('profiles', profile.type, `${profile.name}.json`),
+      JSON.stringify(profile),
+    );
+  }
+  server = await connect(join(dir, 'orca'), join(dir, 'data'), () => printer.connect());
+});
+afterEach(async () => {
+  printer.stop();
+  await rm(dir, { recursive: true, force: true });
+});
+
+test('deletes a job with its files, but a model only with its last job', async () => {
+  const [shared, single] = [await server.upload(), await server.upload()];
+  server.core.db
+    .insert(jobs)
+    .values([job(1, shared.id), job(2, shared.id), job(3, single.id)])
+    .run();
+  for (const last of [1, 2, 3]) await Bun.write(data('jobs', id(last), 'part.gcode'), 'G28\n');
+
+  await removeJob(1);
+  expect(await exists(data('jobs', id(1)))).toBe(false);
+  expect(await exists(data('models', shared.id))).toBe(true);
+  expect((await server.core.jobs.list()).map((entry) => entry.id)).toEqual([id(3), id(2)]);
+  expect(await exists(data('jobs', id(2), 'part.gcode'))).toBe(true);
+
+  await removeJob(2);
+  expect(await exists(data('models', shared.id))).toBe(false);
+  expect(await exists(data('models', single.id))).toBe(true);
+  expect(removed()).toEqual(['job-removed part.stl', 'job-removed part.stl']);
+  await expect(removeJob(2)).rejects.toThrow('There is no job');
+});
+
+test('keeps a job that is not finished or that an agent wants to print', async () => {
+  const { id: spoolId } = await server.call('save_spool', {
+    ...{ name: 'White', filamentProfile: 'PLA', remainingGrams: 500 },
+  });
+  const { result: _, ...unfinished } = { ...job(1, 'm'), status: 'running' as const };
+  server.core.db.insert(jobs).values(unfinished).run();
+  server.core.db.insert(jobs).values(job(2, 'm')).run();
+  await expect(removeJob(1)).rejects.toThrow('not finished');
+
+  await server.call('start_print', { jobId: id(2), printer: 'Ender', spoolId });
+  await expect(removeJob(2)).rejects.toThrow('Answer that first');
+  const removeSpool = () => asOwner(() => server.core.cleanup.removeSpool(spoolId));
+  await expect(removeSpool()).rejects.toThrow('Answer that first');
+
+  const [asked] = asOwner(() => server.core.printRequests.list());
+  asOwner(() => server.core.printRequests.refuse(asked?.id ?? ''));
+  await removeJob(2);
+  await removeSpool();
+  expect(await server.core.spools.list()).toEqual([]);
+  expect(removed()).toEqual(['spool-removed White', 'job-removed part.stl']);
+});
+
+test('a calibration goes with its job, the others stay', async () => {
+  const calibration = (last: number) => ({
+    ...{ id: id(last), createdAt: '2026-12-01T10:00:00.000Z', jobId: id(last) },
+    ...{ filament: 'My PLA', test: 'flow' as const, printer: 'Ender', process: 'S', before: 1 },
+    ...{ scale: { kind: 'samples' as const, samples: [] }, howToRead: '', photos: ['a.jpg'] },
+  });
+  server.core.db
+    .insert(jobs)
+    .values([job(1, 'a'), job(2, 'b')])
+    .run();
+  server.core.db
+    .insert(calibrations)
+    .values([calibration(1), calibration(2)])
+    .run();
+  for (const last of [1, 2]) await Bun.write(data('calibrations', id(last), 'a.jpg'), 'photo');
+
+  await expect(removeProfile('filament', 'My PLA')).rejects.toThrow('calibrations');
+  await removeJob(1);
+  expect((await server.core.calibrations.list()).map((entry) => entry.id)).toEqual([id(2)]);
+  expect(await exists(data('calibrations', id(1)))).toBe(false);
+  expect(await exists(data('calibrations', id(2), 'a.jpg'))).toBe(true);
+});
+
+test('deletes only a profile that nothing uses, and keeps its history', async () => {
+  const spool = { name: 'White', filamentProfile: 'My white PLA', remainingGrams: 500 };
+  const { id: spoolId } = await server.call('save_spool', spool);
+  const before = (await git('rev-parse', 'HEAD')).trim();
+  const refused = [
+    ['filament', 'My white PLA', 'The spool "White" uses'],
+    ['filament', 'My PLA', '"My white PLA" inherits'],
+    ['machine', 'My KE', 'The printer "Ender" uses'],
+    ['process', 'S', 'of your own'],
+    ['process', '../filament/My PLA', 'not a valid'],
+  ] as const;
+  for (const [kind, name, reason] of refused) {
+    await expect(removeProfile(kind, name)).rejects.toThrow(reason);
+  }
+  expect((await git('rev-parse', 'HEAD')).trim()).toBe(before);
+
+  await removeProfile('process', 'Fuzzy');
+  await asOwner(() => server.core.cleanup.removeSpool(spoolId));
+  await removeProfile('filament', 'My white PLA');
+  await removeProfile('filament', 'My PLA');
+  expect(await git('status', '--porcelain')).toBe('');
+  expect((await git('ls-files')).trim()).toBe('machine/My KE.json');
+  expect(JSON.parse(await git('show', `${before}:process/Fuzzy.json`))).toMatchObject({
+    name: 'Fuzzy',
+  });
+  expect((await server.core.profiles.list('process')).profiles.map(({ name }) => name)).toEqual([
+    'S',
+  ]);
+});
+
+test('no agent deletes or stops anything', async () => {
+  server.core.db.insert(jobs).values(job(1, 'm')).run();
+  const { id: spoolId } = await server.call('save_spool', {
+    ...{ name: 'White', filamentProfile: 'PLA', remainingGrams: 500 },
+  });
+  const refused: [string, string, object?][] = [
+    ['DELETE', `/jobs/${id(1)}`],
+    ['DELETE', `/spools/${spoolId}`],
+    ['DELETE', '/profiles/process/Fuzzy'],
+    ['POST', '/printers/Ender/control', { action: 'stop', file: 'part.gcode' }],
+  ];
+  for (const [method, path, content] of refused) {
+    const { status } = await server.api(method, path, content);
+    expect([path, status]).toEqual([path, 403]);
+  }
+  expect(await server.core.jobs.list()).toHaveLength(1);
+  expect(await server.core.spools.list()).toHaveLength(1);
+  expect(removed()).toEqual([]);
+});

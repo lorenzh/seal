@@ -19,6 +19,7 @@ import { Slicer, showError } from '../api/slicer';
 import type { ProfileList, Spool } from '../api/types';
 import { BackLink } from '../ui/back-link';
 import { day, grams, HEX_COLOR, modelTitle, shortName } from '../ui/format';
+import { RemoveButton } from '../ui/remove-button';
 
 const NEW = { name: '', filamentProfile: '', remainingGrams: 1000, color: '#d9dde8', note: '' };
 
@@ -34,6 +35,7 @@ const NEW = { name: '', filamentProfile: '', remainingGrams: 1000, color: '#d9dd
     HlmLabel,
     HlmNativeSelect,
     HlmNativeSelectOption,
+    RemoveButton,
   ],
   host: { class: 'flex min-h-0 flex-1 flex-col' },
   template: `
@@ -91,6 +93,14 @@ const NEW = { name: '', filamentProfile: '', remainingGrams: 1000, color: '#d9dd
         </button>
       </div>
     </form>
+    @if (spool(); as spool) {
+      <app-remove-button
+        class="px-3 pb-3 lg:px-4"
+        label="Delete spool"
+        [title]="'Delete ' + spool.name + ' and the list of its prints? The jobs stay.'"
+        [run]="remove"
+      />
+    }
   `,
 })
 export class SpoolForm {
@@ -137,6 +147,11 @@ export class SpoolForm {
       }))
       .reverse();
   });
+
+  protected readonly remove = async (): Promise<void> => {
+    await this.slicer.removeSpool(this.id() ?? '');
+    await this.router.navigate(['/spools']);
+  };
 
   protected async save(event: Event): Promise<void> {
     event.preventDefault();

@@ -123,7 +123,10 @@ Everything lives in `data/`. Back up this folder.
 
 To bring profiles from desktop Orca, copy the JSON files from `user/default/` in its configuration
 folder to `machine/`, `process/` and `filament/` in `data/profiles/`, then restart the server. It
-commits them. Nothing deletes old models and jobs yet.
+commits them.
+
+You delete jobs, spools and your own profiles on their pages in the web interface. Agents cannot. A job takes
+its G-code with it, and its model when no other job uses it. Deleted profiles stay in the Git history.
 
 Older versions kept the printers in `data/printers.json`. The server takes that file over when it starts, and
 renames it to `printers.json.imported`.

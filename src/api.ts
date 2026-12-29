@@ -96,6 +96,11 @@ const ROUTES: Route[] = [
     core.jobs.start(await body(request, sliceChoice)),
   ),
 
+  route('DELETE', '/jobs/:id', async ({ core, id }) => {
+    await core.cleanup.removeJob(id);
+    return {};
+  }),
+
   route('GET', '/spools', ({ core }) => core.spools.list()),
   route('POST', '/spools', async ({ core, request }) =>
     core.spools.add(await body(request, spoolDetails)),
@@ -103,6 +108,11 @@ const ROUTES: Route[] = [
   route('PATCH', '/spools/:id', async ({ core, id, request }) =>
     core.spools.change(id, await body(request, spoolDetails.partial())),
   ),
+
+  route('DELETE', '/spools/:id', async ({ core, id }) => {
+    await core.cleanup.removeSpool(id);
+    return {};
+  }),
 
   route('GET', '/profiles/:id', ({ core, id, query }) =>
     core.profiles.list(kind.parse(id), {
@@ -116,6 +126,10 @@ const ROUTES: Route[] = [
   route('PUT', '/profiles/:id/:name', async ({ core, id, name, request }) =>
     core.profiles.save({ ...(await body(request, profileChange)), kind: kind.parse(id), name }),
   ),
+  route('DELETE', '/profiles/:id/:name', async ({ core, id, name }) => {
+    await core.cleanup.removeProfile(kind.parse(id), name);
+    return {};
+  }),
   route('GET', '/profiles/:id/:name/history', ({ core, id, name }) =>
     core.profiles.history(kind.parse(id), name),
   ),

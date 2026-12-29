@@ -109,6 +109,29 @@ export class Jobs {
     return join(this.dir, id, job.modelName.replace(/\.stl$/i, '.gcode'));
   }
 
+  /** Deletes a job and its G-code. `Cleanup` knows what else belongs to it. */
+  async remove(id: string): Promise<Job> {
+    const job = await this.get(id);
+    if (job.status === 'queued' || job.status === 'running') {
+      throw new RequestError('This job is not finished yet. Wait for it first');
+    }
+    this.db.delete(jobs).where(eq(jobs.id, id)).run();
+    await rm(join(this.dir, id), { recursive: true, force: true });
+    return job;
+  }
+
+  /** The models of a deleted job that no other job was made from. */
+  unusedModels(removed: Job): string[] {
+    const used = new Set(
+      this.db
+        .select({ request: jobs.request })
+        .from(jobs)
+        .all()
+        .flatMap(({ request }) => modelIds(request)),
+    );
+    return modelIds(removed.request).filter((id) => !used.has(id));
+  }
+
   private async run(job: Job, modelFile: string): Promise<void> {
     this.store({ ...job, status: 'running' });
     const profilesDir = await mkdtemp(join(tmpdir(), 'profiles-'));
@@ -141,6 +164,10 @@ export class Jobs {
   private store(job: Job): void {
     this.db.insert(jobs).values(job).onConflictDoUpdate({ target: jobs.id, set: job }).run();
   }
+}
+
+function modelIds({ modelId }: JobRequest): string[] {
+  return [modelId];
 }
 
 /** The columns are wider than the type: the status decides which of them are filled. */

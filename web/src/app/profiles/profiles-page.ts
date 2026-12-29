@@ -92,7 +92,7 @@ const KINDS: { kind: ProfileKind; name: string }[] = [
       </div>
     </section>
     <section class="pane flex-1" [class.max-lg:hidden]="!open()">
-      <router-outlet (activate)="open.set(true)" (deactivate)="open.set(false)" />
+      <router-outlet (activate)="open.set(true)" (deactivate)="open.set(false); list.reload()" />
       @if (!open()) {
         <p class="m-auto text-muted-foreground">Choose a profile.</p>
       }

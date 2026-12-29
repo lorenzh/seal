@@ -19,6 +19,7 @@ import { Slicer, showError } from '../api/slicer';
 import type { Commit, Profile, ProfileKind, SettingValue } from '../api/types';
 import { BackLink } from '../ui/back-link';
 import { day, shortName } from '../ui/format';
+import { RemoveButton } from '../ui/remove-button';
 import { asText, asValue, editable, settingName, settingUnit } from './settings';
 
 /** The text of an edited setting, or null to go back to the inherited value. */
@@ -28,7 +29,7 @@ type Edits = Record<string, string | null>;
 @Component({
   selector: 'app-profile-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BackLink, HlmButton, HlmInput, HlmLabel, NgIcon, RouterLink],
+  imports: [BackLink, HlmButton, HlmInput, HlmLabel, NgIcon, RemoveButton, RouterLink],
   providers: [provideIcons({ lucideUndo2 })],
   host: { class: 'flex min-h-0 flex-1 flex-col' },
   template: `
@@ -126,6 +127,14 @@ type Edits = Record<string, string | null>;
                 }
               </ol>
             </section>
+          }
+          @if (profile.source === 'user') {
+            <app-remove-button
+              class="p-4 pt-0"
+              label="Delete profile"
+              [title]="'Delete ' + profile.name + '? Jobs that used it stay as they are.'"
+              [run]="remove"
+            />
           }
         </div>
       </div>
@@ -226,6 +235,11 @@ export class ProfileEditor {
     this.edits.set({});
     this.reason.set('');
   }
+
+  protected readonly remove = async (): Promise<void> => {
+    await this.slicer.removeProfile(this.kind(), this.name());
+    await this.router.navigate(['/profiles']);
+  };
 
   protected async save(event: Event): Promise<void> {
     event.preventDefault();

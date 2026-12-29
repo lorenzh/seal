@@ -16,9 +16,9 @@ import type {
   CalibrationRequest,
   Job,
   Plate,
+  PrintControl,
   Printer,
   PrinterDetails,
-  PrintControl,
   PrinterStatus,
   PrintPlan,
   PrintRequest,
@@ -99,6 +99,11 @@ export class Slicer {
     return this.change(this.http.post<Job>('/api/jobs', choice));
   }
 
+  /** Its G-code goes too, and its model when no other job uses it. */
+  removeJob(id: string): Promise<unknown> {
+    return this.change(this.http.delete(`/api/jobs/${id}`));
+  }
+
   changePlate(printer: string, plate: Plate): Promise<unknown> {
     return this.change(this.http.patch(`/api/printers/${encodeURIComponent(printer)}`, { plate }));
   }
@@ -132,6 +137,14 @@ export class Slicer {
 
   changeSpool(id: string, details: Partial<SpoolDetails>): Promise<Spool> {
     return this.change(this.http.patch<Spool>(`/api/spools/${id}`, details));
+  }
+
+  removeSpool(id: string): Promise<unknown> {
+    return this.change(this.http.delete(`/api/spools/${id}`));
+  }
+
+  removeProfile(kind: ProfileKind, name: string): Promise<unknown> {
+    return this.change(this.http.delete(`/api/profiles/${kind}/${encodeURIComponent(name)}`));
   }
 
   saveProfile(kind: ProfileKind, name: string, change: ProfileChange): Promise<Profile> {

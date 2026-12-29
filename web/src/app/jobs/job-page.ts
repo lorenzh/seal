@@ -23,6 +23,7 @@ import { Daylight } from '../sky/daylight';
 import { sortSpools } from '../spools/sorting';
 import { BackLink } from '../ui/back-link';
 import { clock, duration, grams, modelTitle, shortName, temperatures } from '../ui/format';
+import { RemoveButton } from '../ui/remove-button';
 import { PartViewer } from '../viewer/part-viewer';
 import { PrintDialog, type PrintDialogContext } from './print-dialog';
 
@@ -42,6 +43,7 @@ const DEFAULT_PROCESS = /^0\.20mm Standard/;
     HlmToggleGroupItem,
     NgIcon,
     PartViewer,
+    RemoveButton,
     RouterLink,
   ],
   providers: [provideIcons({ lucideDownload })],
@@ -184,6 +186,15 @@ const DEFAULT_PROCESS = /^0\.20mm Standard/;
                 <dd class="font-mono text-sm">{{ job.profileCommit.slice(0, 7) }}</dd>
               </dl>
             }
+          }
+
+          @if (job() && !waiting()) {
+            <app-remove-button
+              class="px-4 pb-4"
+              label="Delete job"
+              [title]="removal()"
+              [run]="remove"
+            />
           }
 
           <div class="sticky bottom-0 mt-auto grid gap-2 border-t bg-background p-3 lg:p-4">
@@ -372,6 +383,18 @@ export class JobPage {
       this.busy.set(false);
     }
   }
+
+  protected readonly removal = computed(() => {
+    const more = this.job()?.setup
+      ? ' Its calibration and photos go too. The value in the profile stays.'
+      : '';
+    return `Delete ${this.title()} and its G-code? This cannot be undone.${more}`;
+  });
+
+  protected readonly remove = async (): Promise<void> => {
+    await this.slicer.removeJob(this.job()?.id ?? '');
+    await this.router.navigate(['/jobs']);
+  };
 
   protected print(): void {
     const [job, printer, spool] = [this.done(), this.printer(), this.spool()];

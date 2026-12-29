@@ -68,6 +68,8 @@ Example: a new `duplicate_profile` tool gets its rule and test in `src/core/`, a
 - Record the Orca version and profile commit with every job.
 - Never start a print without the user's explicit yes for that job. Tests use `test/fake-printer.ts`.
 - Agents only ask for prints. Every new way to start the printer needs `requireOwner` in the core.
+- Only the owner deletes, and controls a running print. What belongs together goes together:
+  `src/core/cleanup.ts` decides.
 - Every new route is private unless it is a page of the web interface. `PRIVATE` in `src/http.ts` decides.
 - Write every change by a person or agent to the activity log, with `Audit` in the core.
 - Never edit a migration that was deployed. Add a new one.

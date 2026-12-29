@@ -18,13 +18,16 @@ const DONE: Record<string, string> = {
   'print-paused': 'paused a print',
   'print-resumed': 'resumed a print',
   'print-stopped': 'stopped a print',
+  'job-removed': 'deleted a job',
   'printer-added': 'added a printer',
   'printer-changed': 'changed a printer',
   'printer-removed': 'removed a printer',
   'plate-changed': 'changed the build plate',
   'profile-saved': 'saved a profile',
+  'profile-removed': 'deleted a profile',
   'spool-added': 'added a spool',
   'spool-changed': 'changed a spool',
+  'spool-removed': 'deleted a spool',
 };
 
 export function actionText({ agent, action, times }: LogEntry): string {

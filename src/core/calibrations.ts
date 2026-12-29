@@ -108,6 +108,16 @@ export class Calibrations {
     return withoutNulls(row);
   }
 
+  /** Deletes the calibration that a job was made for, with its photos. Most jobs have none. */
+  async removeOfJob(jobId: string): Promise<void> {
+    const removed = this.db
+      .delete(calibrations)
+      .where(eq(calibrations.jobId, jobId))
+      .returning({ id: calibrations.id })
+      .all();
+    for (const { id } of removed) await rm(join(this.dir, id), { recursive: true, force: true });
+  }
+
   async addPhoto(id: string, photo: Uint8Array<ArrayBuffer>): Promise<Calibration> {
     const isJpeg = photo[0] === 0xff && photo[1] === 0xd8 && photo[2] === 0xff;
     if (!isJpeg) throw new RequestError('Send the photo as JPEG');

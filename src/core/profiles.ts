@@ -110,6 +110,30 @@ export class Profiles {
     return this.exclusively(() => this.write(change));
   }
 
+  /** Deletes a user profile that no other one inherits. The commit before still has it. */
+  remove(kind: ProfileKind, name: string): Promise<void> {
+    return this.exclusively(async () => {
+      if (!(await this.isUserProfile(kind, name))) {
+        throw new RequestError(`There is no ${kind} profile "${name}" of your own`);
+      }
+      for (const other of await this.userProfileNames(kind)) {
+        if ((await this.readFile(kind, other)).inherits === name) {
+          throw new RequestError(`"${other}" inherits this profile`);
+        }
+      }
+      const path = relativePath(kind, name);
+      const file = join(this.repository.path, path);
+      const text = await Bun.file(file).text();
+      await rm(file);
+      try {
+        await this.repository.commitFile(path, `Delete ${name}\n\nProfile: ${kind}/${name}`);
+      } catch (error) {
+        await Bun.write(file, text);
+        throw error;
+      }
+    });
+  }
+
   /** Checks that the profiles exist and fit together, and returns the commit they come from. */
   prepareSlice(choice: ProfileChoice): Promise<string> {
     return this.exclusively(async () => {

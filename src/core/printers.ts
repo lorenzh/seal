@@ -170,6 +170,11 @@ export class Printers {
     this.audit.add('printer-removed', name);
   }
 
+  /** The name of a printer that a machine profile describes. */
+  withProfile(profile: string): string | undefined {
+    return this.configs().find((printer) => printer.profile === profile)?.name;
+  }
+
   /** The plate on the printer with this machine profile, if all such printers have the same one. */
   async plateFor(profile: string): Promise<Plate | undefined> {
     const plates = new Set(

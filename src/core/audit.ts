@@ -22,13 +22,16 @@ export type AuditAction =
   | 'print-paused'
   | 'print-resumed'
   | 'print-stopped'
+  | 'job-removed'
   | 'printer-added'
   | 'printer-changed'
   | 'printer-removed'
   | 'plate-changed'
   | 'profile-saved'
+  | 'profile-removed'
   | 'spool-added'
-  | 'spool-changed';
+  | 'spool-changed'
+  | 'spool-removed';
 
 const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 const PAGE = 50;

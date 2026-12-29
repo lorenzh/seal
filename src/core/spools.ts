@@ -71,6 +71,12 @@ export class Spools {
     return spool;
   }
 
+  async remove(id: string): Promise<Spool> {
+    const spool = await this.get(id);
+    this.db.delete(spools).where(eq(spools.id, id)).run();
+    return spool;
+  }
+
   /** Records a started print and subtracts what it uses. */
   async subtract(id: string, jobId: string, grams: number): Promise<Spool> {
     this.db.transaction((tx) => {

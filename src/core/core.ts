@@ -4,6 +4,7 @@ import { SystemProfiles } from '../orca/system-profiles.ts';
 import { CrealityPrinter, type Printer } from '../printer/creality.ts';
 import { Audit } from './audit.ts';
 import { Calibrations } from './calibrations.ts';
+import { Cleanup } from './cleanup.ts';
 import { GitRepository } from './git.ts';
 import { Jobs } from './jobs.ts';
 import { Models } from './models.ts';
@@ -27,6 +28,7 @@ export type Core = {
   printRequests: PrintRequests;
   printWatch: PrintWatch;
   calibrations: Calibrations;
+  cleanup: Cleanup;
 };
 
 export async function openCore(
@@ -66,6 +68,10 @@ export async function openCore(
     printers,
     profiles,
   );
+  const cleanup = new Cleanup(
+    { jobs, models, calibrations, spools, profiles, printers, printRequests },
+    audit,
+  );
   return {
     db,
     audit,
@@ -78,5 +84,6 @@ export async function openCore(
     printRequests,
     printWatch,
     calibrations,
+    cleanup,
   };
 }

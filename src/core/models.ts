@@ -45,6 +45,12 @@ export class Models {
     return join(this.dir, id, files[0]);
   }
 
+  async remove(id: string): Promise<void> {
+    if (!ID.test(id)) return;
+    this.previews.delete(id);
+    await rm(join(this.dir, id), { recursive: true, force: true });
+  }
+
   /** A small PNG of the model in shades of grey. A model never changes, so it is drawn once. */
   preview(id: string): Promise<Uint8Array<ArrayBuffer>> {
     const known = this.previews.get(id);

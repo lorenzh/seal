@@ -237,6 +237,22 @@ test('a request ends when refused, too old, or when the agent is removed', async
   expect(starts()).toBe(0);
 });
 
+test('notifies when a print is finished, and opens the printer', async () => {
+  await owner.json('POST', '/api/security/devices', { device: DEVICE, isNew: true });
+  sent = [];
+  const see = async (status: object) => {
+    printer.status = { ...printer.status, ...status };
+    later(6_000);
+    await server.core.printWatch.look();
+  };
+  await see({ state: 1, deviceState: 1, printFileName: '/x/part-05ab5897.gcode' });
+  expect(sent).toEqual([]);
+  await see({ state: 2, deviceState: 0 });
+  expect(sent).toMatchObject([
+    { endpoint: DEVICE.endpoint, notice: { title: 'part is finished', path: '/printer' } },
+  ]);
+});
+
 test('notifies every device once per request', async () => {
   const add = (device: object, isNew = false) =>
     owner.json('POST', '/api/security/devices', { device, isNew });

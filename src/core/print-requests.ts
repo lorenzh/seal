@@ -138,6 +138,14 @@ export class PrintRequests {
     this.settle(asked, 'refused');
   }
 
+  /** Whether a print that is not answered yet, or starts right now, fits. */
+  isOpen(fits: (asked: AskedPrint) => boolean): boolean {
+    this.expire();
+    return [...this.requests.values()].some(
+      ({ asked }) => (asked.state === 'waiting' || asked.state === 'starting') && fits(asked),
+    );
+  }
+
   /** Forgets what an agent asked for when it loses access. */
   withdraw(agentId: string): void {
     for (const [id, { agentId: from, asked }] of this.requests) {

@@ -54,13 +54,7 @@ export function createFetchHandler(
 
   /** Everything that only the owner and the agents may see. */
   const answerPrivate = async (request: Request): Promise<Response> => {
-    const { pathname, searchParams } = new URL(request.url);
-    if (pathname === '/models' && request.method === 'POST') {
-      const body = new Response(request.body);
-      return Response.json(await core.models.add(searchParams.get('name') ?? '', body), {
-        status: 201,
-      });
-    }
+    const { pathname } = new URL(request.url);
     const modelId = /^\/models\/([^/]+)$/.exec(pathname)?.[1];
     if (modelId && request.method === 'GET') {
       return new Response(Bun.file(await core.models.file(modelId)), {

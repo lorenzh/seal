@@ -12,6 +12,14 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'files',
+    title: 'Files · slicer',
+    loadComponent: () => import('./files/files-page').then((m) => m.FilesPage),
+    children: [
+      { path: ':id', loadComponent: () => import('./files/file-page').then((m) => m.FilePage) },
+    ],
+  },
+  {
     path: 'printer',
     title: 'Printer · slicer',
     loadComponent: () => import('./printer/printer-page').then((m) => m.PrinterPage),

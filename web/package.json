@@ -26,6 +26,8 @@
     "@spartan-ng/brain": "1.11.3",
     "class-variance-authority": "^0.7.0",
     "cn": "^0.5.2",
+    "marked": "18.4.5",
+    "pdfjs-dist": "6.5.438",
     "rxjs": "~7.8.0",
     "three": "0.188.0",
     "tslib": "^2.3.0",

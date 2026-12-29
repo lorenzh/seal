@@ -15,7 +15,10 @@ import type {
   AskedPrints,
   Calibration,
   CalibrationRequest,
+  Folder,
   Job,
+  Library,
+  LibraryFile,
   Plate,
   PrintControl,
   Printer,
@@ -44,6 +47,8 @@ export class Slicer {
   private readonly jobsResource = httpResource<Job[]>(() => '/api/jobs');
   private readonly spoolsResource = httpResource<Spool[]>(() => '/api/spools');
 
+  private readonly libraryResource = httpResource<Library>(() => '/api/files');
+
   private readonly askedResource = httpResource<AskedPrints>(() => '/api/security/prints');
 
   private readonly controlsResource = httpResource<AskedControls>(() => '/api/security/controls');
@@ -51,6 +56,8 @@ export class Slicer {
   readonly printers = lastValue(this.printersResource, []);
   readonly jobs = lastValue(this.jobsResource, []);
   readonly spools = lastValue(this.spoolsResource, []);
+  /** Models and documents, and the projects and groups they are in. */
+  readonly library = lastValue(this.libraryResource, { folders: [], files: [] });
   /** Prints that agents ask for. */
   readonly askedPrints = lastValue(this.askedResource, { requests: [], prove: [] });
   readonly waitingPrints = computed(() =>
@@ -77,6 +84,7 @@ export class Slicer {
       if (all) {
         this.printersResource.reload();
         this.spoolsResource.reload();
+        this.libraryResource.reload();
         this.askedResource.reload();
         this.controlsResource.reload();
       }
@@ -93,23 +101,47 @@ export class Slicer {
     this.printersResource.reload();
     this.jobsResource.reload();
     this.spoolsResource.reload();
+    this.libraryResource.reload();
     this.askedResource.reload();
     this.controlsResource.reload();
   }
 
-  upload(file: File): Promise<{ id: string; name: string }> {
-    return this.change(
-      this.http.post<{ id: string; name: string }>('/models', file, {
-        params: { name: file.name },
-      }),
-    );
+  /** Adds an STL, PDF or Markdown file to the library, to a project or group when there is one. */
+  upload(file: File, folder: string | null = null): Promise<LibraryFile> {
+    const params = { name: file.name, folder: folder ?? '' };
+    return this.change(this.http.post<LibraryFile>('/api/files', file, { params }));
+  }
+
+  changeFile(
+    id: string,
+    change: Partial<Pick<LibraryFile, 'name' | 'folderId'>>,
+  ): Promise<LibraryFile> {
+    return this.change(this.http.patch<LibraryFile>(`/api/files/${id}`, change));
+  }
+
+  /** Jobs that were made from it stay. */
+  removeFile(id: string): Promise<unknown> {
+    return this.change(this.http.delete(`/api/files/${id}`));
+  }
+
+  addFolder(name: string, parentId: string | null): Promise<Folder> {
+    return this.change(this.http.post<Folder>('/api/folders', { name, parentId }));
+  }
+
+  changeFolder(id: string, name: string, parentId: string | null): Promise<Folder> {
+    return this.change(this.http.patch<Folder>(`/api/folders/${id}`, { name, parentId }));
+  }
+
+  /** Everything in it goes too. */
+  removeFolder(id: string): Promise<unknown> {
+    return this.change(this.http.delete(`/api/folders/${id}`));
   }
 
   slice(choice: SliceChoice): Promise<Job> {
     return this.change(this.http.post<Job>('/api/jobs', choice));
   }
 
-  /** Its G-code goes too, and its model when no other job uses it. */
+  /** Its G-code goes too, and its model when it is not in the library any more. */
   removeJob(id: string): Promise<unknown> {
     return this.change(this.http.delete(`/api/jobs/${id}`));
   }

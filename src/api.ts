@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CALIBRATION_TESTS } from './core/calibration-tests.ts';
 import type { Core } from './core/core.ts';
+import { isMarkdown } from './core/library.ts';
 import { RequestError } from './core/request-error.ts';
 import { PLATES } from './orca/plates.ts';
 import { CONTROLS } from './printer/creality.ts';
@@ -43,6 +44,9 @@ const calibrationRequest = z.strictObject({
   printer: z.string(),
   process: z.string(),
 });
+
+const folderChange = z.strictObject({ name: z.string(), parentId: z.string().nullable() });
+const fileChange = z.strictObject({ name: z.string(), folderId: z.string().nullable() });
 
 type Call = { core: Core; id: string; name: string; query: URLSearchParams; request: Request };
 type Route = [method: string, pattern: URLPattern, handle: (call: Call) => unknown];
@@ -92,6 +96,47 @@ const ROUTES: Route[] = [
 
   route('DELETE', '/jobs/:id', async ({ core, id }) => {
     await core.cleanup.removeJob(id);
+    return {};
+  }),
+
+  route('GET', '/files', ({ core }) => core.library.list()),
+  // The body is the file itself. Agents send it with the command from get_upload_command.
+  route('POST', '/files', async ({ core, query, request }) => {
+    const { body } = request;
+    const [name, folder] = [query.get('name') ?? '', query.get('folder') || null];
+    return Response.json(await core.library.add(name, new Response(body), folder), { status: 201 });
+  }),
+  route('PATCH', '/files/:id', async ({ core, id, request }) => {
+    const { name, folderId } = await body(request, fileChange.partial());
+    if (folderId !== undefined) core.library.move([id], folderId);
+    return name === undefined ? core.library.get(id) : core.library.rename(id, name);
+  }),
+  route('DELETE', '/files/:id', async ({ core, id }) => {
+    await core.cleanup.removeFile(id);
+    return {};
+  }),
+  route('GET', '/files/:id/content', async ({ core, id }) => {
+    const { name } = core.library.get(id);
+    return new Response(Bun.file(await core.library.path(id)), {
+      headers: {
+        'Content-Type': contentType(name),
+        // A file of someone else must never open as a page of this server. The app shows it itself.
+        'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
+        'Content-Security-Policy': "sandbox; default-src 'none'",
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  }),
+
+  route('POST', '/folders', async ({ core, request }) => {
+    const { name, parentId } = await body(request, folderChange.partial({ parentId: true }));
+    return core.library.addFolder(name, parentId);
+  }),
+  route('PATCH', '/folders/:id', async ({ core, id, request }) =>
+    core.library.changeFolder(id, await body(request, folderChange.partial())),
+  ),
+  route('DELETE', '/folders/:id', async ({ core, id }) => {
+    await core.cleanup.removeFolder(id);
     return {};
   }),
 
@@ -184,6 +229,11 @@ export async function answerApi(core: Core, request: Request): Promise<Response 
     }
   }
   return undefined;
+}
+
+function contentType(name: string): string {
+  if (isMarkdown(name)) return 'text/markdown; charset=utf-8';
+  return /\.pdf$/i.test(name) ? 'application/pdf' : 'model/stl';
 }
 
 function decode(part = ''): string {

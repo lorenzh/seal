@@ -1,7 +1,8 @@
 import { requireOwner } from './actor.ts';
 import type { Audit } from './audit.ts';
 import type { Calibrations } from './calibrations.ts';
-import type { Jobs } from './jobs.ts';
+import { type Jobs, modelIds } from './jobs.ts';
+import type { Documents, Library, LibraryFile } from './library.ts';
 import type { Models } from './models.ts';
 import type { PrintRequests } from './print-requests.ts';
 import type { Printers } from './printers.ts';
@@ -12,6 +13,8 @@ import type { Spools } from './spools.ts';
 type Parts = {
   jobs: Jobs;
   models: Models;
+  documents: Documents;
+  library: Library;
   calibrations: Calibrations;
   spools: Spools;
   profiles: Profiles;
@@ -27,17 +30,35 @@ export class Cleanup {
   ) {}
 
   /**
-   * Deletes a job with its G-code, and its models when no other job uses them. A calibration is nothing
-   * without its job, so it goes too. The value it found stays in the profile.
+   * Deletes a job with its G-code. Its models stay in the library. Only one that is not there goes too, when
+   * no other job uses it. A calibration is nothing without its job, so it goes too. The value it found stays
+   * in the profile.
    */
   async removeJob(id: string): Promise<void> {
     requireOwner();
-    const { jobs, models, calibrations } = this.parts;
+    const { jobs, calibrations } = this.parts;
     this.checkNotAsked((asked) => asked.jobId === id);
     const job = await jobs.remove(id);
     this.audit.add('job-removed', job.modelName);
     await calibrations.removeOfJob(id);
-    for (const modelId of jobs.unusedModels(job)) await models.remove(modelId);
+    await this.removeModels(modelIds(job.request));
+  }
+
+  /** Deletes a model or a document. Jobs that were made from the model stay, and so does their copy of it. */
+  async removeFile(id: string): Promise<void> {
+    requireOwner();
+    const file = this.parts.library.remove(id);
+    this.audit.add('file-removed', file.name);
+    await this.removeContent([file]);
+  }
+
+  /** Deletes a project or group with everything in it. */
+  async removeFolder(id: string): Promise<void> {
+    requireOwner();
+    const { path, files } = this.parts.library.removeFolder(id);
+    this.audit.add('folder-removed', path);
+    for (const { name } of files) this.audit.add('file-removed', name);
+    await this.removeContent(files);
   }
 
   async removeSpool(id: string): Promise<void> {
@@ -62,6 +83,22 @@ export class Cleanup {
     if (printer) throw new RequestError(`The printer "${printer}" uses this profile`);
     await profiles.remove(kind, name);
     this.audit.add('profile-removed', name);
+  }
+
+  private async removeContent(files: LibraryFile[]): Promise<void> {
+    const of = (kind: LibraryFile['kind']) =>
+      files.filter((file) => file.kind === kind).map(({ id }) => id);
+    for (const id of of('document')) await this.parts.documents.remove(id);
+    await this.removeModels(of('model'));
+  }
+
+  /** Only those that nothing needs any more, neither the library nor a job. */
+  private async removeModels(ids: string[]): Promise<void> {
+    const { jobs, library, models } = this.parts;
+    const used = jobs.usedModels();
+    for (const id of ids) {
+      if (!used.has(id) && !library.has(id)) await models.remove(id);
+    }
   }
 
   private checkNotAsked(uses: Parameters<PrintRequests['isOpen']>[0]): void {

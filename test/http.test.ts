@@ -35,22 +35,28 @@ test('offers all tools', async () => {
     'get_calibration',
     'get_camera_photo',
     'get_control_request',
+    'get_file',
     'get_job',
     'get_print_request',
     'get_profile',
     'get_upload_command',
     'list_calibrations',
+    'list_files',
     'list_jobs',
     'list_printers',
     'list_profiles',
     'list_spools',
+    'move_files',
     'read_guide',
+    'rename_file',
+    'save_folder',
     'save_profile',
     'save_spool',
     'slice',
     'start_calibration',
     'start_print',
     'suggest_calibration',
+    'write_document',
   ]);
 });
 
@@ -73,13 +79,15 @@ test('offers the guides as skills and as a tool', async () => {
     });
     expect(content).toEqual([{ type: 'text', text: body.trimStart() }]);
     // A renamed tool must not leave a guide behind that sends agents to nowhere.
-    const named = body.matchAll(/`((?:accept|get|list|read|save|slice|start|suggest)_\w+)`/g);
+    const named = body.matchAll(
+      /`((?:accept|control|get|list|move|read|rename|save|slice|start|suggest|write)_\w+)`/g,
+    );
     for (const [, tool = ''] of named) expect(tools).toContain(tool);
   }
 });
 
 test('refuses other hosts and websites on every route', async () => {
-  for (const path of ['/mcp', '/models?name=a.stl']) {
+  for (const path of ['/mcp', '/api/files?name=a.stl']) {
     const init = { method: 'POST', body: 'x' };
     const host = await server.request(path, { ...init, headers: { Host: 'evil.example' } });
     const origin = await server.request(path, {
@@ -93,7 +101,7 @@ test('refuses other hosts and websites on every route', async () => {
 
 test('refuses uploads that are not a named, non-empty STL', async () => {
   const upload = (name: string, body: string) =>
-    server.request(`/models?name=${encodeURIComponent(name)}`, { method: 'POST', body });
+    server.request(`/api/files?name=${encodeURIComponent(name)}`, { method: 'POST', body });
   expect((await upload('part.3mf', 'x')).status).toBe(400);
   expect((await upload('.stl', 'x')).status).toBe(400);
   expect((await upload('part.stl', '')).status).toBe(400);

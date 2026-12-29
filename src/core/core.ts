@@ -8,6 +8,7 @@ import { Cleanup } from './cleanup.ts';
 import { ControlRequests } from './control-requests.ts';
 import { GitRepository } from './git.ts';
 import { Jobs } from './jobs.ts';
+import { Documents, Library } from './library.ts';
 import { Models } from './models.ts';
 import { PrintRequests } from './print-requests.ts';
 import { PrintWatch } from './print-watch.ts';
@@ -21,6 +22,7 @@ export type Core = {
   db: Db;
   audit: Audit;
   models: Models;
+  library: Library;
   profiles: Profiles;
   jobs: Jobs;
   printers: Printers;
@@ -45,6 +47,8 @@ export async function openCore(
   await repository.open();
 
   const models = new Models(join(dataDir, 'models'));
+  const documents = new Documents(join(dataDir, 'documents'));
+  const library = new Library(db, models, documents, audit);
   const profiles = new Profiles(orcaHome, repository, system, audit);
   const printers = new Printers(db, profiles, openPrinter, audit);
   const spools = new Spools(db, profiles, audit);
@@ -53,6 +57,7 @@ export async function openCore(
     join(dataDir, 'jobs'),
     orcaHome,
     models,
+    library,
     profiles,
     repository,
     printers,
@@ -72,13 +77,14 @@ export async function openCore(
     profiles,
   );
   const cleanup = new Cleanup(
-    { jobs, models, calibrations, spools, profiles, printers, printRequests },
+    { jobs, models, documents, library, calibrations, spools, profiles, printers, printRequests },
     audit,
   );
   return {
     db,
     audit,
     models,
+    library,
     profiles,
     jobs,
     printers,

@@ -1,5 +1,5 @@
 import type { Rotation } from '../api/types';
-import { isPlain, plainObject, quarterTurn, sameObjects } from './plate';
+import { isPlain, objectsOf, plainObject, quarterTurn, sameObjects } from './plate';
 
 const NONE = { x: 0, y: 0, z: 0 };
 /** Turns a point the way the server does. */
@@ -53,4 +53,12 @@ it('knows one untouched model from everything else', () => {
     expect(isPlain(other)).toBe(false);
   }
   expect(sameObjects([part, plainObject('n', '')], [plainObject('n', ''), part])).toBe(false);
+});
+
+it('reads the models of a new job from its address', () => {
+  expect(objectsOf('a,b', 'x.stl,y.stl')).toEqual([
+    plainObject('a', 'x.stl'),
+    plainObject('b', 'y.stl'),
+  ]);
+  expect(objectsOf('a', undefined)).toEqual([plainObject('a', '')]);
 });

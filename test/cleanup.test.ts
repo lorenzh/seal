@@ -34,6 +34,7 @@ const data = (...path: string[]) => join(dir, 'data', ...path);
 const git = (...args: string[]) => Bun.$`git -C ${data('profiles')} ${args}`.text();
 const asOwner = <T>(task: () => T) => actAs('owner', task);
 const removeJob = (last: number) => asOwner(() => server.core.cleanup.removeJob(id(last)));
+const removeFile = (fileId: string) => asOwner(() => server.core.cleanup.removeFile(fileId));
 const removeProfile = (kind: 'machine' | 'process' | 'filament', name: string) =>
   asOwner(() => server.core.cleanup.removeProfile(kind, name));
 const removed = () =>
@@ -73,7 +74,7 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-test('deletes a job with its files, but a model only with its last job', async () => {
+test('deletes a job with its G-code, and a model once neither the library nor a job needs it', async () => {
   const [shared, single] = [await server.upload(), await server.upload()];
   server.core.db
     .insert(jobs)
@@ -81,6 +82,7 @@ test('deletes a job with its files, but a model only with its last job', async (
     .run();
   for (const last of [1, 2, 3]) await Bun.write(data('jobs', id(last), 'part.gcode'), 'G28\n');
 
+  await removeFile(shared.id);
   await removeJob(1);
   expect(await exists(data('jobs', id(1)))).toBe(false);
   expect(await exists(data('models', shared.id))).toBe(true);
@@ -89,8 +91,15 @@ test('deletes a job with its files, but a model only with its last job', async (
 
   await removeJob(2);
   expect(await exists(data('models', shared.id))).toBe(false);
+  await removeJob(3);
   expect(await exists(data('models', single.id))).toBe(true);
-  expect(removed()).toEqual(['job-removed part.stl', 'job-removed part.stl']);
+  await removeFile(single.id);
+  expect(await exists(data('models', single.id))).toBe(false);
+  expect(removed()).toEqual([
+    'file-removed bracket.stl',
+    ...Array(3).fill('job-removed part.stl'),
+    'file-removed bracket.stl',
+  ]);
   await expect(removeJob(2)).rejects.toThrow('There is no job');
 });
 
@@ -127,6 +136,7 @@ test('a model stays while it is part of another plate', async () => {
     .values([{ ...together, request }, job(2, second.id)])
     .run();
 
+  for (const { id } of [first, second]) await removeFile(id);
   await removeJob(2);
   expect(await exists(data('models', second.id))).toBe(true);
   await removeJob(1);

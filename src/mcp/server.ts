@@ -5,6 +5,7 @@ import { CALIBRATION_TESTS } from '../core/calibration-tests.ts';
 import type { Core } from '../core/core.ts';
 import { listJobs } from '../core/job-list.ts';
 import type { Job } from '../core/jobs.ts';
+import { isMarkdown } from '../core/library.ts';
 import { RequestError } from '../core/request-error.ts';
 import type { Asked } from '../core/requests.ts';
 import { OrcaError } from '../orca/cli.ts';
@@ -30,7 +31,7 @@ export function createMcpServer(core: Core, link: MakeLink, pages: string): McpS
       instructions: `The user's own 3D printing server: slices STL files with OrcaSlicer, and knows their printers, filament spools and profiles.
 
 Use it when the user wants to 3D print or slice something, asks how a print is going or what filament is
-left, or wants to change or calibrate print settings. It does not make or edit models: bring a finished STL
+left, wants to change or calibrate print settings, or wants to sort their models and documents. It does not make or edit models: bring a finished STL
 file, in millimeters.
 
 The steps below are the short form. Before you calibrate, judge a photo of a test print, print a model or add
@@ -40,6 +41,10 @@ Before slicing: list_printers gives the machine profile, build plate and state, 
 that is there and its profile. Do not guess profile names, and ask the user when several spools fit.
 To slice: call get_upload_command and run it, which returns the model id. Call slice, then get_job. Tell the
 user the print time and the filament use.
+The models and documents of the user are in projects and groups: list_files shows them, and a model there
+slices without another upload. Upload into the project where it belongs. A project can hold documents with
+instructions, for example how to print or assemble its parts. Read those with get_file before you slice for it.
+Sort files with save_folder, move_files and rename_file. Only the user deletes, on the Files page.
 To turn, scale or copy models or print several together, pass them to slice as objects.
 For other infill, support, speed or a pause in one print, pass settings, speed and pauses to slice. The
 profile stays as it is.
@@ -118,18 +123,23 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     'get_upload_command',
     {
       description:
-        'Returns the curl command that uploads an STL file, or a photo when you pass a calibration. It needs no login and works for one hour. Put your file after the @.',
+        'Returns the curl command that uploads an STL, PDF or Markdown file to the library of the user, or a photo when you pass a calibration. It needs no login and works for one hour. Put your file after the @. The answer of an STL has the id that slice needs. Look with list_files first whether the model is there already.',
       inputSchema: z.object({
-        name: z.string().optional().describe('File name of the model, like bracket.stl'),
+        name: z.string().optional().describe('File name like bracket.stl or assembly.pdf'),
+        folderId: z
+          .string()
+          .optional()
+          .describe('Project or group from list_files. Leave it out for no project'),
         calibrationId: z.string().optional().describe('Upload a JPEG photo to this calibration'),
       }),
       annotations: { readOnlyHint: true },
     },
-    ({ name = 'part.stl', calibrationId }) =>
+    ({ name = 'part.stl', folderId, calibrationId }) =>
       answer(async () => {
         if (calibrationId === undefined) {
-          const to = link('POST', '/models', { name });
-          return { command: `curl --fail-with-body --data-binary @part.stl '${to}'` };
+          if (folderId) core.library.find({ folderId, limit: 0 });
+          const to = link('POST', '/api/files', { name, ...(folderId && { folder: folderId }) });
+          return { command: `curl --fail-with-body --data-binary @your-file '${to}'` };
         }
         const { id } = await core.calibrations.get(calibrationId);
         const to = link('POST', `/api/calibrations/${id}/photos`);
@@ -138,11 +148,108 @@ the command from get_upload_command. Look at them with get_calibration, call sug
       }),
   );
 
+  const folderId = z.string().nullable().describe('Project or group from list_files. null is none');
+
+  server.registerTool(
+    'list_files',
+    {
+      description:
+        'Lists all projects and groups, and the models (STL) and documents (PDF, Markdown) of the user with their place. A model slices with its id as modelId.',
+      inputSchema: z.object({
+        folderId: z.string().optional().describe('Only the files right in this project or group'),
+        search: z.string().optional().describe('Part of the file name'),
+        limit: z.number().int().min(1).max(500).default(100),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    (choice) => answer(() => core.library.find(choice)),
+  );
+
+  server.registerTool(
+    'get_file',
+    {
+      description:
+        'Reads a file of the library: the text of a Markdown document, and for every file a link that downloads it for one hour without a login. Use the link to read a PDF.',
+      inputSchema: z.object({ id: z.string() }),
+      annotations: { readOnlyHint: true },
+    },
+    ({ id }) =>
+      answer(async () => ({
+        ...core.library.get(id),
+        downloadUrl: link('GET', `/api/files/${id}/content`),
+        ...(await core.library.text(id)),
+      })),
+  );
+
+  server.registerTool(
+    'write_document',
+    {
+      description:
+        'Adds a Markdown document to the library, for example assembly instructions for a project. It never replaces one: when you correct a document, tell the user which one they can delete.',
+      inputSchema: z.object({
+        name: z.string().describe('File name that ends in .md'),
+        text: z.string().min(1).describe('Markdown. HTML and pictures in it are not shown'),
+        folderId: folderId.optional(),
+      }),
+      annotations: { destructiveHint: false },
+    },
+    ({ name, text, folderId }) =>
+      answer(() => {
+        if (!isMarkdown(name)) throw new RequestError('The name has to end in .md');
+        return core.library.add(name, new TextEncoder().encode(text), folderId);
+      }),
+  );
+
+  server.registerTool(
+    'save_folder',
+    {
+      description:
+        'Creates a project, or a group when you pass a parentId. With an id it renames or moves that folder with everything in it. Look with list_files first whether it is there already.',
+      inputSchema: z.object({
+        id: z.string().optional().describe('Id of an existing folder. Leave it out to create one'),
+        name: z.string().optional(),
+        parentId: z
+          .string()
+          .nullable()
+          .optional()
+          .describe('The project or group that it goes into. null makes it a project'),
+      }),
+      annotations: { destructiveHint: false },
+    },
+    ({ id, name, parentId }) =>
+      answer(() => {
+        if (id) return core.library.changeFolder(id, { name, parentId });
+        if (!name) throw new RequestError('A new folder needs a name');
+        return core.library.addFolder(name, parentId);
+      }),
+  );
+
+  server.registerTool(
+    'move_files',
+    {
+      description: 'Moves files into a project or group, or out of all of them.',
+      inputSchema: z.object({ ids: z.array(z.string()).min(1).max(500), folderId }),
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    ({ ids, folderId }) => answer(() => core.library.move(ids, folderId)),
+  );
+
+  server.registerTool(
+    'rename_file',
+    {
+      description:
+        'Renames a file. It keeps its type. Jobs that were sliced before keep the old name.',
+      inputSchema: z.object({ id: z.string(), name: z.string() }),
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    ({ id, name }) => answer(() => core.library.rename(id, name)),
+  );
+
   server.registerTool(
     'slice',
     {
       description:
-        'Starts slicing an uploaded STL and returns the job. Upload first with get_upload_command. With objects it turns and scales models, and puts several on one plate. With settings, speed and pauses this one job differs from its process profile.',
+        'Starts slicing an STL of the library and returns the job. Find it with list_files, or upload it with get_upload_command. With objects it turns and scales models, and puts several on one plate. With settings, speed and pauses this one job differs from its process profile.',
       inputSchema: sliceInput,
     },
     (request) => answer(async () => describeJob(await core.jobs.start(request), link)),

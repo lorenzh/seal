@@ -1,12 +1,13 @@
-import { readdir, rename } from 'node:fs/promises';
+import type { Database } from 'bun:sqlite';
+import { readdir, rename, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { Calibration } from '../core/calibrations.ts';
-import type { Job } from '../core/jobs.ts';
+import { type Job, modelIds } from '../core/jobs.ts';
 import type { Spool } from '../core/spools.ts';
 import { PLATES } from '../orca/plates.ts';
 import type { Db } from './database.ts';
-import { calibrations, jobs, printers, spoolPrints, spools } from './schema.ts';
+import { calibrations, files, jobs, printers, spoolPrints, spools } from './schema.ts';
 
 const oldPrinter = z.strictObject({
   name: z.string().min(1),
@@ -71,6 +72,37 @@ export async function importFiles(db: Db, dataDir: string): Promise<void> {
   console.log(
     `Moved ${oldSpools.length} spools, ${oldJobs.length} jobs and ${oldCalibrations.length} calibrations into the database`,
   );
+}
+
+/**
+ * Puts the models that were uploaded before there was a library into it. Only once, because later a model
+ * that is not there was deleted by the owner and only stays for a job.
+ */
+export async function importModels(db: Db, client: Database, dataDir: string): Promise<void> {
+  const done = client.query<{ user_version: number }, []>('PRAGMA user_version').get();
+  if (done?.user_version) return;
+  const ofCalibrations = new Set(
+    db
+      .select()
+      .from(jobs)
+      .all()
+      .filter(({ setup }) => setup)
+      .flatMap(({ request }) => modelIds(request)),
+  );
+  const dir = join(dataDir, 'models');
+  const found: (typeof files.$inferInsert)[] = [];
+  for (const id of await readdir(dir).catch(() => [])) {
+    const [name] = await readdir(join(dir, id)).catch(() => []);
+    if (!name || ofCalibrations.has(id)) continue;
+    const { size, mtime } = await stat(join(dir, id, name));
+    const addedAt = mtime.toISOString();
+    found.push({ id, name, kind: 'model', folderId: null, bytes: size, addedAt });
+  }
+  db.transaction((tx) => {
+    for (const file of found) tx.insert(files).values(file).run();
+    client.run('PRAGMA user_version = 1');
+  });
+  if (found.length) console.log(`Moved ${found.length} models into the library`);
 }
 
 async function records<T>(dir: string, name: string): Promise<T[]> {

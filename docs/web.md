@@ -28,7 +28,7 @@ thin lines, one blue accent, and a small sky that shows how far the print is. Th
 
 ## Things to know
 
-- `Slicer` in `web/src/app/api/slicer.ts` holds jobs, spools and printers and asks for them again every
+- `Slicer` in `web/src/app/api/slicer.ts` holds jobs, files, spools and printers and asks for them again every
   few seconds, because agents change them too. Choices on a page must survive that.
 - The server answers printer states from a cache of 5 seconds, so that open pages do not flood the
   printer. A print always checks the printer itself.
@@ -63,6 +63,13 @@ thin lines, one blue accent, and a small sky that shows how far the print is. Th
   arrives it goes dark, so that an old picture never looks live.
 - Spools can be filtered by one or more colours and sorted. Empty spools (less than 1 g) always come last. The names
   of the colours come from the hex value, see `web/src/app/spools/sorting.ts`.
+- The Files page shows one project or group at a time, `/files?folder=<id>`. A file has its own address, `/files/<id>`,
+  and the list next to it shows the folder that the file is in.
+- Documents come from other people. The server sends files only as downloads (`/api/files/<id>/content`), and the app
+  draws them itself. Markdown goes through `files/markdown.ts`, which shows raw HTML as text and loads no pictures,
+  and then through the sanitizer of Angular. Never use `bypassSecurityTrust` for them.
+- PDF.js draws PDFs on canvases, because phones do not show a PDF inside a page. It draws only the pages near the
+  screen. Its worker and fonts are copied to `pdfjs/` by `angular.json`. Text in a PDF cannot be selected.
 - The pictures in the job list come from `/models/<id>/preview.png`. The server draws them in grey from
   the STL and keeps them in memory (`src/core/preview.ts`), the page adds the colour of the filament.
 - The layer preview reads the G-code in a worker (`web/src/app/viewer/gcode.ts`) and draws all lines in

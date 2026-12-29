@@ -43,6 +43,13 @@
       "when": 1798525439978,
       "tag": "0005_watched_prints",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798561118721,
+      "tag": "0006_library",
+      "breakpoints": true
     }
   ]
 }

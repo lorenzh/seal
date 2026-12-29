@@ -9,6 +9,12 @@ export function plainObject(modelId: string, name: string): PlateObject {
   return { modelId, name, copies: 1, rotation: { x: 0, y: 0, z: 0 }, scale: 1 };
 }
 
+/** The models in the address of a new job. Neither ids nor file names have a comma. */
+export function objectsOf(models = '', names = ''): PlateObject[] {
+  const all = names.split(',');
+  return models.split(',').map((id, i) => plainObject(id, all[i] ?? ''));
+}
+
 /** One model as it is in its file. The server gives it to Orca untouched. */
 export function isPlain(objects: PlateObject[]): boolean {
   const [first] = objects;

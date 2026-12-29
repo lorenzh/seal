@@ -1,4 +1,11 @@
-import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import {
+  type AnySQLiteColumn,
+  index,
+  integer,
+  real,
+  sqliteTable,
+  text,
+} from 'drizzle-orm/sqlite-core';
 import type { AuditAction } from '../core/audit.ts';
 import type { CalibrationTest, Scale } from '../core/calibration-tests.ts';
 import type { JobRequest } from '../core/jobs.ts';
@@ -33,6 +40,31 @@ export const spoolPrints = sqliteTable(
     startedAt: text('started_at').notNull(),
   },
   (table) => [index('spool_prints_spool').on(table.spoolId)],
+);
+
+/** Projects, and the groups in them. */
+export const folders = sqliteTable('folders', {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  /** Null for a project. */
+  parentId: text('parent_id').references((): AnySQLiteColumn => folders.id, {
+    onDelete: 'cascade',
+  }),
+});
+
+/** Models and documents that the user keeps. The content is on the disk, under the same id. */
+export const files = sqliteTable(
+  'files',
+  {
+    id: text().primaryKey(),
+    /** May differ from the name on the disk after the user renamed it. */
+    name: text().notNull(),
+    kind: text({ enum: ['model', 'document'] }).notNull(),
+    folderId: text('folder_id').references(() => folders.id),
+    bytes: integer().notNull(),
+    addedAt: text('added_at').notNull(),
+  },
+  (table) => [index('files_folder').on(table.folderId)],
 );
 
 export const jobs = sqliteTable('jobs', {

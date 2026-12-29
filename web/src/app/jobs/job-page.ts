@@ -34,7 +34,7 @@ import { RemoveButton } from '../ui/remove-button';
 import { PartViewer } from '../viewer/part-viewer';
 import type { Size } from '../viewer/scene';
 import { describeSettings, pauseText, sameSettings, tidy } from './job-settings';
-import { isPlain, plainObject, sameObjects } from './plate';
+import { isPlain, objectsOf, plainObject, sameObjects } from './plate';
 import { PlateEditor } from './plate-editor';
 import { PrintDialog, type PrintDialogContext } from './print-dialog';
 import { SettingsEditor } from './settings-editor';
@@ -269,7 +269,7 @@ const DEFAULT_PROCESS = /^0\.20mm Standard/;
   `,
 })
 export class JobPage {
-  /** From the address: a job, or for a new one the uploaded model and its name. */
+  /** From the address: a job, or for a new one the models and their names, see `objectsOf`. */
   readonly id = input<string>();
   readonly model = input<string>();
   readonly name = input<string>();
@@ -311,10 +311,15 @@ export class JobPage {
   protected readonly waiting = computed(() =>
     ['queued', 'running'].includes(this.job()?.status ?? ''),
   );
-  protected readonly modelId = computed(() => this.job()?.request.modelId ?? this.model());
-  protected readonly title = computed(() =>
-    modelTitle(this.job()?.modelName ?? this.name() ?? 'New job'),
+  protected readonly modelId = computed(
+    () => this.job()?.request.modelId ?? this.model()?.split(',')[0],
   );
+  protected readonly title = computed(() => {
+    const names = this.job()
+      ? [this.job()?.modelName ?? '']
+      : (this.name() ?? 'New job').split(',');
+    return names.map(modelTitle).join(', ');
+  });
 
   /** What the choices belong to. They start again for another job, not with every refresh. */
   private readonly subject = computed(() => this.job()?.id ?? this.model() ?? '');
@@ -369,9 +374,9 @@ export class JobPage {
 
   /** What the job was sliced with, or the new model. */
   private readonly given = computed<PlateObject[]>(() => {
-    const [job, modelId] = [this.job(), this.modelId() ?? ''];
-    const name = job?.modelName ?? this.name() ?? '';
-    return job?.request.objects ?? [plainObject(modelId, name)];
+    const job = this.job();
+    if (!job) return objectsOf(this.model(), this.name());
+    return job.request.objects ?? [plainObject(job.request.modelId, job.modelName)];
   });
   protected readonly objects = linkedSignal<
     { subject: string; given: PlateObject[] },
@@ -467,7 +472,7 @@ export class JobPage {
     const more = this.job()?.setup
       ? ' Its calibration and photos go too. The value in the profile stays.'
       : '';
-    return `Delete ${this.title()} and its G-code? This cannot be undone.${more}`;
+    return `Delete ${this.title()} and its G-code? This cannot be undone. The model stays in Files if it is there.${more}`;
   });
 
   protected readonly remove = async (): Promise<void> => {

@@ -6,7 +6,7 @@ Read [docs/plan.md](docs/plan.md) before the first change: it holds the design, 
 
 ## Status
 
-Milestone 5 is built: upload, slicing, profiles, spools, printing and guided calibration over MCP and in
+Milestone 5 is built: a library of models and documents, slicing, profiles, spools, printing and guided calibration over MCP and in
 the web interface.
 Printing works on a real Ender-3 V3 KE. Read [docs/slicing.md](docs/slicing.md) before changing how Orca is
 called, [docs/printing.md](docs/printing.md) before changing how the printer is called,
@@ -42,7 +42,7 @@ Create a folder with its first file, not before.
 
 | Path | Holds |
 | --- | --- |
-| `src/core/` | Rules for profiles, jobs, spools and printers. Knows nothing about MCP or HTTP |
+| `src/core/` | Rules for files, profiles, jobs, spools and printers. Knows nothing about MCP or HTTP |
 | `src/db/` | Tables, migrations, and the takeover of the old JSON files |
 | `src/orca/` | The only code that starts the Orca CLI |
 | `src/printer/` | The only code that talks to a printer. Starts with the stock Creality interface |
@@ -70,11 +70,12 @@ Example: a new `duplicate_profile` tool gets its rule and test in `src/core/`, a
 - Agents only ask for prints, and to pause, resume, stop or move. Every new way to make the printer do
   something needs `requireOwner` in the core, and the proof of the owner when an agent asked.
 - Only the owner deletes. What belongs together goes together:
-  `src/core/cleanup.ts` decides.
+  `src/core/cleanup.ts` decides. A model stays on the disk while the library or a job needs it.
+- Uploaded files are not trusted. Never serve one so that a browser opens it as a page of this server.
 - Every new route is private unless it is a page of the web interface. `PRIVATE` in `src/http.ts` decides.
 - Write every change by a person or agent to the activity log, with `Audit` in the core.
 - Never edit a migration that was deployed. Add a new one.
-- Keep profiles, models, G-code, spools, photos and printer addresses in the data volume, never in this
+- Keep profiles, models, documents, G-code, spools, photos and printer addresses in the data volume, never in this
   repository.
 - Write code, documentation and commit messages in English.
 

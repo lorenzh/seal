@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { desc, eq, inArray } from 'drizzle-orm';
 import { type Db, withoutNulls } from '../db/database.ts';
 import { jobs } from '../db/schema.ts';
@@ -8,6 +8,7 @@ import { OrcaError } from '../orca/cli.ts';
 import type { Plate } from '../orca/plates.ts';
 import type { GitRepository } from './git.ts';
 import { type JobSettings, jobSettings } from './job-settings.ts';
+import type { Library } from './library.ts';
 import type { Models } from './models.ts';
 import {
   checkObjects,
@@ -65,6 +66,7 @@ export class Jobs {
     private readonly dir: string,
     private readonly orcaHome: string,
     private readonly models: Models,
+    private readonly library: Library,
     private readonly profiles: Profiles,
     private readonly repository: GitRepository,
     private readonly printers: Printers,
@@ -127,7 +129,7 @@ export class Jobs {
     const choices = objects ?? [{ modelId: modelId ?? '' }];
     const checked = await Promise.all(
       choices.map(async (choice) =>
-        plateObject(choice, basename(await this.models.file(choice.modelId))),
+        plateObject(choice, await this.library.modelName(choice.modelId)),
       ),
     );
     checkObjects(checked);
@@ -166,16 +168,15 @@ export class Jobs {
     return job;
   }
 
-  /** The models of a deleted job that no other job was made from. */
-  unusedModels(removed: Job): string[] {
-    const used = new Set(
+  /** All models that jobs were made from. They need them to show the part and to slice it again. */
+  usedModels(): Set<string> {
+    return new Set(
       this.db
         .select({ request: jobs.request })
         .from(jobs)
         .all()
         .flatMap(({ request }) => modelIds(request)),
     );
-    return modelIds(removed.request).filter((id) => !used.has(id));
   }
 
   private async run(job: Job): Promise<void> {
@@ -221,7 +222,7 @@ export class Jobs {
   }
 }
 
-function modelIds({ modelId, objects = [] }: JobRequest): string[] {
+export function modelIds({ modelId, objects = [] }: JobRequest): string[] {
   return [...new Set([modelId, ...objects.map((object) => object.modelId)])];
 }
 

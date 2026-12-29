@@ -77,6 +77,27 @@ type SliceSettings = JobSettings & {
 export type SliceChoice = SliceSettings &
   ({ modelId: string } | { objects: Omit<PlateObject, 'name'>[] });
 
+/** A project, or a group when it is inside another folder. */
+export type Folder = {
+  id: string;
+  name: string;
+  parentId: string | null;
+  /** With the folders around it, like "Lamp / Feet". */
+  path: string;
+};
+
+export type LibraryFile = {
+  id: string;
+  name: string;
+  kind: 'model' | 'document';
+  /** Null when it is in no project. */
+  folderId: string | null;
+  bytes: number;
+  addedAt: string;
+};
+
+export type Library = { folders: Folder[]; files: LibraryFile[] };
+
 export type Job = {
   id: string;
   /** Only calibration prints have one. */

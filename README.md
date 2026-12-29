@@ -85,9 +85,18 @@ answers there. Only you can add, change and remove printers, and agents do not s
 The build plate is the one that is on the printer now. Slicing uses it by default, and a job for another
 plate does not print. Change it on the Printers page when you change the plate.
 
+## Files
+
+The Files page holds all models (STL) and documents (PDF and Markdown). Sort them into projects, and into groups
+inside a project, or leave them outside of both. Documents open right in the app, for example the assembly
+instructions of a project. "Select" moves or deletes several files, or slices several models together.
+
+Agents see the same files. They upload, write Markdown documents, create projects and groups, rename and move.
+Only you can delete. They read the documents of a project too, so put there what they should know about it.
+
 ## Slice
 
-Add an STL in the web interface, or let an agent upload one. "On the plate" turns and scales it, prints several
+Add an STL in the web interface, choose one on the Files page, or let an agent upload one. "On the plate" turns and scales it, prints several
 copies, or adds more models to the same plate. They all use the same spool and settings. The server puts the
 pieces next to each other and says when they do not fit.
 
@@ -125,7 +134,8 @@ Everything lives in `data/`. Back up this folder.
 | --- | --- |
 | `data/profiles/` | User profiles as a Git repository. `git log` shows every change and its reason |
 | `data/models/` | Uploaded STL files |
-| `data/slicer.db` | SQLite database with printers, spools, jobs, calibrations, the login and the activity log. Keep it private |
+| `data/documents/` | Uploaded PDF and Markdown files |
+| `data/slicer.db` | SQLite database with printers, spools, projects, jobs, calibrations, the login and the activity log. Keep it private |
 | `data/jobs/` | One folder per job, with its G-code |
 | `data/calibrations/` | One folder per calibration, with its photos |
 | `data/auth-secret` | Protects the login in the database. Keep it private |
@@ -135,8 +145,9 @@ To bring profiles from desktop Orca, copy the JSON files from `user/default/` in
 folder to `machine/`, `process/` and `filament/` in `data/profiles/`, then restart the server. It
 commits them.
 
-You delete jobs, spools and your own profiles on their pages in the web interface. Agents cannot. A job takes
-its G-code with it, and its model when no other job uses it. Deleted profiles stay in the Git history.
+You delete files, jobs, spools and your own profiles on their pages in the web interface. Agents cannot. A job takes
+its G-code with it, but its model stays on the Files page. A deleted model stays on the disk until the last job
+that needs it is gone. A project takes everything in it along. Deleted profiles stay in the Git history.
 
 Older versions kept the printers in `data/printers.json`. The server takes that file over when it starts, and
 renames it to `printers.json.imported`.

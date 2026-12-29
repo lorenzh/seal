@@ -12,12 +12,13 @@ import { HlmButton } from '@spartan-ng/helm/button';
   providers: [provideIcons({ lucideArrowLeft })],
   host: { class: '-ml-2 lg:hidden' },
   template: `
-    <a hlmBtn variant="ghost" size="icon" [routerLink]="to()" [attr.aria-label]="label()">
+    <a hlmBtn variant="ghost" size="icon" [routerLink]="to()" [queryParams]="params()" [attr.aria-label]="label()">
       <ng-icon name="lucideArrowLeft" class="text-xl" />
     </a>
   `,
 })
 export class BackLink {
   readonly to = input.required<string | string[]>();
+  readonly params = input<Record<string, string>>();
   readonly label = input.required<string>();
 }

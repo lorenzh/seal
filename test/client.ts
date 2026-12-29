@@ -57,7 +57,7 @@ export async function connect(
   };
 
   const upload = async (file = 'bracket.stl', name = file) => {
-    const response = await request(`/models?name=${encodeURIComponent(name)}`, {
+    const response = await request(`/api/files?name=${encodeURIComponent(name)}`, {
       method: 'POST',
       body: await Bun.file(join(FIXTURES, file)).bytes(),
     });

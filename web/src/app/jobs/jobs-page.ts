@@ -164,7 +164,7 @@ export class JobsPage {
     const more = calibrations
       ? ` ${calibrations} of them ${calibrations === 1 ? 'is a calibration, its photos go' : 'are calibrations, their photos go'} too. The values in the profiles stay.`
       : '';
-    return `${this.label()} with all G-code? This cannot be undone.${more}`;
+    return `${this.label()} with all G-code? This cannot be undone. The models stay in Files if they are there.${more}`;
   });
 
   protected readonly groups = computed(() => {

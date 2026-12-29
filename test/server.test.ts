@@ -83,7 +83,10 @@ describe.skipIf(!ORCA_HOME)('server with Orca', () => {
   });
 
   test("reports Orca's reason for a broken model", async () => {
-    const response = await server.request('/models?name=broken.stl', { method: 'POST', body: 'x' });
+    const response = await server.request('/api/files?name=broken.stl', {
+      method: 'POST',
+      body: 'x',
+    });
     const broken = (await response.json()) as { id: string };
     const { id } = await server.call('slice', { ...REQUEST, modelId: broken.id });
     const job = await server.call('get_job', { id });

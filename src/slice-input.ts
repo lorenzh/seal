@@ -9,7 +9,9 @@ export const sliceInput = z.strictObject({
   modelId: z
     .string()
     .optional()
-    .describe('Id returned by the upload, for one model as it is. Otherwise use objects'),
+    .describe(
+      'Id from the upload or from list_files, for one model as it is. Otherwise use objects',
+    ),
   objects: z
     .array(
       z.strictObject({

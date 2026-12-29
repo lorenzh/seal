@@ -68,7 +68,10 @@ test('answers nothing private without a login', async () => {
     ['GET', '/api/unknown'],
     ['POST', '/mcp'],
     ['GET', '/mcp'],
-    ['POST', '/models?name=a.stl'],
+    ['GET', '/api/files'],
+    ['POST', '/api/files?name=a.stl'],
+    ['GET', `/api/files/${id}/content`],
+    ['DELETE', `/api/folders/${id}`],
     ['GET', `/models/${id}`],
     ['GET', `/models/${id}/preview.png`],
     ['GET', `/jobs/${id}/gcode`],
@@ -273,7 +276,7 @@ test('gives each agent a key that can be taken back', async () => {
 test('a link from an agent opens one path for an hour', async () => {
   const { command } = await server.call('get_upload_command', { name: "it's.stl" });
   const url = /'(.+)'$/.exec(command)?.[1] ?? '';
-  expect(url).toStartWith('http://slicer.test:8765/models?name=it%27s.stl&key=');
+  expect(url).toStartWith('http://slicer.test:8765/api/files?name=it%27s.stl&key=');
   const { pathname, search } = new URL(url);
   const upload = (path: string) => server.anonymous(path, { method: 'POST', body: 'solid x' });
   expect((await upload(`${pathname}${search}`)).status).toBe(201);

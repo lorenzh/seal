@@ -9,7 +9,10 @@
     "web": {
       "projectType": "application",
       "schematics": {
-        "@schematics/angular:component": { "style": "none", "inlineTemplate": true }
+        "@schematics/angular:component": {
+          "style": "none",
+          "inlineTemplate": true
+        }
       },
       "root": "",
       "sourceRoot": "src",
@@ -24,6 +27,16 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "pdf.worker.min.mjs",
+                "input": "node_modules/pdfjs-dist/legacy/build",
+                "output": "pdfjs"
+              },
+              {
+                "glob": "{cmaps,iccs,standard_fonts,wasm}/**/*",
+                "input": "node_modules/pdfjs-dist",
+                "output": "pdfjs"
               }
             ],
             "styles": ["src/styles.css"]

@@ -1,7 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideBox, lucideDisc3, lucideSlidersHorizontal, lucideUserRound } from '@ng-icons/lucide';
+import {
+  lucideBox,
+  lucideDisc3,
+  lucideFolder,
+  lucideSlidersHorizontal,
+  lucideUserRound,
+} from '@ng-icons/lucide';
 import { Slicer } from '../api/slicer';
 import { printer3d } from '../ui/printer-icon';
 import { NowPrinting } from './now-printing';
@@ -12,7 +18,14 @@ import { NowPrinting } from './now-printing';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [NgIcon, NowPrinting, RouterLink, RouterLinkActive, RouterOutlet],
   providers: [
-    provideIcons({ lucideBox, lucideDisc3, lucideSlidersHorizontal, lucideUserRound, printer3d }),
+    provideIcons({
+      lucideBox,
+      lucideDisc3,
+      lucideFolder,
+      lucideSlidersHorizontal,
+      lucideUserRound,
+      printer3d,
+    }),
   ],
   // The phone comes first: status on top, the page, navigation in reach of the thumb. With more room
   // navigation and status move into a bar on the left.
@@ -111,6 +124,13 @@ export class Shell {
       count: this.slicer.jobs().length,
       /** Prints that agents ask for. */
       waiting: this.slicer.waitingPrints().length,
+    },
+    {
+      path: '/files',
+      name: 'Files',
+      icon: 'lucideFolder',
+      count: this.slicer.library().files.length,
+      waiting: 0,
     },
     {
       path: '/printer',

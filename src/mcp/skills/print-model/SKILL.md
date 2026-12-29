@@ -23,4 +23,4 @@ description:
    tells how it went. After a refusal do not ask again on your own.
 6. **Follow.** The printer heats and prepares for some minutes before the first layer. `list_printers` shows
    the progress. With a camera, `get_camera_photo` shows whether the first layer sticks. When it looks
-   wrong, tell the user: you cannot stop the print.
+   wrong, tell the user at once: you cannot stop the print, but they can on the Printers page of slicer.

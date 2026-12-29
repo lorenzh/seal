@@ -3,6 +3,7 @@ import { CALIBRATION_TESTS } from './core/calibration-tests.ts';
 import type { Core } from './core/core.ts';
 import { RequestError } from './core/request-error.ts';
 import { PLATES } from './orca/plates.ts';
+import { CONTROLS } from './printer/creality.ts';
 
 /** The JSON routes of the web interface. Like the MCP tools they only translate requests into core calls. */
 
@@ -20,6 +21,7 @@ const printerDetails = z.strictObject({
   profile: z.string().min(1),
   plate: z.enum(PLATES),
 });
+const printControl = z.strictObject({ action: z.enum(CONTROLS), file: z.string().min(1) });
 const settingValue = z.union([z.string(), z.array(z.string())]);
 const profileChange = z.strictObject({
   inherits: z.string().optional(),
@@ -72,6 +74,11 @@ const ROUTES: Route[] = [
   }),
   route('DELETE', '/printers/:id', ({ core, id }) => {
     core.printers.remove(id);
+    return {};
+  }),
+  route('POST', '/printers/:id/control', async ({ core, id, request }) => {
+    const { action, file } = await body(request, printControl);
+    await core.printers.control(id, action, file);
     return {};
   }),
   route(

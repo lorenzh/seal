@@ -7,8 +7,9 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
 import { HlmProgress, HlmProgressIndicator } from '@spartan-ng/helm/progress';
+import { type Question, QuestionForm } from '../account/question-form';
 import { Slicer, showError } from '../api/slicer';
-import { PLATES, type Plate, type Printer } from '../api/types';
+import { PLATES, type Plate, type PrintControl, type Printer } from '../api/types';
 import { Daylight } from '../sky/daylight';
 import { clock, duration, modelTitle } from '../ui/format';
 import { printer3d } from '../ui/printer-icon';
@@ -28,6 +29,7 @@ import { STATES } from './states';
     NgIcon,
     NgTemplateOutlet,
     PrinterCamera,
+    QuestionForm,
     RouterLink,
   ],
   providers: [provideIcons({ lucideVideo, printer3d })],
@@ -125,6 +127,24 @@ import { STATES } from './states';
                   <span>{{ printer.left }} left</span>
                   <span>Done at {{ printer.end }}</span>
                 </p>
+                @if (stopping()?.printer === printer.name) {
+                  <app-question-form [question]="stopping()!.question" (closed)="stopping.set(undefined)" />
+                } @else {
+                  <div class="flex flex-wrap gap-2 pt-1">
+                    @if (status.state === 'paused') {
+                      <button hlmBtn [disabled]="!!busy()" (click)="control(printer.name, 'resume', status.file)">
+                        {{ busy() === printer.name ? 'Resuming' : 'Resume' }}
+                      </button>
+                    } @else {
+                      <button hlmBtn variant="outline" [disabled]="!!busy()" (click)="control(printer.name, 'pause', status.file)">
+                        {{ busy() === printer.name ? 'Pausing' : 'Pause' }}
+                      </button>
+                    }
+                    <button hlmBtn variant="outline" [disabled]="!!busy()" (click)="askToStop(printer.name, status.file)">
+                      Stop…
+                    </button>
+                  </div>
+                }
               </div>
             }
             <dl
@@ -184,6 +204,12 @@ export class PrinterPage {
   /** Printers whose camera is on. None at first, because pictures take a lot of data. */
   private readonly watched = signal<ReadonlySet<string>>(new Set());
 
+  /** The printer that a command is on its way to. */
+  protected readonly busy = signal('');
+  protected readonly stopping = signal<{ printer: string; question: Question } | undefined>(
+    undefined,
+  );
+
   protected readonly printers = computed(() =>
     this.slicer.printers().map((printer) => this.describe(printer)),
   );
@@ -197,6 +223,29 @@ export class PrinterPage {
     const watched = new Set(this.watched());
     if (!watched.delete(printer)) watched.add(printer);
     this.watched.set(watched);
+  }
+
+  protected async control(printer: string, action: PrintControl, file: string): Promise<void> {
+    this.busy.set(printer);
+    try {
+      await this.slicer.controlPrint(printer, action, file);
+    } catch (error) {
+      showError(error);
+      this.slicer.refresh();
+    } finally {
+      this.busy.set('');
+    }
+  }
+
+  protected askToStop(printer: string, file: string): void {
+    this.stopping.set({
+      printer,
+      question: {
+        title: `Stop ${modelTitle(file)}? It cannot go on after that. The spool was charged for the whole print, so correct its weight.`,
+        button: 'Stop the print',
+        run: () => this.slicer.controlPrint(printer, 'stop', file),
+      },
+    });
   }
 
   protected async changePlate(printer: string, plate: Plate): Promise<void> {

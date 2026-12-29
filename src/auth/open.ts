@@ -5,6 +5,9 @@ import { Agents } from './agents.ts';
 import { authSecret } from './auth.ts';
 import { Owner } from './owner.ts';
 
+/** A phone that was off still shows in the morning how the print of the night went. */
+const NEWS_SECONDS = 12 * 60 * 60;
+
 async function isInUse({ printers, profiles }: Core): Promise<boolean> {
   try {
     return printers.hasAny() || (await profiles.hasOwn());
@@ -36,6 +39,9 @@ export async function openLogin(
       id,
       seconds,
     });
+  };
+  core.printWatch.onNews = ({ printer, file, title, body }) => {
+    push.send({ title, body, path: '/printer', id: `${printer}/${file}`, seconds: NEWS_SECONDS });
   };
   return { core, owner, agents, push };
 }

@@ -2,7 +2,12 @@ import { asc, eq } from 'drizzle-orm';
 import type { Db } from '../db/database.ts';
 import { printers } from '../db/schema.ts';
 import type { Plate } from '../orca/plates.ts';
-import { type Printer, PrinterError, type PrinterStatus } from '../printer/creality.ts';
+import {
+  type Control,
+  type Printer,
+  PrinterError,
+  type PrinterStatus,
+} from '../printer/creality.ts';
 import { requireOwner } from './actor.ts';
 import type { Audit } from './audit.ts';
 import type { Profiles } from './profiles.ts';
@@ -19,6 +24,12 @@ const STATUS_MS = 5_000;
 /** Everyone who watches gets the same picture, so that more viewers are no more work for the printer. */
 const PHOTO_MS = 150;
 
+const DONE = {
+  pause: 'print-paused',
+  resume: 'print-resumed',
+  stop: 'print-stopped',
+} as const;
+
 type Photo = { photo: Promise<Uint8Array<ArrayBuffer>>; doneAt: number };
 
 type Reading = { at: number; shown: Promise<PrinterStatus>; failed: boolean };
@@ -27,6 +38,9 @@ type Reading = { at: number; shown: Promise<PrinterStatus>; failed: boolean };
 export class Printers {
   private readonly readings = new Map<string, Reading>();
   private readonly photos = new Map<string, Photo>();
+
+  /** The owner changes a print, so its new state is no news. Called before and after. */
+  onControl: (printer: string, action: Control, file: string) => void = () => {};
 
   constructor(
     private readonly db: Db,
@@ -85,6 +99,24 @@ export class Printers {
     };
     taken.photo.then(done, done);
     return taken.photo;
+  }
+
+  /**
+   * Pauses, resumes or stops a print. `file` is what the owner saw printing.
+   */
+  async control(name: string, action: Control, file: string): Promise<void> {
+    requireOwner();
+    const { host, connection } = await this.get(name);
+    this.onControl(name, action, file);
+    try {
+      await connection.control(action, file);
+    } finally {
+      // The next look has to show what happened.
+      this.readings.delete(host);
+    }
+    // Once more, because a look at the printer in the meantime still saw the old state.
+    this.onControl(name, action, file);
+    this.audit.add(DONE[action], `${fileTitle(file)} on ${name}`);
   }
 
   async get(name: string): Promise<PrinterConfig & { connection: Printer }> {
@@ -171,6 +203,11 @@ export class Printers {
     const rows = this.db.select().from(printers).orderBy(asc(printers.position)).all();
     return rows.map(({ position: _, ...printer }) => printer);
   }
+}
+
+/** The name of the model in a file name that `Prints` made. Other files keep theirs. */
+export function fileTitle(file: string): string {
+  return file.replace(/\.gcode$/i, '').replace(/-[0-9a-f]{8}$/, '');
 }
 
 function checkHost(host: string): void {

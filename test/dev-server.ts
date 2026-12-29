@@ -25,6 +25,7 @@ const login = await openLogin(core, dataDir);
 if (!login.owner.hasUser()) {
   await login.owner.choosePassword('slicer-development');
 }
+core.printWatch.start(5_000);
 const handle = createFetchHandler(
   login,
   [DEV_URL],

@@ -32,7 +32,19 @@ export class PrinterError extends Error {
   override name = 'PrinterError';
 }
 
-export type Printer = Pick<CrealityPrinter, 'status' | 'identify' | 'photo' | 'print'>;
+export type Printer = Pick<CrealityPrinter, 'status' | 'identify' | 'photo' | 'print' | 'control'>;
+
+export const CONTROLS = ['pause', 'resume', 'stop'] as const;
+export type Control = (typeof CONTROLS)[number];
+
+type State = PrinterStatus['state'];
+/** What each command sends, in which states it makes sense, and which states show that it worked. */
+const COMMANDS: Record<Control, { params: object; from: State[]; to: State[] }> = {
+  pause: { params: { pause: 1 }, from: ['printing'], to: ['paused'] },
+  resume: { params: { pause: 0 }, from: ['paused'], to: ['printing'] },
+  // It stays stopped until someone uses its display, which also makes it idle.
+  stop: { params: { stop: 1 }, from: ['printing', 'paused'], to: ['stopped', 'idle'] },
+};
 
 type Timing = { replyMs: number; startMs: number; pollMs: number };
 
@@ -86,6 +98,29 @@ export class CrealityPrinter {
     }
     throw new PrinterError(
       'The start was sent, but the printer does not report the print. Look at the printer before you try again',
+    );
+  }
+
+  /**
+   * Pauses, resumes or stops the print of this file. Returns once the printer reports it. Refuses when
+   * something else prints by now, so that nobody stops a print they did not mean.
+   */
+  async control(action: Control, file: string): Promise<void> {
+    await this.checkModel();
+    const { params, from, to } = COMMANDS[action];
+    const before = await this.status();
+    if (before.file !== file || !from.includes(before.state)) {
+      throw new PrinterError(`Nothing was sent. The printer is ${before.state} by now`);
+    }
+    await this.send({ method: 'set', params });
+    const deadline = Date.now() + this.timing.startMs;
+    while (Date.now() < deadline) {
+      const now = await this.status().catch(() => undefined);
+      if (now && to.includes(now.state) && (now.state !== 'idle' || now.ready)) return;
+      await Bun.sleep(this.timing.pollMs);
+    }
+    throw new PrinterError(
+      `The command to ${action} was sent, but the printer does not report it yet. Look at the printer`,
     );
   }
 

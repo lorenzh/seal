@@ -22,6 +22,8 @@ export type PrinterStatus = {
   bed: { temperature: number; target: number };
 };
 
+export type PrintControl = 'pause' | 'resume' | 'stop';
+
 export type Printer = { name: string; profile: string; plate: Plate } & (
   | { online: true; status: PrinterStatus }
   | { online: false; problem: string }

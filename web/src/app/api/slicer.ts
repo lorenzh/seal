@@ -18,6 +18,7 @@ import type {
   Plate,
   Printer,
   PrinterDetails,
+  PrintControl,
   PrinterStatus,
   PrintPlan,
   PrintRequest,
@@ -112,6 +113,12 @@ export class Slicer {
 
   removePrinter(name: string): Promise<unknown> {
     return this.change(this.http.delete(`/api/printers/${encodeURIComponent(name)}`));
+  }
+
+  /** `file` is the print that the owner sees, so that no other one is stopped. */
+  controlPrint(printer: string, action: PrintControl, file: string): Promise<unknown> {
+    const path = `/api/printers/${encodeURIComponent(printer)}/control`;
+    return this.change(this.http.post(path, { action, file }));
   }
 
   /** Only looks at the printer. Fails with the reason when there is none that works. */

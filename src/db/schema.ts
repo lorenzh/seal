@@ -82,6 +82,14 @@ export const printers = sqliteTable('printers', {
   plate: text().$type<Plate>().notNull(),
 });
 
+/** Prints that were running at the last look, so that their end is noticed even after a restart. */
+export const watchedPrints = sqliteTable('watched_prints', {
+  printer: text().primaryKey(),
+  file: text().notNull(),
+  /** What the owner knows already. */
+  state: text({ enum: ['printing', 'paused'] }).notNull(),
+});
+
 /** Who may use the server besides the owner. */
 export const agents = sqliteTable('agents', {
   id: text().primaryKey(),

@@ -48,7 +48,15 @@ from claiming a yes that nobody gave.
 - Requests are in memory and gone after a restart.
 - An agent can have five waiting requests. Asking for the same print again sends no second notification.
 
+## Pause, resume and stop
+
+Only the owner can do this, on the Printers page, without proving again who they are: in an emergency every
+second counts. Agents cannot.
+
 ## Notifications
+
+They come for a print that an agent asks for, and when a print ends or needs help, see
+[printing](printing.md).
 
 `src/push/` sends them through the push service of the browser maker, encrypted for the device. The service
 sees when one is sent, but not what it says. The server sends only to the services of Google, Mozilla, Apple

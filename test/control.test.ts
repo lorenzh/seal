@@ -1,0 +1,147 @@
+import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { actAs } from '../src/core/actor.ts';
+import { Audit } from '../src/core/audit.ts';
+import { type PrintNews, PrintWatch } from '../src/core/print-watch.ts';
+import { Printers } from '../src/core/printers.ts';
+import { type Db, openDatabase } from '../src/db/database.ts';
+import { printers as table } from '../src/db/schema.ts';
+import type { Control } from '../src/printer/creality.ts';
+import { FakePrinter } from './fake-printer.ts';
+
+const FILE = 'Bracket-05ab5897.gcode';
+const PRINTER = { host: '192.0.2.1', profile: 'KE', plate: 'Textured PEI Plate' as const };
+const printing = { state: 1, deviceState: 1, printFileName: `/usr/data/${FILE}` };
+
+let dir: string;
+let printer: FakePrinter;
+let other: FakePrinter;
+let db: Db;
+let printers: Printers;
+let watch: PrintWatch;
+let news: PrintNews[];
+
+/** Opens everything on the same data, like after a restart. */
+const open = () => {
+  const connect = (host: string) => (host === PRINTER.host ? printer : other).connect();
+  printers = new Printers(db, { systemProfile: async () => 'KE' }, connect, new Audit(db));
+  watch = new PrintWatch(db, printers);
+  watch.onNews = (entry) => news.push(entry);
+};
+/** Sets what the printer reports and looks at it, without the answer from before. */
+const see = async (status: Record<string, unknown>) => {
+  printer.status = { ...printer.status, ...status };
+  Reflect.get(printers, 'readings').clear();
+  await watch.look();
+};
+const control = (action: Control, file = FILE, as: Parameters<typeof actAs>[0] = 'owner') =>
+  actAs(as, () => printers.control('Ender', action, file));
+const sent = () =>
+  printer.commands.filter(({ method }) => method === 'set').map(({ params }) => params);
+
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'control-test-'));
+  [printer, other] = [new FakePrinter(), new FakePrinter()];
+  db = await openDatabase(dir);
+  db.insert(table)
+    .values([
+      { ...PRINTER, name: 'Ender' },
+      { ...PRINTER, name: 'Second', host: '192.0.2.2' },
+    ])
+    .run();
+  news = [];
+  open();
+});
+afterEach(async () => {
+  printer.stop();
+  other.stop();
+  await rm(dir, { recursive: true, force: true });
+});
+
+test('pauses, resumes and stops the print on that printer only, and tells no news of it', async () => {
+  other.status = { ...other.status, ...printing };
+  await see(printing);
+  const states = [];
+  for (const action of ['pause', 'resume', 'stop'] as const) {
+    await control(action);
+    states.push(printer.status.state);
+    await watch.look();
+  }
+  expect(states).toEqual([5, 1, 4]);
+  expect(sent()).toEqual([{ pause: 1 }, { pause: 0 }, { stop: 1 }]);
+  expect(other.commands).toEqual([]);
+  expect(news).toEqual([]);
+  const { entries } = new Audit(db).list();
+  expect(entries.map(({ action, subject }) => [action, subject])).toEqual([
+    ['print-stopped', 'Bracket on Ender'],
+    ['print-resumed', 'Bracket on Ender'],
+    ['print-paused', 'Bracket on Ender'],
+  ]);
+});
+
+test('sends nothing for an agent, another print or a state that does not fit', async () => {
+  await see(printing);
+  const agent = { id: 'a', name: 'Tester' };
+  await expect(control('stop', FILE, agent)).rejects.toThrow('Only the owner');
+  await expect(control('stop', 'Other-11111111.gcode')).rejects.toThrow('Nothing was sent');
+  await expect(control('resume')).rejects.toThrow('Nothing was sent. The printer is printing');
+  printer.status = { ...printer.status, state: 2, deviceState: 0 };
+  await expect(control('stop')).rejects.toThrow('Nothing was sent. The printer is finished');
+  expect(sent()).toEqual([]);
+  expect(new Audit(db).list().entries).toEqual([]);
+});
+
+test('says so when the printer does not do it, and records nothing', async () => {
+  await see(printing);
+  printer.fault = 'ignores control';
+  await expect(control('stop')).rejects.toThrow('Look at the printer');
+  expect(new Audit(db).list().entries).toEqual([]);
+  // It goes on, so its end is still news.
+  await see({});
+  await see({ state: 2, deviceState: 0 });
+  expect(news.map(({ title }) => title)).toEqual(['Bracket is finished']);
+});
+
+test('tells once that a print is finished, also after a restart', async () => {
+  await see({ state: 2, deviceState: 0 });
+  expect(news).toEqual([]);
+  await see(printing);
+  // For a moment while it prints.
+  await see({ state: 0 });
+  open();
+  await see({ state: 2, deviceState: 0 });
+  await see({});
+  expect(news).toEqual([
+    {
+      ...{ printer: 'Ender', file: FILE, title: 'Bracket is finished' },
+      body: 'Ender. Take it off the build plate.',
+    },
+  ]);
+});
+
+test.each([
+  [{ state: 3, deviceState: 0, err: { errcode: 7 } }, ['Bracket failed']],
+  [{ state: 4, deviceState: 0, err: { errcode: 7 } }, ['Bracket failed']],
+  [{ state: 5 }, ['Bracket is paused']],
+  [{ state: 0, deviceState: 0 }, ['Bracket is not printing any more']],
+  [{ state: 4, deviceState: 0 }, []],
+])('after printing, %o is the news %p', async (status, titles) => {
+  await see(printing);
+  await see(status);
+  await see({});
+  expect(news.map(({ title }) => title)).toEqual(titles);
+});
+
+test('a printer that is off for a while has no news', async () => {
+  await see(printing);
+  const { status } = printer;
+  printer.stop();
+  await see({});
+  expect(news).toEqual([]);
+  printer = new FakePrinter();
+  printer.status = status;
+  await see({ state: 2, deviceState: 0 });
+  expect(news).toHaveLength(1);
+});

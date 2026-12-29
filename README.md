@@ -95,7 +95,10 @@ that print only. In the web interface you start your own prints with two ticks.
 It refuses when the printer is busy or reports an error, when the job is for another printer, plate or
 filament profile, and when the spool does not hold enough. It subtracts the filament once the printer
 reports the print. A print that fails later still counts as fully used: correct the spool with
-`save_spool`. See [printing](docs/printing.md) for how it talks to the printer.
+`save_spool`.
+
+The Printers page pauses, resumes and stops a print. With notifications on, your phone tells you when a
+print is finished, failed or paused by itself. See [printing](docs/printing.md) for how it talks to the printer.
 
 ## Calibrate a filament
 

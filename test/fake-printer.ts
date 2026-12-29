@@ -11,7 +11,8 @@ function firstField(form: string): string {
 
 /**
  * Stands in for an Ender-3 V3 KE. The status was recorded from a real one while it printed. The
- * upload and file list behave as seen on the real one. The start does too.
+ * upload and file list behave as seen on the real one. The start does too. Pause, resume and stop follow
+ * the printer's own web page.
  */
 export class FakePrinter {
   readonly commands: Record<string, unknown>[] = [];
@@ -25,7 +26,8 @@ export class FakePrinter {
   photo: Uint8Array<ArrayBuffer> | undefined = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
   photosTaken = 0;
   /** What goes wrong. */
-  fault: 'none' | 'ignores start' | 'loses upload' | 'busy after upload' = 'none';
+  fault: 'none' | 'ignores start' | 'ignores control' | 'loses upload' | 'busy after upload' =
+    'none';
 
   private readonly http = Bun.serve({
     port: 0,
@@ -101,5 +103,11 @@ export class FakePrinter {
       // The firmware drops the connection after it accepted a start.
       socket.close();
     }
+    if (command.method !== 'set' || this.fault === 'ignores control') return;
+    const { pause, stop } = command.params;
+    // The real one takes 0 and 1 here, not true and false.
+    if (stop === 1) this.status = { ...this.status, state: 4, deviceState: 0 };
+    else if (pause === 1) this.status = { ...this.status, state: 5 };
+    else if (pause === 0) this.status = { ...this.status, state: 1 };
   }
 }

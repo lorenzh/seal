@@ -113,6 +113,16 @@
   @apply min-w-4.5 rounded-full bg-blue px-1 text-center text-[0.7rem]/4.5 font-semibold text-background tabular-nums;
 }
 
+/* A choice of two or more next to each other. The corners inside follow those of the frame. */
+@utility switch-frame {
+  --switch-gap: 0.125rem;
+  @apply rounded-xl! border border-input bg-card p-(--switch-gap);
+}
+
+@utility switch-item {
+  border-radius: calc(var(--radius) * 1.4 - 1px - var(--switch-gap)) !important;
+}
+
 @utility scroll-area {
   @apply @container min-h-0 flex-1 overflow-y-auto overscroll-contain;
 }

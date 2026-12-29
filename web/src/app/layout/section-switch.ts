@@ -10,13 +10,13 @@ import { PAGE_NAMES, SECTIONS, type SectionName } from './sections';
   imports: [RouterLink, RouterLinkActive],
   host: { class: 'mr-auto min-w-0 lg:hidden' },
   template: `
-    <nav [attr.aria-label]="name()" class="flex flex-wrap rounded-xl border border-input bg-card p-0.5">
+    <nav [attr.aria-label]="name()" class="flex flex-wrap switch-frame">
       @for (page of pages(); track page.path) {
         <a
           [routerLink]="page.path"
           routerLinkActive="bg-secondary font-medium"
           ariaCurrentWhenActive="page"
-          class="flex min-h-10 min-w-0 items-center gap-1.5 rounded-[10px] px-3 outline-none focus-visible:ring-3"
+          class="flex min-h-10 min-w-0 items-center switch-item gap-1.5 px-3 outline-none focus-visible:ring-3"
         >
           <span class="truncate">{{ page.name }}</span>
           @if (page.waiting) {

@@ -137,10 +137,10 @@ const DEFAULT_PROCESS = /^0\.20mm Standard/;
                   [value]="process()"
                   (valueChange)="process.set($any($event))"
                   aria-labelledby="height"
-                  class="grid w-full grid-cols-[repeat(auto-fit,minmax(3.5rem,1fr))] rounded-[10px] border border-input bg-card p-0.5"
+                  class="grid w-full grid-cols-[repeat(auto-fit,minmax(3.5rem,1fr))] switch-frame"
                 >
                   @for (option of heights; track option.name) {
-                    <button hlmToggleGroupItem class="rounded-lg! px-0! tabular-nums" [value]="option.name">
+                    <button hlmToggleGroupItem class="switch-item px-0! tabular-nums" [value]="option.name">
                       {{ option.height }}
                     </button>
                   }

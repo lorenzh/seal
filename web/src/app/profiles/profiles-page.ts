@@ -48,10 +48,10 @@ const KINDS: { kind: ProfileKind; name: string }[] = [
           [value]="kind()"
           (valueChange)="kind.set($any($event))"
           aria-label="Kind of profile"
-          class="grid w-full grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] rounded-[10px] border border-input bg-card p-0.5"
+          class="grid w-full grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] switch-frame"
         >
           @for (option of kinds; track option.kind) {
-            <button hlmToggleGroupItem class="rounded-lg!" [value]="option.kind">{{ option.name }}</button>
+            <button hlmToggleGroupItem class="switch-item" [value]="option.kind">{{ option.name }}</button>
           }
         </div>
         <input

@@ -146,10 +146,10 @@ import { shrinkPhoto } from './shrink-photo';
                       [value]="chosen()"
                       (valueChange)="chosen.set($any($event) ?? undefined)"
                       [attr.aria-labelledby]="'value-' + test()"
-                      class="grid w-full grid-cols-[repeat(auto-fit,minmax(4.25rem,1fr))] gap-1 rounded-[10px] border border-input bg-card p-1"
+                      class="grid w-full grid-cols-[repeat(auto-fit,minmax(4.25rem,1fr))] switch-frame gap-0.5"
                     >
                       @for (sample of scale.samples; track sample.value) {
-                        <button hlmToggleGroupItem class="rounded-lg! px-1! tabular-nums" [value]="sample.value">
+                        <button hlmToggleGroupItem class="switch-item px-1! tabular-nums" [value]="sample.value">
                           {{ sample.label }}
                         </button>
                       }

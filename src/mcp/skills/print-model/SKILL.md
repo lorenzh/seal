@@ -20,9 +20,14 @@ to step 5: it does not need to be sliced again. Slice it again when a profile wa
    one plate, all with the same profiles.
 3. **Slice.** `get_upload_command`, run it, `slice`, then `get_job`. Tell the user the print time, the
    filament use and whether the spool holds enough.
-4. **Settings.** Supports, brim, infill and walls come from the process profile. When the model needs
-   something else, create a process profile that inherits the used one, with a name that says what differs.
-   Do not change a profile that other prints use, unless the user wants that.
+4. **Settings.** Supports, brim, infill and walls come from the process profile. When this print needs
+   something else, pass it to `slice`: `settings` with Orca's own names, like `sparse_infill_pattern`
+   gyroid, `sparse_infill_density` 20% or `enable_support` 1 with `support_type` tree(auto), and `speed` in
+   percent. `get_profile` shows the names and what the profile does. Save a process profile only for what the
+   user wants again and again, as a new one that inherits the used one.
+   `pauses` takes heights in millimeters. The print pauses after the last layer that is not above the height,
+   and `get_job` tells the exact one. For a nut or a magnet that is the top of its pocket. Tell the user where
+   it pauses, and that they resume it on the Printers page or at the printer.
 5. **Print.** Ask whether the plate is empty and the spool is loaded. Then call `start_print` and give the
    user the link. Only they can start it, and the request expires after 30 minutes. `get_print_request`
    tells how it went. After a refusal do not ask again on your own.

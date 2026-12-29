@@ -6,6 +6,8 @@ export type Toolpath = {
   shapes: Float32Array;
   /** How many lines are printed when a layer is finished. */
   layerEnds: Uint32Array;
+  /** After how many layers the printer waits for someone. */
+  pauses: number[];
   bed: { width: number; depth: number };
 };
 
@@ -13,6 +15,8 @@ export const KIND = { outside: 0, inside: 1, support: 2 } as const;
 
 const OUTSIDE = /^(Outer wall|Overhang wall|Top surface|Bottom surface|Bridge|Ironing)/;
 const SUPPORT = /^(Support|Skirt|Brim)/;
+/** What makes the usual firmwares wait. */
+const PAUSE = /^(PAUSE|M0|M1|M25|M226|M600|M601)\b/i;
 const ARC_STEP_MM = 1;
 
 class Numbers {
@@ -40,6 +44,7 @@ export class GcodeReader {
   private readonly ends = new Numbers();
   private readonly shapes = new Numbers();
   private readonly layerEnds: number[] = [];
+  private readonly pauses = new Set<number>();
   private bed = { width: 220, depth: 220 };
   private x = 0;
   private y = 0;
@@ -58,6 +63,7 @@ export class GcodeReader {
     else if (line.startsWith('G92')) this.e = parameter(line, 'E') ?? this.e;
     else if (line.startsWith('M83')) this.relative = true;
     else if (line.startsWith('M82')) this.relative = false;
+    else if (this.started && PAUSE.test(line)) this.pauses.add(this.printedLayers());
   }
 
   finish(): Toolpath {
@@ -66,6 +72,8 @@ export class GcodeReader {
       ends: this.ends.finish(),
       shapes: this.shapes.finish(),
       layerEnds: Uint32Array.from(this.layerEnds),
+      // After the last layer there is nothing to wait for.
+      pauses: [...this.pauses].filter((layer) => layer > 0 && layer < this.layerEnds.length),
       bed: this.bed,
     };
   }
@@ -137,8 +145,13 @@ export class GcodeReader {
   }
 
   private endLayer(): void {
-    const lines = this.ends.length / 4;
-    if (lines > (this.layerEnds.at(-1) ?? 0)) this.layerEnds.push(lines);
+    if (this.printedLayers() > this.layerEnds.length) this.layerEnds.push(this.ends.length / 4);
+  }
+
+  /** The layer that has lines but did not end yet counts too. */
+  private printedLayers(): number {
+    const open = this.ends.length / 4 > (this.layerEnds.at(-1) ?? 0);
+    return this.layerEnds.length + (open ? 1 : 0);
   }
 }
 
@@ -148,4 +161,15 @@ function parameter(line: string, letter: string): number | undefined {
   if (at === -1 || (end !== -1 && at > end)) return undefined;
   const value = Number.parseFloat(line.slice(at + 2, at + 16));
   return Number.isNaN(value) ? undefined : value;
+}
+
+/** The height that is reached after each layer. */
+export function layerTops({ layerEnds, shapes }: Toolpath): number[] {
+  return Array.from(layerEnds, (end) => Math.round(shapes[(end - 1) * 4] * 1000) / 1000);
+}
+
+/** How many layers are finished at a height. The server pauses after the same one. */
+export function layersUpTo(tops: number[], height: number): number {
+  const next = tops.findIndex((top) => top > height + 0.001);
+  return next === -1 ? tops.length : next;
 }

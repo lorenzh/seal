@@ -55,7 +55,9 @@ export class PrintWatch {
       if (before?.file === file && before.state === state) return;
       this.remember({ printer, file, state });
       if (state === 'paused' && before?.file === file) {
-        const why = errorCode ? `It reports error ${errorCode}.` : 'It may need filament or help.';
+        const why = errorCode
+          ? `It reports error ${errorCode}.`
+          : 'It is a pause you planned, or the printer needs filament or help.';
         this.tell(before, 'is paused', why);
       }
       return;

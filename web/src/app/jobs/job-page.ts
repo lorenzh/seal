@@ -18,7 +18,14 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
 import { HlmToggleGroup, HlmToggleGroupItem } from '@spartan-ng/helm/toggle-group';
 import { Slicer, showError } from '../api/slicer';
-import { type Job, PLATES, type Plate, type PlateObject, type ProfileList } from '../api/types';
+import {
+  type Job,
+  type JobSettings,
+  PLATES,
+  type Plate,
+  type PlateObject,
+  type ProfileList,
+} from '../api/types';
 import { Daylight } from '../sky/daylight';
 import { sortSpools } from '../spools/sorting';
 import { BackLink } from '../ui/back-link';
@@ -26,9 +33,11 @@ import { clock, duration, grams, modelTitle, shortName, temperatures } from '../
 import { RemoveButton } from '../ui/remove-button';
 import { PartViewer } from '../viewer/part-viewer';
 import type { Size } from '../viewer/scene';
+import { describeSettings, pauseText, sameSettings, tidy } from './job-settings';
 import { isPlain, plainObject, sameObjects } from './plate';
 import { PlateEditor } from './plate-editor';
 import { PrintDialog, type PrintDialogContext } from './print-dialog';
+import { SettingsEditor } from './settings-editor';
 
 const DEFAULT_PROCESS = /^0\.20mm Standard/;
 
@@ -49,6 +58,7 @@ const DEFAULT_PROCESS = /^0\.20mm Standard/;
     PlateEditor,
     RemoveButton,
     RouterLink,
+    SettingsEditor,
   ],
   providers: [provideIcons({ lucideDownload })],
   host: { class: 'flex min-h-0 flex-1 flex-col' },
@@ -79,6 +89,10 @@ const DEFAULT_PROCESS = /^0\.20mm Standard/;
             [objects]="objects()"
             [jobId]="rearranged() ? undefined : done()?.id"
             [color]="spool()?.color"
+            [pauses]="settings().pauses ?? []"
+            (pausesChange)="setPauses($event)"
+            [planned]="repaused()"
+            [editable]="!job()?.setup"
             (measured)="sizes.set($event)"
           />
         } @placeholder {
@@ -143,6 +157,8 @@ const DEFAULT_PROCESS = /^0\.20mm Standard/;
               }
             </div>
 
+            <app-settings-editor [(value)]="settings" [process]="process()" [top]="top()" />
+
             @if (slicer.printers().length > 1) {
               <div class="grid gap-1.5">
                 <label hlmLabel for="printer">Printer</label>
@@ -176,7 +192,7 @@ const DEFAULT_PROCESS = /^0\.20mm Standard/;
 
           @if (done(); as job) {
             @if (!changed()) {
-              <dl class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-2 px-4 pt-4 tabular-nums max-xl:order-first xl:border-t xl:pb-4 [&_dd]:text-right">
+              <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 px-4 pt-4 tabular-nums max-xl:order-first xl:border-t xl:pb-4 [&_dd]:text-right">
                 <dt class="text-muted-foreground">Time</dt>
                 <dd>{{ time(job.result.printSeconds) }}</dd>
                 <dt class="text-muted-foreground">Filament</dt>
@@ -188,6 +204,14 @@ const DEFAULT_PROCESS = /^0\.20mm Standard/;
                 <dd>{{ degrees(job.result.nozzleTemperature) }}</dd>
                 <dt class="text-muted-foreground">Bed</dt>
                 <dd>{{ degrees(job.result.bedTemperature) }}</dd>
+                @if (job.result.pauses; as pauses) {
+                  <dt class="text-muted-foreground">Pauses</dt>
+                  <dd>{{ pauseText(pauses) }}</dd>
+                }
+                @if (describe(job.request); as different) {
+                  <dt class="text-muted-foreground">Only here</dt>
+                  <dd class="min-w-0 wrap-anywhere">{{ different }}</dd>
+                }
                 <dt class="text-muted-foreground">Orca</dt>
                 <dd>{{ job.result.orcaVersion }}</dd>
                 <dt class="text-muted-foreground">Profile version</dt>
@@ -260,6 +284,8 @@ export class JobPage {
   protected readonly weight = grams;
   protected readonly time = duration;
   protected readonly degrees = temperatures;
+  protected readonly describe = describeSettings;
+  protected readonly pauseText = pauseText;
   protected readonly busy = signal(false);
 
   private readonly listed = computed(() => this.slicer.jobs().find((job) => job.id === this.id()));
@@ -361,11 +387,30 @@ export class JobPage {
   });
   protected readonly rearranged = computed(() => !sameObjects(this.objects(), this.given()));
 
+  private readonly givenSettings = computed<JobSettings>(() => {
+    const { settings, speed, pauses } = this.job()?.request ?? {};
+    return tidy({ settings, speed, pauses });
+  });
+  protected readonly settings = linkedSignal<{ subject: string; given: JobSettings }, JobSettings>({
+    source: () => ({ subject: this.subject(), given: this.givenSettings() }),
+    computation: (now, previous) =>
+      previous?.source.subject === now.subject ? previous.value : now.given,
+  });
+  /** Whether the pauses are others than in the G-code. */
+  protected readonly repaused = computed(
+    () =>
+      !sameSettings({ pauses: this.settings().pauses }, { pauses: this.givenSettings().pauses }),
+  );
+  protected readonly top = computed(() => {
+    const sizes = this.sizes();
+    return sizes.length ? Math.max(...sizes.map(([, , height]) => height)) : undefined;
+  });
+
   protected readonly choice = computed(() => {
     const [objects, printer, process] = [this.objects(), this.printer()?.profile, this.process()];
     const [filament, plate] = [this.spool()?.filamentProfile, this.plate()];
     if (!objects[0]?.modelId || !printer || !process || !filament || !plate) return undefined;
-    const settings = { printer, process, filament, plate };
+    const settings = { printer, process, filament, plate, ...tidy(this.settings()) };
     if (isPlain(objects)) return { modelId: objects[0].modelId, ...settings };
     return { objects: objects.map(({ name: _, ...object }) => object), ...settings };
   });
@@ -374,7 +419,7 @@ export class JobPage {
     // Another choice would slice the test without what makes it a test.
     if (!job || !choice || job.setup) return false;
     const { request } = job;
-    if (this.rearranged()) return true;
+    if (this.rearranged() || !sameSettings(this.settings(), this.givenSettings())) return true;
     return (['printer', 'process', 'filament', 'plate'] as const).some(
       (key) => request[key] !== choice[key],
     );
@@ -399,6 +444,10 @@ export class JobPage {
     }
     return ready ? '' : 'The printer needs attention';
   });
+
+  protected setPauses(pauses: number[]): void {
+    this.settings.update((settings) => ({ ...settings, pauses }));
+  }
 
   protected async slice(): Promise<void> {
     const choice = this.choice();

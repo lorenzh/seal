@@ -149,6 +149,17 @@ export class Profiles {
     });
   }
 
+  /** Checks settings that one job changes in a process profile, like `save` checks them. */
+  checkSettings(
+    process: string,
+    settings: Record<string, SettingValue>,
+  ): Promise<Record<string, SettingValue>> {
+    const name = `job ${crypto.randomUUID()}`;
+    return this.exclusively(() =>
+      this.readBack({ kind: 'process', name, settings }, process, undefined),
+    );
+  }
+
   /** The system profile that a profile is based on, or the profile itself. */
   async systemProfile(kind: ProfileKind, name: string): Promise<string> {
     return (await this.lineage(kind, name)).at(-1) ?? name;
@@ -241,7 +252,7 @@ export class Profiles {
    * come back as it went in is refused.
    */
   private async readBack(
-    { kind, name, settings }: SaveProfile,
+    { kind, name, settings }: Pick<SaveProfile, 'kind' | 'name' | 'settings'>,
     inherits: string,
     before: ProfileFile | undefined,
   ): Promise<Record<string, SettingValue>> {

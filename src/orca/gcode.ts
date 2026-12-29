@@ -11,6 +11,13 @@ export function readSettings(gcode: string): Map<string, string> {
   return settings;
 }
 
+/** Orca writes a text of several lines into one line of the config block. */
+export function textSetting(settings: Map<string, string>, key: string): string {
+  return (settings.get(key) ?? '').replace(/\\(.)/g, (_, letter: string) =>
+    letter === 'n' ? '\n' : letter === 'r' ? '' : letter,
+  );
+}
+
 /** Reads a number. A list, one value per filament, gives its first entry. */
 export function numberSetting(settings: Map<string, string>, key: string): number {
   const raw = settings.get(key)?.split(',')[0];

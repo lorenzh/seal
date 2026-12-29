@@ -7,6 +7,7 @@ import { jobs } from '../db/schema.ts';
 import { OrcaError } from '../orca/cli.ts';
 import type { Plate } from '../orca/plates.ts';
 import type { GitRepository } from './git.ts';
+import { type JobSettings, jobSettings } from './job-settings.ts';
 import type { Models } from './models.ts';
 import {
   checkObjects,
@@ -21,21 +22,23 @@ import type { ProfileChoice, Profiles } from './profiles.ts';
 import { RequestError } from './request-error.ts';
 import { type SliceResult, type SliceSetup, slice } from './slice.ts';
 
-export type JobRequest = ProfileChoice & {
-  /** The model, or the first one of several. */
-  modelId: string;
-  plate: Plate;
-  /** Only when it is more than one model as it is. */
-  objects?: PlateObject[];
-};
+export type JobRequest = ProfileChoice &
+  JobSettings & {
+    /** The model, or the first one of several. */
+    modelId: string;
+    plate: Plate;
+    /** Only when it is more than one model as it is. */
+    objects?: PlateObject[];
+  };
 
-export type SliceChoice = ProfileChoice & {
-  plate?: Plate;
-  /** One model as it is. */
-  modelId?: string;
-  /** Or models to turn, scale, copy or print together. */
-  objects?: ObjectChoice[];
-};
+export type SliceChoice = ProfileChoice &
+  JobSettings & {
+    plate?: Plate;
+    /** One model as it is. */
+    modelId?: string;
+    /** Or models to turn, scale, copy or print together. */
+    objects?: ObjectChoice[];
+  };
 
 export type Job = {
   id: string;
@@ -90,9 +93,13 @@ export class Jobs {
     }
     const objects = await this.objects(choice);
     const { printer, process, filament } = choice;
+    const { settings, ...others } = jobSettings(choice);
+    const profileCommit = await this.profiles.prepareSlice(choice);
     const request: JobRequest = {
       ...{ modelId: objects[0]?.modelId ?? '', printer, process, filament, plate },
       ...(!isPlain(objects) && { objects }),
+      ...(settings && { settings: await this.profiles.checkSettings(process, settings) }),
+      ...others,
     };
     const job: Job = {
       id: Bun.randomUUIDv7(),
@@ -100,7 +107,7 @@ export class Jobs {
       createdAt: new Date().toISOString(),
       modelName: plateName(objects),
       request,
-      profileCommit: await this.profiles.prepareSlice(request),
+      profileCommit,
       ...(setup && { setup }),
     };
     this.store(job);

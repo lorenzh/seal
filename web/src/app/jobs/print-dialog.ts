@@ -7,6 +7,7 @@ import { HlmDialogTitle } from '@spartan-ng/helm/dialog';
 import { errorText, Slicer } from '../api/slicer';
 import type { Job, PrintPlan, Spool } from '../api/types';
 import { duration, grams, modelTitle, temperatures } from '../ui/format';
+import { describeSettings, pauseText } from './job-settings';
 
 export type PrintDialogContext = {
   job: Extract<Job, { status: 'done' }>;
@@ -34,6 +35,14 @@ export type PrintDialogContext = {
       <dd>{{ nozzle }}</dd>
       <dt class="text-muted-foreground">Bed</dt>
       <dd>{{ bed }}</dd>
+      @if (pauses) {
+        <dt class="text-muted-foreground">Pauses</dt>
+        <dd>{{ pauses }}, until you resume it</dd>
+      }
+      @if (different) {
+        <dt class="text-muted-foreground">Only here</dt>
+        <dd class="min-w-0 wrap-anywhere">{{ different }}</dd>
+      }
     </dl>
     <div>
       <label class="flex min-h-11 items-center gap-3">
@@ -68,6 +77,9 @@ export class PrintDialog {
   protected readonly left = grams(this.context.spool.remainingGrams - this.result.filamentGrams);
   protected readonly nozzle = temperatures(this.result.nozzleTemperature);
   protected readonly bed = temperatures(this.result.bedTemperature);
+
+  protected readonly pauses = pauseText(this.result.pauses ?? []);
+  protected readonly different = describeSettings(this.context.job.request);
 
   protected readonly empty = signal(false);
   protected readonly loaded = signal(false);

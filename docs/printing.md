@@ -36,6 +36,12 @@ a recording of our own printer.
   pictures instead and share them between all who watch.
 - Some numbers arrive as strings.
 
+## Pauses in the G-code
+
+A job can have pauses (see [slicing](slicing.md)). The G-code then has the command from the printer profile,
+which is `PAUSE` for the KE. **Not tried on the real printer yet.** Test it with a small part first, also how long
+the nozzle and the bed stay warm while it waits.
+
 ## News about a print
 
 `src/core/print-watch.ts` looks at every printer twice a minute and sends a notification when a print is

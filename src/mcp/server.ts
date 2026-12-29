@@ -41,6 +41,8 @@ that is there and its profile. Do not guess profile names, and ask the user when
 To slice: call get_upload_command and run it, which returns the model id. Call slice, then get_job. Tell the
 user the print time and the filament use.
 To turn, scale or copy models or print several together, pass them to slice as objects.
+For other infill, support, speed or a pause in one print, pass settings, speed and pauses to slice. The
+profile stays as it is. When it pauses, only the user can resume it.
 To print an earlier job again: find it with list_jobs. You do not need to slice it again.
 To print: call start_print and give the user the link from its answer. The print starts only when the user
 confirms it there. get_print_request waits for that and tells how it went.
@@ -138,7 +140,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     'slice',
     {
       description:
-        'Starts slicing an uploaded STL and returns the job. Upload first with get_upload_command. With objects it turns and scales models, and puts several on one plate.',
+        'Starts slicing an uploaded STL and returns the job. Upload first with get_upload_command. With objects it turns and scales models, and puts several on one plate. With settings, speed and pauses this one job differs from its process profile.',
       inputSchema: sliceInput,
     },
     (request) => answer(async () => describeJob(await core.jobs.start(request), link)),

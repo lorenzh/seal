@@ -33,7 +33,7 @@ const spool = (id: string, filamentProfile: string, remainingGrams: number) => (
 });
 
 async function open(
-  answers: { printer?: object; spools?: object[] } = {},
+  answers: { printer?: object; spools?: object[]; job?: object } = {},
   inputs: Record<string, string> = { id: 'j1' },
 ) {
   TestBed.configureTestingModule({
@@ -49,7 +49,7 @@ async function open(
   };
   fixture.detectChanges();
   http.expectOne('/api/printers').flush([{ ...PRINTER, ...answers.printer }]);
-  http.expectOne('/api/jobs').flush([JOB]);
+  http.expectOne('/api/jobs').flush([answers.job ?? JOB]);
   http
     .expectOne('/api/spools')
     .flush(answers.spools ?? [spool('petg', 'PETG', 900), spool('pla', 'PLA', 500)]);
@@ -145,5 +145,56 @@ it('slices again when a model is copied, and sends everything on the plate', asy
   expect(request.body).toEqual({
     ...settings,
     objects: [{ modelId, copies: 3, rotation: { x: 90, y: 0, z: 0 }, scale: 1 }],
+  });
+});
+
+const DIFFERENT = {
+  ...{ settings: { sparse_infill_pattern: 'gyroid', wall_loops: '4' }, speed: 80, pauses: [8] },
+};
+
+it('keeps what a job does differently, and slices again without a part of it', async () => {
+  const job = { ...JOB, request: { ...JOB.request, ...DIFFERENT } };
+  const { page, button, settle, http } = await open({ job });
+  expect(button().textContent).toContain('Print…');
+  expect(page.textContent).toContain('Gyroid, speed 80\u00a0%, Wall loops 4. Pause at 8\u00a0mm');
+  (page.querySelector('app-settings-editor button') as HTMLElement).click();
+  await settle();
+  (page.querySelector('[aria-label="Remove the pause at 8\u00a0mm"]') as HTMLElement).click();
+  (page.querySelector('[aria-label="Wall loops like the profile"]') as HTMLElement).click();
+  await settle();
+  expect(button().textContent).toContain('Slice again');
+  button().click();
+  const { request } = http.expectOne((r) => r.method === 'POST' && r.url === '/api/jobs');
+  expect(request.body).toEqual({
+    ...JOB.request,
+    ...{ settings: { sparse_infill_pattern: 'gyroid' }, speed: 80 },
+  });
+});
+
+it('sets infill, support, speed and a pause for one print', async () => {
+  const { page, button, settle, http } = await open();
+  (page.querySelector('app-settings-editor button') as HTMLElement).click();
+  await settle();
+  const type = (id: string, value: string) => {
+    const field = page.querySelector(`#${id}`) as HTMLInputElement;
+    field.value = value;
+    field.dispatchEvent(new Event('change'));
+  };
+  pick(page, 'infill', 'gyroid');
+  type('density', '20');
+  pick(page, 'support', 'tree');
+  type('speed', '500');
+  type('pause', '8.2');
+  page.querySelector('app-settings-editor form')?.dispatchEvent(new Event('submit'));
+  await settle();
+  button().click();
+  const { request } = http.expectOne((r) => r.method === 'POST' && r.url === '/api/jobs');
+  expect(request.body).toEqual({
+    ...JOB.request,
+    settings: {
+      ...{ sparse_infill_pattern: 'gyroid', sparse_infill_density: '20%' },
+      ...{ enable_support: '1', support_type: 'tree(auto)' },
+    },
+    ...{ speed: 200, pauses: [8.2] },
   });
 });

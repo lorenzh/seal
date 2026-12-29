@@ -44,6 +44,11 @@ thin lines, one blue accent, and a small sky that shows how far the print is. Th
   address carries the signed request, so it has to survive signing in.
 - "On the plate" on the job page turns, scales and copies models and adds more of them. The viewer only puts
   them next to each other. Orca finds the real places, which the layers show after slicing.
+- "Only for this print" changes infill, support, speed and pauses of one job. An empty field means like the profile.
+  What an agent set beyond that is listed there and can be taken out.
+- Pauses show as a sheet through the model, and as marks at the layer slider that jump to the layer. The marks
+  come from the G-code, so they are what the printer does, until someone changes the pauses. Then they show the
+  plan for the next slicing.
 - Pause, resume and stop send the name of the file on the page, so that a page that is out of date cannot stop
   another print. Deleting something asks once more right at the button (`ui/remove-button.ts`).
 - The dialog that starts a print takes two steps: the first checks and returns a code, the second needs it. Do

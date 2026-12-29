@@ -1,15 +1,17 @@
-import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, extname, join, resolve } from 'node:path';
 import { type PlacedPart, readWithOrca, type SettingValue, sliceWithOrca } from '../orca/cli.ts';
 import { OrcaDataDir } from '../orca/data-dir.ts';
-import { numberSetting, readSettings } from '../orca/gcode.ts';
+import { numberSetting, readSettings, textSetting } from '../orca/gcode.ts';
 import { bedTemperatureKey, type Plate } from '../orca/plates.ts';
+import { atSpeed, type JobSettings } from './job-settings.ts';
+import { addPauses } from './pauses.ts';
 import { isTurnedOrScaled, type PlateObject, turnAndScale } from './plate-objects.ts';
 import { RequestError } from './request-error.ts';
 import { Mesh } from './stl.ts';
 
-export type SliceRequest = {
+export type SliceRequest = JobSettings & {
   /** One model as it is. The G-code is named after it. */
   modelFile: string;
   /** What to put on the plate instead, when it is more than that. */
@@ -47,6 +49,8 @@ export type SliceResult = {
   printSeconds: number;
   filamentMillimeters: number;
   filamentGrams: number;
+  /** Where the print really pauses. */
+  pauses?: number[];
 };
 
 export type SliceLocations = { orcaHome: string; profilesDir: string; outputDir: string };
@@ -71,13 +75,14 @@ export async function slice(
           ? await placeObjects(request.objects, workDir)
           : [modelFile],
       machineFile: await machineFile(request.printer, setup, dataDir, locations.orcaHome),
-      processFile: await dataDir.profileFile('process', request.process, setup.process),
+      processFile: await processFile(request, dataDir, locations.orcaHome),
       filamentFile: await dataDir.profileFile('filament', request.filament, setup.filament),
       plate,
       outputDir: workDir,
     });
 
-    const settings = readSettings(await Bun.file(output.gcodeFile).text());
+    const gcode = await Bun.file(output.gcodeFile).text();
+    const settings = readSettings(gcode);
     const bedKey = bedTemperatureKey(plate);
     const bedTemperature = {
       firstLayer: numberSetting(settings, `${bedKey}_initial_layer`),
@@ -88,9 +93,13 @@ export async function slice(
       throw new RequestError(`Filament "${request.filament}" does not support the ${plate}`);
     }
 
+    const paused =
+      request.pauses &&
+      addPauses(gcode, request.pauses, textSetting(settings, 'machine_pause_gcode'));
+
     await mkdir(locations.outputDir, { recursive: true });
     const gcodeFile = join(locations.outputDir, `${basename(name, extname(name))}.gcode`);
-    await copyFile(output.gcodeFile, gcodeFile);
+    await Bun.write(gcodeFile, paused?.gcode ?? Bun.file(output.gcodeFile));
 
     return {
       ...output,
@@ -102,6 +111,7 @@ export async function slice(
         otherLayers: numberSetting(settings, 'nozzle_temperature'),
       },
       bedTemperature,
+      ...(paused && { pauses: paused.pauses }),
     };
   } finally {
     await rm(workDir, { recursive: true, force: true });
@@ -127,6 +137,21 @@ async function placeObjects(objects: SliceObject[], dir: string): Promise<string
     for (let copy = 0; copy < object.copies; copy++) files.push(file);
   }
   return files;
+}
+
+/** The process profile with what this job changes. A setting of its own wins over the speed. */
+async function processFile(
+  { process: name, setup, settings, speed }: SliceRequest,
+  dataDir: OrcaDataDir,
+  orcaHome: string,
+): Promise<string> {
+  const file = await dataDir.profileFile('process', name, setup?.process);
+  if (!settings && speed === undefined) return file;
+  const speeds =
+    speed === undefined
+      ? {}
+      : atSpeed(await readWithOrca(orcaHome, dataDir.path, 'process', file), speed);
+  return dataDir.profileFile('process', name, { ...speeds, ...setup?.process, ...settings });
 }
 
 async function machineFile(

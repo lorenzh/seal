@@ -25,6 +25,21 @@ the desktop. For everything else the job has `objects`: the model, how many copi
 name for every piece and arranges them. Rotations are degrees around fixed axes, first x, then y, then z.
 The viewer in the web interface turns models in the same order.
 
+## Settings for one job
+
+A job can differ from its process profile without a new profile: `settings`, `speed` and `pauses` in its request
+(`src/core/job-settings.ts`).
+
+- `settings` go through the same check as a saved profile, so Orca has to understand every value.
+- `speed` is a percentage. It scales walls, infill, top surfaces, gap fill and support. The first layer,
+  bridges, overhangs and travel keep their speed. A speed in `settings` wins. The filament still limits the
+  flow, so more than 100 % often changes little.
+- `pauses` are heights. `src/core/pauses.ts` writes the pause command of the printer profile
+  (`machine_pause_gcode`) into the finished G-code, right before the first layer above the height. The result
+  lists the heights that are really printed by then. Orca's own G-code for layer changes is no way to do that:
+  support has layers of its own in between and would pause twice.
+- A pause above the last layer or a print one part after another is refused.
+
 ## What Orca's CLI needs
 
 These cost time to find out and are easy to break:
@@ -38,6 +53,7 @@ These cost time to find out and are easy to break:
   server refuses that. A piece that is too large for the bed fails.
 - It slices for a plate the filament does not support and leaves the bed cold. The core refuses this.
 - It does not check that a filament fits the printer. The core checks it.
+- It accepts `post_process`, but does not run those scripts.
 - It reads `21O` as 21, `abc` as 0, and drops unknown settings, all with exit code 0.
 
 ## Upgrading Orca

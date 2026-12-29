@@ -8,6 +8,7 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { Login, type Proof, wasCancelled } from '../api/login';
 import { errorText, Slicer } from '../api/slicer';
 import type { AskedPrint } from '../api/types';
+import { describeSettings, pauseText } from '../jobs/job-settings';
 import { PrinterCamera } from '../printer/printer-camera';
 import { BackLink } from '../ui/back-link';
 import { clock, duration, grams, modelTitle, temperatures } from '../ui/format';
@@ -51,6 +52,7 @@ const ANSWERED: Record<Exclude<AskedPrint['state'], 'waiting'>, string> = {
                   [modelId]="modelId"
                   [objects]="objects()"
                   [color]="spool()?.color"
+                  [pauses]="pauses()"
                 />
               } @placeholder {
                 <div class="aspect-video rounded-xl bg-linear-to-b from-haze to-background"></div>
@@ -70,6 +72,14 @@ const ANSWERED: Record<Exclude<AskedPrint['state'], 'waiting'>, string> = {
                 <dd>{{ facts.nozzle }}</dd>
                 <dt class="text-muted-foreground">Bed</dt>
                 <dd>{{ facts.bed }}</dd>
+                @if (facts.pauses) {
+                  <dt class="text-muted-foreground">Pauses</dt>
+                  <dd>{{ facts.pauses }}, until you resume it</dd>
+                }
+                @if (facts.different) {
+                  <dt class="text-muted-foreground">Only here</dt>
+                  <dd>{{ facts.different }}</dd>
+                }
               }
               <dt class="text-muted-foreground">Asked at</dt>
               <dd>{{ time(asked.askedAt) }}</dd>
@@ -178,6 +188,10 @@ export class PrintRequestPage {
   /** Stays the same while the jobs load again, so that the model does not. */
   protected readonly modelId = computed(() => this.job()?.request.modelId);
   protected readonly objects = computed(() => this.job()?.request.objects);
+  protected readonly pauses = computed(() => {
+    const job = this.job();
+    return (job?.status === 'done' && job.result.pauses) || [];
+  });
   protected readonly spool = computed(() =>
     this.slicer.spools().find(({ id }) => id === this.asked()?.spoolId),
   );
@@ -198,6 +212,8 @@ export class PrintRequestPage {
       filament: `${grams(filamentGrams)} of ${this.spool()?.name ?? 'a spool'}`,
       nozzle: temperatures(nozzleTemperature),
       bed: temperatures(bedTemperature),
+      pauses: pauseText(this.pauses()),
+      different: describeSettings(job.request),
     };
   });
 

@@ -1,4 +1,4 @@
-import { GcodeReader, KIND } from './gcode';
+import { GcodeReader, KIND, layersUpTo, layerTops } from './gcode';
 
 function read(gcode: string) {
   const reader = new GcodeReader();
@@ -60,5 +60,18 @@ describe('GcodeReader', () => {
     const ys = [...ends].filter((_, i) => i % 4 === 3);
     expect(top > 0 ? Math.max(...ys) : Math.min(...ys)).toBeCloseTo(top, 1);
     expect([...ends].slice(-2)).toEqual([10, 0]);
+  });
+
+  it('finds pauses between and inside layer changes, and only while it prints', () => {
+    const layer = (z: number, more = '') => `;LAYER_CHANGE\n${more}\nG1 Z${z}\nG1 X${z} E1\n`;
+    const toolpath = read(
+      `M83\nPAUSE\n${layer(0.2)}${layer(0.4)}PAUSE\n${layer(0.6)}${layer(0.8, 'M600')}M0\n; PAUSE`,
+    );
+    expect(toolpath.pauses).toEqual([2, 3]);
+    const tops = layerTops(toolpath);
+    expect(tops).toEqual([0.2, 0.4, 0.6, 0.8]);
+    expect([0.1, 0.2, 0.5, 0.6, 9].map((height) => layersUpTo(tops, height))).toEqual([
+      ...[0, 1, 2, 3, 4],
+    ]);
   });
 });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { FASTEST, MOST_PAUSES, SLOWEST } from './core/job-settings.ts';
 import { PLATES } from './orca/plates.ts';
 
 const degrees = z.number().min(-360).max(360).optional();
@@ -42,5 +43,26 @@ export const sliceInput = z.strictObject({
     .optional()
     .describe(
       'Build plate, which decides the bed temperature. Leave it out to use the one on the printer. A smooth PEI plate is the High Temp Plate',
+    ),
+  settings: z
+    .record(z.string(), z.union([z.string(), z.array(z.string())]))
+    .optional()
+    .describe(
+      'Process settings of Orca for this job only, as strings, with the names from get_profile. For example sparse_infill_pattern gyroid, sparse_infill_density 20%, wall_loops 3, enable_support 1 with support_type tree(auto) or normal(auto). The profile stays as it is',
+    ),
+  speed: z
+    .number()
+    .min(SLOWEST)
+    .max(FASTEST)
+    .optional()
+    .describe(
+      'Percent of the speeds in the process profile, for this job only. Not for the first layer, bridges, overhangs and travel',
+    ),
+  pauses: z
+    .array(z.number().positive())
+    .max(MOST_PAUSES)
+    .optional()
+    .describe(
+      'Heights in millimeters where the print waits until the user resumes it, for example to put in a nut or change the color. It pauses after the last layer that is not above the height. get_job tells the exact heights',
     ),
 });

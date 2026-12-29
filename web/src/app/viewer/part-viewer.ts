@@ -9,18 +9,25 @@ import {
   inject,
   input,
   linkedSignal,
+  model,
   output,
   signal,
   viewChild,
 } from '@angular/core';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucidePause, lucideX } from '@ng-icons/lucide';
+import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmSlider } from '@spartan-ng/helm/slider';
 import { HlmToggleGroup, HlmToggleGroupItem } from '@spartan-ng/helm/toggle-group';
 import type { PlateObject } from '../api/types';
+import { millimeters } from '../jobs/job-settings';
 import { plainObject, sameObjects } from '../jobs/plate';
 import { Daylight } from '../sky/daylight';
 import { HEX_COLOR } from '../ui/format';
-import type { Toolpath } from './gcode';
+import { layersUpTo, layerTops, type Toolpath } from './gcode';
 import { PartScene, type Size } from './scene';
+
+const THUMB_PX = 24;
 
 type View = 'model' | 'layers';
 type Loaded = { models: Map<string, ArrayBuffer> } | { toolpath: Toolpath };
@@ -29,7 +36,8 @@ type Loaded = { models: Map<string, ArrayBuffer> } | { toolpath: Toolpath };
 @Component({
   selector: 'app-part-viewer',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmSlider, HlmToggleGroup, HlmToggleGroupItem],
+  imports: [HlmButton, HlmSlider, HlmToggleGroup, HlmToggleGroupItem, NgIcon],
+  providers: [provideIcons({ lucidePause, lucideX })],
   host: { class: '@container relative block bg-linear-to-b from-haze to-background' },
   template: `
     <canvas
@@ -59,17 +67,48 @@ type Loaded = { models: Map<string, ArrayBuffer> } | { toolpath: Toolpath };
         class="absolute top-3 right-3 bottom-3 @max-3xs:top-19 flex w-12 flex-col items-center gap-3 rounded-xl border bg-background py-3 text-sm tabular-nums"
       >
         <span aria-hidden="true">{{ layers() }}</span>
-        <hlm-slider
-          class="min-h-0! flex-1 justify-center"
-          orientation="vertical"
-          aria-label="Layer"
-          [min]="1"
-          [max]="layers()"
-          [value]="[layer()]"
-          (valueChange)="layer.set($event[0])"
-        />
+        <div class="relative flex min-h-0 w-full flex-1 justify-center">
+          <hlm-slider
+            class="min-h-0! justify-center"
+            orientation="vertical"
+            aria-label="Layer"
+            [min]="1"
+            [max]="layers()"
+            [value]="[layer()]"
+            (valueChange)="layer.set($event[0])"
+          />
+          @for (mark of marks(); track mark.layer) {
+            <button
+              type="button"
+              class="group/mark absolute right-full flex h-11 -translate-y-1/2 items-center outline-none"
+              [style.top]="mark.top"
+              [attr.aria-label]="'Go to the pause at ' + mark.height"
+              (click)="layer.set(mark.layer)"
+            >
+              <span
+                class="flex items-center gap-1 rounded-full bg-blue px-2 py-0.5 whitespace-nowrap text-background ring-ring/50 group-focus-visible/mark:ring-3"
+              >
+                <ng-icon name="lucidePause" class="text-xs" aria-hidden="true" />{{ mark.height }}
+              </span>
+              <span class="h-0.5 w-3 bg-blue" aria-hidden="true"></span>
+            </button>
+          }
+        </div>
         <output class="font-medium" aria-label="Shown layer">{{ layer() }}</output>
       </div>
+    }
+
+    @if (view() === 'layers' && editable() && layer() < layers()) {
+      <button
+        hlmBtn
+        type="button"
+        variant="outline"
+        class="absolute bottom-3 left-3 h-auto min-h-11 min-w-11 max-w-[calc(100%-5.25rem)] @max-3xs:px-0 bg-background! whitespace-normal tabular-nums lg:min-h-9"
+        (click)="togglePause()"
+      >
+        <ng-icon [name]="pausesHere() ? 'lucideX' : 'lucidePause'" aria-hidden="true" />
+        <span class="@max-3xs:sr-only">{{ pausesHere() ? 'Remove pause' : 'Pause here' }}, {{ heightHere() }}</span>
+      </button>
     }
 
     @if (message(); as text) {
@@ -86,6 +125,12 @@ export class PartViewer {
   /** The job whose G-code to show. Without one there is only the model. */
   readonly jobId = input<string>();
   readonly color = input<string>();
+  /** Heights where the print should pause. */
+  readonly pauses = model<number[]>([]);
+  /** Whether the G-code does not have these pauses yet. Otherwise the layers show the ones it has. */
+  readonly planned = input(false);
+  /** Whether pauses can be set here. */
+  readonly editable = input(false);
   /** How large the models are, in the order of `objects`. */
   readonly measured = output<Size[]>();
 
@@ -97,6 +142,27 @@ export class PartViewer {
     return loaded && 'toolpath' in loaded ? loaded.toolpath.layerEnds.length : 0;
   });
   protected readonly layer = linkedSignal(() => this.layers());
+  private readonly tops = computed(() => {
+    const loaded = this.loaded();
+    return loaded && 'toolpath' in loaded ? layerTops(loaded.toolpath) : [];
+  });
+  private readonly pausedLayers = computed(() => {
+    const [loaded, tops] = [this.loaded(), this.tops()];
+    if (!loaded || !('toolpath' in loaded)) return [];
+    if (!this.planned()) return loaded.toolpath.pauses;
+    const layers = this.pauses().map((height) => layersUpTo(tops, height));
+    return [...new Set(layers)].filter((layer) => layer > 0 && layer < tops.length);
+  });
+  protected readonly marks = computed(() =>
+    this.pausedLayers().map((layer) => {
+      const share = 1 - (layer - 1) / (this.layers() - 1);
+      // The middle of the thumb, which stays inside the track.
+      const top = `calc(${share * 100}% + ${THUMB_PX * (0.5 - share)}px)`;
+      return { layer, top, height: this.height(layer) };
+    }),
+  );
+  protected readonly pausesHere = computed(() => this.pausedLayers().includes(this.layer()));
+  protected readonly heightHere = computed(() => this.height(this.layer()));
 
   /** Stays the same while the jobs load again, so that the view does not jump. */
   private readonly shown = computed(() => this.objects() ?? [plainObject(this.modelId(), '')], {
@@ -173,6 +239,7 @@ export class PartViewer {
         }
       } else scene.showToolpath(loaded.toolpath);
     });
+    effect(() => this.scene()?.setPauses(this.pauses()));
     effect(() => {
       this.loaded();
       this.scene()?.setLayer(this.layer());
@@ -189,6 +256,18 @@ export class PartViewer {
         highlight: token('--blue'),
       });
     });
+  }
+
+  protected togglePause(): void {
+    const [tops, layer] = [this.tops(), this.layer()];
+    const others = this.pauses().filter((height) => layersUpTo(tops, height) !== layer);
+    this.pauses.set(
+      this.pausesHere() ? others : [...others, tops[layer - 1]].sort((a, b) => a - b),
+    );
+  }
+
+  private height(layer: number): string {
+    return millimeters(this.tops()[layer - 1] ?? 0);
   }
 }
 

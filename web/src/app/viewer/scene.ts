@@ -1,8 +1,11 @@
 import {
+  Box3,
   BoxGeometry,
   type BufferAttribute,
   BufferGeometry,
   Color,
+  DoubleSide,
+  EdgesGeometry,
   Euler,
   Float32BufferAttribute,
   Group,
@@ -97,6 +100,14 @@ export class PartScene {
   private readonly bedMaterial = new MeshBasicMaterial();
   private readonly gridMaterial = new LineBasicMaterial();
   private readonly plate = new Group();
+  private readonly pauseMaterial = new MeshBasicMaterial({
+    ...{ transparent: true, opacity: 0.4, depthWrite: false, side: DoubleSide },
+  });
+  private readonly pauseEdge = new LineBasicMaterial();
+  private readonly pauses = new Group();
+  private pauseHeights: number[] = [];
+  /** Around the models. Empty when the layers are shown. */
+  private readonly models = new Box3();
   private part?: Mesh<BufferGeometry, ShaderMaterial>;
   private layerEnds: Uint32Array = new Uint32Array();
   private frame = 0;
@@ -108,7 +119,7 @@ export class PartScene {
     this.camera.up.set(0, 0, 1);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.addEventListener('change', () => this.requestDraw());
-    this.scene.add(this.plate);
+    this.scene.add(this.plate, this.pauses);
     this.showPlate(220, 220);
   }
 
@@ -129,6 +140,8 @@ export class PartScene {
     this.uniforms.highlight.value.set(highlight);
     this.bedMaterial.color.set(bed);
     this.gridMaterial.color.set(grid);
+    this.pauseMaterial.color.set(highlight);
+    this.pauseEdge.color.set(highlight);
     this.requestDraw();
   }
 
@@ -201,11 +214,23 @@ export class PartScene {
     }
     this.show(all, MODEL_VERTEX);
     all.computeBoundingBox();
-    if (all.boundingBox) this.frameBox(all.boundingBox.min, all.boundingBox.max);
+    if (all.boundingBox) {
+      this.models.copy(all.boundingBox);
+      this.frameBox(all.boundingBox.min, all.boundingBox.max);
+    }
+    this.drawPauses();
     return parts.map(({ size }) => [size.x, size.y, size.z]);
   }
 
+  /** Marks heights with a thin sheet through the models. */
+  setPauses(heights: number[]): void {
+    this.pauseHeights = heights;
+    this.drawPauses();
+  }
+
   clear(): void {
+    this.models.makeEmpty();
+    this.drawPauses();
     if (!this.part) return;
     this.scene.remove(this.part);
     this.part.geometry.dispose();
@@ -218,6 +243,7 @@ export class PartScene {
     cancelAnimationFrame(this.frame);
     this.clear();
     this.clearPlate();
+    for (const material of [this.pauseMaterial, this.pauseEdge]) material.dispose();
     this.controls.dispose();
     this.renderer.dispose();
   }
@@ -249,8 +275,25 @@ export class PartScene {
   }
 
   private clearPlate(): void {
-    for (const child of this.plate.children) (child as Mesh).geometry.dispose();
-    this.plate.clear();
+    empty(this.plate);
+  }
+
+  private drawPauses(): void {
+    empty(this.pauses);
+    this.requestDraw();
+    if (this.models.isEmpty()) return;
+    const { min, max } = this.models;
+    const margin = Math.max(4, 0.08 * Math.max(max.x - min.x, max.y - min.y));
+    const [width, depth] = [max.x - min.x + 2 * margin, max.y - min.y + 2 * margin];
+    for (const height of this.pauseHeights) {
+      const sheet = new PlaneGeometry(width, depth);
+      const edge = new LineSegments(new EdgesGeometry(sheet), this.pauseEdge);
+      const mark = [new Mesh(sheet, this.pauseMaterial), edge];
+      for (const object of mark) {
+        object.position.set((min.x + max.x) / 2, (min.y + max.y) / 2, height);
+      }
+      this.pauses.add(...mark);
+    }
   }
 
   private frameBox(min: Vector3, max: Vector3): void {
@@ -273,6 +316,11 @@ export class PartScene {
     cancelAnimationFrame(this.frame);
     this.frame = requestAnimationFrame(() => this.renderer.render(this.scene, this.camera));
   }
+}
+
+function empty(group: Group): void {
+  for (const child of group.children) (child as Mesh).geometry.dispose();
+  group.clear();
 }
 
 /** Only what the shader needs, so that text and binary files go together. */

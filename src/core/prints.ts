@@ -1,5 +1,6 @@
 import { requireOwner } from './actor.ts';
 import type { Audit } from './audit.ts';
+import { describeSettings } from './job-settings.ts';
 import type { Jobs } from './jobs.ts';
 import type { Printers } from './printers.ts';
 import type { Profiles } from './profiles.ts';
@@ -53,6 +54,10 @@ export class Prints {
         `Time: ${formatTime(result.printSeconds)}.`,
         `Filament: ${result.filamentGrams.toFixed(1)} g of "${spool.name}", about ${left} g left after it.`,
         `First layer: nozzle ${result.nozzleTemperature.firstLayer} °C, bed ${result.bedTemperature.firstLayer} °C on the ${printer.plate}.`,
+        ...describeSettings(job.request),
+        ...(result.pauses
+          ? [`Pauses at ${result.pauses.join(' and ')} mm, until you resume it.`]
+          : []),
         'Is the bed empty, and is this spool loaded?',
       ].join('\n'),
       confirmationCode,

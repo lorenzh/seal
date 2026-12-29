@@ -40,6 +40,8 @@ export type JobResult = {
   layerHeight: number;
   nozzleTemperature: { firstLayer: number; otherLayers: number };
   bedTemperature: { firstLayer: number; otherLayers: number };
+  /** Heights where the G-code really pauses. */
+  pauses?: number[];
 };
 
 /** Degrees around fixed axes, first x, then y, then z. */
@@ -54,7 +56,17 @@ export type PlateObject = {
   scale: number;
 };
 
-type SliceSettings = {
+/** What one job does differently from its profiles. */
+export type JobSettings = {
+  /** Orca's process settings. They win over `speed`. */
+  settings?: Record<string, SettingValue>;
+  /** Percent of the speeds in the process profile. */
+  speed?: number;
+  /** Heights in millimeters. */
+  pauses?: number[];
+};
+
+type SliceSettings = JobSettings & {
   printer: string;
   process: string;
   filament: string;

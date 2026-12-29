@@ -91,6 +91,9 @@ Add an STL in the web interface, or let an agent upload one. "On the plate" turn
 copies, or adds more models to the same plate. They all use the same spool and settings. The server puts the
 pieces next to each other and says when they do not fit.
 
+"Only for this print" changes the infill, support and speed without a new profile, and lets the printer pause at a
+height, for example to put in a nut. You can also set a pause at a layer in the preview. Agents can do the same.
+
 ## Print
 
 An agent cannot start the printer. `start_print` checks the job and asks you: you get a notification and

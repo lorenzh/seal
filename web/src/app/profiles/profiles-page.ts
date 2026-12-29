@@ -12,6 +12,7 @@ import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmToggleGroup, HlmToggleGroupItem } from '@spartan-ng/helm/toggle-group';
 import { Slicer } from '../api/slicer';
 import type { ProfileKind, ProfileList } from '../api/types';
+import { SectionSwitch } from '../layout/section-switch';
 import { shortName } from '../ui/format';
 
 const KINDS: { kind: ProfileKind; name: string }[] = [
@@ -30,11 +31,15 @@ const KINDS: { kind: ProfileKind; name: string }[] = [
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
+    SectionSwitch,
   ],
   host: { class: 'flex min-h-0 flex-1' },
   template: `
     <section class="pane w-full lg:w-72 lg:flex-none lg:border-r" [class.max-lg:hidden]="open()">
-      <div class="pane-bar"><h1 class="pane-title">Profiles</h1></div>
+      <div class="pane-bar">
+        <app-section-switch section="material" />
+        <h1 class="pane-title max-lg:sr-only">Profiles</h1>
+      </div>
       <div class="grid gap-2 p-3 pb-1">
         <div
           hlmToggleGroup

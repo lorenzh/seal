@@ -1,9 +1,9 @@
 import type { Folder, LibraryFile } from '../api/types';
 
-/** The folder and all groups in it. */
+/** The folder and all folders in it. */
 export function idsWithin(folders: Folder[], id: string): string[] {
-  const groups = folders.filter(({ parentId }) => parentId === id);
-  return [id, ...groups.flatMap((group) => idsWithin(folders, group.id))];
+  const inside = folders.filter(({ parentId }) => parentId === id);
+  return [id, ...inside.flatMap((folder) => idsWithin(folders, folder.id))];
 }
 
 export function filesWithin(folders: Folder[], files: LibraryFile[], id: string): LibraryFile[] {

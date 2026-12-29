@@ -44,7 +44,7 @@ async function open(shown?: string) {
 
 it('shows only what is right in the folder, and counts what is deeper', async () => {
   const root = await open();
-  expect(root.page.textContent).toContain('1 group, 4 files');
+  expect(root.page.textContent).toContain('1 folder, 4 files');
   const names = [...root.page.querySelectorAll('.row')].map((row) => row.textContent);
   expect(names).toHaveLength(2);
   expect(names[1]).toContain('loose');
@@ -97,6 +97,6 @@ it('says what goes with a project before it deletes it', async () => {
   expect(places).toEqual(['Nothing, it is a project']);
   button('Delete project')?.click();
   await settle();
-  expect(page.textContent).toContain('Delete Lamp with 1 group and 4 files?');
+  expect(page.textContent).toContain('Delete Lamp with 1 folder and 4 files?');
   http.expectNone((r) => r.method === 'DELETE');
 });

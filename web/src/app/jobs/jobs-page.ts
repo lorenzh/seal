@@ -6,6 +6,7 @@ import { lucideCheck } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { errorText, Slicer, showError } from '../api/slicer';
 import type { Job, Spool } from '../api/types';
+import { SectionSwitch } from '../layout/section-switch';
 import { day, duration, grams, modelTitle, shortName } from '../ui/format';
 import { PartPreview } from '../ui/part-preview';
 import { RemoveButton } from '../ui/remove-button';
@@ -36,13 +37,17 @@ type Row = {
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
+    SectionSwitch,
   ],
   providers: [provideIcons({ lucideCheck })],
   host: { class: 'flex min-h-0 flex-1' },
   template: `
     <section class="pane w-full lg:w-68 lg:flex-none lg:border-r" [class.max-lg:hidden]="open()">
       <div class="pane-bar">
-        <h1 class="pane-title" aria-live="polite">
+        @if (!selecting()) {
+          <app-section-switch section="parts" />
+        }
+        <h1 class="pane-title" [class.max-lg:sr-only]="!selecting()" aria-live="polite">
           {{ selecting() ? chosen().length + ' selected' : 'Jobs' }}
         </h1>
         @if (selecting()) {

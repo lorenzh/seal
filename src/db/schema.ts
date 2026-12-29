@@ -42,7 +42,7 @@ export const spoolPrints = sqliteTable(
   (table) => [index('spool_prints_spool').on(table.spoolId)],
 );
 
-/** Projects, and the groups in them. */
+/** Projects, and the folders in them. */
 export const folders = sqliteTable('folders', {
   id: text().primaryKey(),
   name: text().notNull(),

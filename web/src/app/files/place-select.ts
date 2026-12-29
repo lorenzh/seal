@@ -3,7 +3,7 @@ import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-
 import { Slicer } from '../api/slicer';
 import { idsWithin } from './tree';
 
-/** Chooses a project or group, or none. */
+/** Chooses a project or folder, or none. */
 @Component({
   selector: 'app-place-select',
   changeDetection: ChangeDetectionStrategy.OnPush,

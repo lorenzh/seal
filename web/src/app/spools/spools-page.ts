@@ -10,6 +10,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
 import { Slicer } from '../api/slicer';
+import { SectionSwitch } from '../layout/section-switch';
 import { ColorDot } from '../ui/color-dot';
 import { grams, shortName } from '../ui/format';
 import { save, saved } from '../ui/saved';
@@ -39,12 +40,14 @@ const SORT_KEY = 'spools.sort';
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
+    SectionSwitch,
   ],
   host: { class: 'flex min-h-0 flex-1' },
   template: `
     <section class="pane flex-1" [class.max-lg:hidden]="open()">
       <div class="pane-bar">
-        <h1 class="pane-title">Spools</h1>
+        <app-section-switch section="material" />
+        <h1 class="pane-title max-lg:sr-only">Spools</h1>
         <a hlmBtn routerLink="/spools/new">Add spool</a>
       </div>
       @if (slicer.spools().length > 1) {

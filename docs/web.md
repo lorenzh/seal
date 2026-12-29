@@ -21,6 +21,9 @@ thin lines, one blue accent, and a small sky that shows how far the print is. Th
 `web/src/styles.css`, under the names Spartan uses.
 
 - The phone comes first. Lists and details are separate pages there and stand side by side from 1024 px.
+- On a phone the navigation has three places: Parts (Jobs and Files), Printers, and Material (Spools and Profiles).
+  The two lists of a place switch in their title bar. The account is next to the printer status on top. From 1024 px
+  every page has its own entry on the left. `layout/sections.ts` decides what belongs together.
 - Light and dark follow sunrise and sunset. There is no switch.
 - Targets are at least 44 px on phones, contrast is at least 4.5:1, and nothing is cut off at 320 px
   with 200 % text.
@@ -39,7 +42,7 @@ thin lines, one blue accent, and a small sky that shows how far the print is. Th
 - The page of a print request asks for a passkey, code or password. The server decides which one, see
   [login](login.md).
 - A print that waits for an answer shows in the app itself, whether or not notifications work: on top of
-  every page, as a badge on Jobs, and at its job and its printer. All of them read `waitingPrints` in `Slicer`.
+  every page, as a badge on Jobs and Parts, and at its job and its printer. All of them read `waitingPrints` in `Slicer`.
 - A request to control a printer works the same way, with its own page `/controls/:id`, a badge on Printers and
   `waitingControls`. `prints/proof-form.ts` asks for the passkey, code or password on both pages.
 - `/connect` is the page that asks whether an agent may connect. `App` shows it without the navigation. Its
@@ -63,7 +66,7 @@ thin lines, one blue accent, and a small sky that shows how far the print is. Th
   arrives it goes dark, so that an old picture never looks live.
 - Spools can be filtered by one or more colours and sorted. Empty spools (less than 1 g) always come last. The names
   of the colours come from the hex value, see `web/src/app/spools/sorting.ts`.
-- The Files page shows one project or group at a time, `/files?folder=<id>`. A file has its own address, `/files/<id>`,
+- The Files page shows one project or folder at a time, `/files?folder=<id>`. A file has its own address, `/files/<id>`,
   and the list next to it shows the folder that the file is in.
 - Documents come from other people. The server sends files only as downloads (`/api/files/<id>/content`), and the app
   draws them itself. Markdown goes through `files/markdown.ts`, which shows raw HTML as text and loads no pictures,

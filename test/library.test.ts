@@ -34,7 +34,7 @@ beforeEach(async () => {
 });
 afterEach(() => rm(dir, { recursive: true, force: true }));
 
-test('an agent sorts files into projects and groups', async () => {
+test('an agent sorts files into projects and folders', async () => {
   const lamp = await server.call('save_folder', { name: ' Lamp ' });
   const feet = await server.call('save_folder', { name: 'Feet', parentId: lamp.id });
   expect(feet.path).toBe('Lamp / Feet');

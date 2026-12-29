@@ -77,7 +77,7 @@ type SliceSettings = JobSettings & {
 export type SliceChoice = SliceSettings &
   ({ modelId: string } | { objects: Omit<PlateObject, 'name'>[] });
 
-/** A project, or a group when it is inside another folder. */
+/** A project, or a folder inside of one. */
 export type Folder = {
   id: string;
   name: string;

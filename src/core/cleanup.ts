@@ -52,7 +52,7 @@ export class Cleanup {
     await this.removeContent([file]);
   }
 
-  /** Deletes a project or group with everything in it. */
+  /** Deletes a project or folder with everything in it. */
   async removeFolder(id: string): Promise<void> {
     requireOwner();
     const { path, files } = this.parts.library.removeFolder(id);

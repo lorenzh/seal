@@ -41,7 +41,7 @@ Before slicing: list_printers gives the machine profile, build plate and state, 
 that is there and its profile. Do not guess profile names, and ask the user when several spools fit.
 To slice: call get_upload_command and run it, which returns the model id. Call slice, then get_job. Tell the
 user the print time and the filament use.
-The models and documents of the user are in projects and groups: list_files shows them, and a model there
+The models and documents of the user are in projects and folders: list_files shows them, and a model there
 slices without another upload. Upload into the project where it belongs. A project can hold documents with
 instructions, for example how to print or assemble its parts. Read those with get_file before you slice for it.
 Sort files with save_folder, move_files and rename_file. Only the user deletes, on the Files page.
@@ -129,7 +129,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
         folderId: z
           .string()
           .optional()
-          .describe('Project or group from list_files. Leave it out for no project'),
+          .describe('Project or folder from list_files. Leave it out for no project'),
         calibrationId: z.string().optional().describe('Upload a JPEG photo to this calibration'),
       }),
       annotations: { readOnlyHint: true },
@@ -148,15 +148,18 @@ the command from get_upload_command. Look at them with get_calibration, call sug
       }),
   );
 
-  const folderId = z.string().nullable().describe('Project or group from list_files. null is none');
+  const folderId = z
+    .string()
+    .nullable()
+    .describe('Project or folder from list_files. null is none');
 
   server.registerTool(
     'list_files',
     {
       description:
-        'Lists all projects and groups, and the models (STL) and documents (PDF, Markdown) of the user with their place. A model slices with its id as modelId.',
+        'Lists all projects and folders, and the models (STL) and documents (PDF, Markdown) of the user with their place. A model slices with its id as modelId.',
       inputSchema: z.object({
-        folderId: z.string().optional().describe('Only the files right in this project or group'),
+        folderId: z.string().optional().describe('Only the files right in this project or folder'),
         search: z.string().optional().describe('Part of the file name'),
         limit: z.number().int().min(1).max(500).default(100),
       }),
@@ -204,22 +207,25 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     'save_folder',
     {
       description:
-        'Creates a project, or a group when you pass a parentId. With an id it renames or moves that folder with everything in it. Look with list_files first whether it is there already.',
+        'Creates a project, or a folder in a project or another folder when you pass a parentId. With an id it renames or moves it with everything in it. Look with list_files first whether it is there already.',
       inputSchema: z.object({
-        id: z.string().optional().describe('Id of an existing folder. Leave it out to create one'),
+        id: z
+          .string()
+          .optional()
+          .describe('Id of an existing project or folder. Leave it out to create one'),
         name: z.string().optional(),
         parentId: z
           .string()
           .nullable()
           .optional()
-          .describe('The project or group that it goes into. null makes it a project'),
+          .describe('The project or folder that it goes into. null makes it a project'),
       }),
       annotations: { destructiveHint: false },
     },
     ({ id, name, parentId }) =>
       answer(() => {
         if (id) return core.library.changeFolder(id, { name, parentId });
-        if (!name) throw new RequestError('A new folder needs a name');
+        if (!name) throw new RequestError('A new project or folder needs a name');
         return core.library.addFolder(name, parentId);
       }),
   );
@@ -227,7 +233,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
   server.registerTool(
     'move_files',
     {
-      description: 'Moves files into a project or group, or out of all of them.',
+      description: 'Moves files into a project or folder, or out of all of them.',
       inputSchema: z.object({ ids: z.array(z.string()).min(1).max(500), folderId }),
       annotations: { destructiveHint: false, idempotentHint: true },
     },

@@ -22,6 +22,7 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { filter, map } from 'rxjs';
 import { errorText, Slicer, showError } from '../api/slicer';
 import type { LibraryFile } from '../api/types';
+import { SectionSwitch } from '../layout/section-switch';
 import { day, fileSize } from '../ui/format';
 import { PartPreview } from '../ui/part-preview';
 import { RemoveButton } from '../ui/remove-button';
@@ -29,7 +30,7 @@ import { FolderForm } from './folder-form';
 import { PlaceSelect } from './place-select';
 import { countOf, filesWithin, fileTitle } from './tree';
 
-/** All models and documents, in projects and groups. */
+/** All models and documents, in projects and folders. */
 @Component({
   selector: 'app-files-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,6 +45,7 @@ import { countOf, filesWithin, fileTitle } from './tree';
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
+    SectionSwitch,
   ],
   providers: [
     provideIcons({
@@ -74,8 +76,10 @@ import { countOf, filesWithin, fileTitle } from './tree';
             >
               <ng-icon name="lucideArrowLeft" class="text-xl" />
             </a>
+          } @else {
+            <app-section-switch section="parts" />
           }
-          <h1 class="pane-title">
+          <h1 class="pane-title" [class.max-lg:sr-only]="!current()">
             {{ current()?.name ?? 'Files' }}
             @if (parent(); as folder) {
               <span class="block truncate text-sm font-normal text-muted-foreground">{{ folder.path }}</span>
@@ -90,11 +94,11 @@ import { countOf, filesWithin, fileTitle } from './tree';
       @if (!selecting()) {
         <div class="flex flex-none flex-wrap gap-x-1 border-b px-2 py-1">
           <button hlmBtn variant="ghost" class="px-2 text-blue" [attr.aria-expanded]="form() === 'new'" (click)="toggleForm('new')">
-            {{ current() ? 'New group' : 'New project' }}
+            {{ current() ? 'New folder' : 'New project' }}
           </button>
           @if (current(); as folder) {
             <button hlmBtn variant="ghost" class="px-2 text-blue" [attr.aria-expanded]="form() === 'edit'" (click)="toggleForm('edit')">
-              {{ folder.parentId ? 'Edit group' : 'Edit project' }}
+              {{ folder.parentId ? 'Edit folder' : 'Edit project' }}
             </button>
           }
           @if (rows().length) {
@@ -110,7 +114,7 @@ import { countOf, filesWithin, fileTitle } from './tree';
         }
         <div class="p-2">
           @if (!selecting()) {
-            <ul aria-label="Projects and groups">
+            <ul aria-label="Projects and folders">
               @for (folder of folders(); track folder.id) {
                 <li>
                   <a class="row" routerLink="/files" [queryParams]="{ folder: folder.id }">
@@ -216,7 +220,7 @@ import { countOf, filesWithin, fileTitle } from './tree';
   `,
 })
 export class FilesPage {
-  /** From the address: the project or group to show. */
+  /** From the address: the project or folder to show. */
   readonly folder = input<string>();
 
   protected readonly slicer = inject(Slicer);
@@ -254,9 +258,9 @@ export class FilesPage {
     return folders
       .filter(({ parentId }) => parentId === this.folderId())
       .map(({ id, name }) => {
-        const groups = folders.filter(({ parentId }) => parentId === id).length;
+        const inner = folders.filter(({ parentId }) => parentId === id).length;
         const inside = countOf(filesWithin(folders, files, id).length, 'file');
-        return { id, name, detail: groups ? `${countOf(groups, 'group')}, ${inside}` : inside };
+        return { id, name, detail: inner ? `${countOf(inner, 'folder')}, ${inside}` : inside };
       });
   });
   protected readonly rows = computed(() =>

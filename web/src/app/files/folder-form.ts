@@ -20,7 +20,7 @@ import { RemoveButton } from '../ui/remove-button';
 import { PlaceSelect } from './place-select';
 import { countOf, filesWithin, idsWithin } from './tree';
 
-/** Creates a project or group, or renames, moves and deletes one. */
+/** Creates a project or folder, or renames, moves and deletes one. */
 @Component({
   selector: 'app-folder-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,7 +28,7 @@ import { countOf, filesWithin, idsWithin } from './tree';
   template: `
     <form class="grid grid-cols-[minmax(0,1fr)] gap-4 border-b bg-muted p-4" (submit)="save($event)">
       <div class="grid gap-1.5">
-        <label hlmLabel for="folder-name">{{ folder() ? 'Name' : inside() ? 'Name of the group' : 'Name of the project' }}</label>
+        <label hlmLabel for="folder-name">{{ folder() ? 'Name' : inside() ? 'Name of the folder' : 'Name of the project' }}</label>
         <input
           hlmInput
           id="folder-name"
@@ -57,7 +57,7 @@ import { countOf, filesWithin, idsWithin } from './tree';
     @if (folder(); as own) {
       <app-remove-button
         class="border-b p-3"
-        [label]="own.parentId ? 'Delete group' : 'Delete project'"
+        [label]="own.parentId ? 'Delete folder' : 'Delete project'"
         [title]="question()"
         [run]="remove"
       />
@@ -85,9 +85,9 @@ export class FolderForm {
     const folder = this.folder();
     if (!folder) return '';
     const { folders, files } = this.slicer.library();
-    const groups = idsWithin(folders, folder.id).length - 1;
+    const inner = idsWithin(folders, folder.id).length - 1;
     const inside = [
-      ...(groups ? [countOf(groups, 'group')] : []),
+      ...(inner ? [countOf(inner, 'folder')] : []),
       countOf(filesWithin(folders, files, folder.id).length, 'file'),
     ];
     return `Delete ${folder.name} with ${inside.join(' and ')}? This cannot be undone. Jobs that were sliced from them stay.`;

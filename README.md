@@ -87,11 +87,11 @@ plate does not print. Change it on the Printers page when you change the plate.
 
 ## Files
 
-The Files page holds all models (STL) and documents (PDF and Markdown). Sort them into projects, and into groups
+The Files page holds all models (STL) and documents (PDF and Markdown). Sort them into projects, and into folders
 inside a project, or leave them outside of both. Documents open right in the app, for example the assembly
 instructions of a project. "Select" moves or deletes several files, or slices several models together.
 
-Agents see the same files. They upload, write Markdown documents, create projects and groups, rename and move.
+Agents see the same files. They upload, write Markdown documents, create projects and folders, rename and move.
 Only you can delete. They read the documents of a project too, so put there what they should know about it.
 
 ## Slice

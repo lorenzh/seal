@@ -11,7 +11,7 @@ const LONGEST_NAME = 60;
 /** More text than that does not help an agent. */
 const LONGEST_TEXT = 100_000;
 
-/** A project, or a group when it is inside another folder. */
+/** A project, or a folder inside of one. */
 export type Folder = {
   id: string;
   name: string;
@@ -30,7 +30,7 @@ export type LibraryFile = {
   addedAt: string;
 };
 
-/** The models and documents of the user, in projects and groups. */
+/** The models and documents of the user, in projects and folders. */
 export class Library {
   constructor(
     private readonly db: Db,
@@ -39,7 +39,7 @@ export class Library {
     private readonly audit: Audit,
   ) {}
 
-  /** All folders by their path, and all files by their name. */
+  /** All projects and folders by their path, and all files by their name. */
   list(): { folders: Folder[]; files: LibraryFile[] } {
     return {
       folders: this.folders(),
@@ -158,7 +158,7 @@ export class Library {
     return folder;
   }
 
-  /** Renames a folder, or moves it with everything in it. */
+  /** Renames a project or folder, or moves it with everything in it. */
   changeFolder(id: string, change: { name?: string; parentId?: string | null }): Folder {
     const before = this.folder(id);
     const { name = before.name, parentId = before.parentId } = change;
@@ -190,7 +190,7 @@ export class Library {
     const inside = this.db.select().from(files).where(inArray(files.folderId, ids)).all();
     this.db.transaction((tx) => {
       tx.delete(files).where(inArray(files.folderId, ids)).run();
-      // The groups in it go with it.
+      // The folders in it go with it.
       tx.delete(folders).where(eq(folders.id, id)).run();
     });
     return { path, files: inside };
@@ -220,10 +220,10 @@ export class Library {
     return `${this.pathOf(this.folder(folder.parentId))} / ${folder.name}`;
   }
 
-  /** The folder itself and all groups in it. */
+  /** The folder itself and all folders in it. */
   private idsWithin(id: string): string[] {
-    const groups = this.db.select().from(folders).where(eq(folders.parentId, id)).all();
-    return [id, ...groups.flatMap((group) => this.idsWithin(group.id))];
+    const inside = this.db.select().from(folders).where(eq(folders.parentId, id)).all();
+    return [id, ...inside.flatMap((folder) => this.idsWithin(folder.id))];
   }
 
   /** Two folders of the same name next to each other would only confuse. */

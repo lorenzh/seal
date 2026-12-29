@@ -56,7 +56,7 @@ export class Slicer {
   readonly printers = lastValue(this.printersResource, []);
   readonly jobs = lastValue(this.jobsResource, []);
   readonly spools = lastValue(this.spoolsResource, []);
-  /** Models and documents, and the projects and groups they are in. */
+  /** Models and documents, and the projects and folders they are in. */
   readonly library = lastValue(this.libraryResource, { folders: [], files: [] });
   /** Prints that agents ask for. */
   readonly askedPrints = lastValue(this.askedResource, { requests: [], prove: [] });
@@ -106,7 +106,7 @@ export class Slicer {
     this.controlsResource.reload();
   }
 
-  /** Adds an STL, PDF or Markdown file to the library, to a project or group when there is one. */
+  /** Adds an STL, PDF or Markdown file to the library, to a project or folder when there is one. */
   upload(file: File, folder: string | null = null): Promise<LibraryFile> {
     const params = { name: file.name, folder: folder ?? '' };
     return this.change(this.http.post<LibraryFile>('/api/files', file, { params }));

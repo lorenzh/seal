@@ -82,13 +82,15 @@ test('reads the status of a working printer', () => {
     file: 'part.gcode',
     ...{ progressPercent: 74, layer: 35, totalLayers: 134, secondsLeft: 10656 },
     nozzle: { temperature: 210.17, target: 210 },
+    homed: true,
+    position: { x: 158.86, y: 18.21, z: 6.87 },
     bed: { temperature: 59.99, target: 60 },
   });
 });
 
 test.each([
   ['idle', { state: 0, deviceState: 0 }, true],
-  ['idle', { state: 0, deviceState: 1 }, false], // For a moment while a print pauses or goes on.
+  ['busy', { state: 0, deviceState: 1 }, false], // For a moment while a print pauses or goes on.
   ['paused', { state: 5, deviceState: 0 }, false],
   ['stopped', { state: 4, deviceState: 0 }, true],
   ['unknown', { state: 9, deviceState: 0 }, false],

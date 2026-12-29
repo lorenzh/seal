@@ -31,8 +31,10 @@ test('offers all tools', async () => {
   const { tools } = await server.client.listTools();
   expect(tools.map((tool) => tool.name).sort()).toEqual([
     'accept_calibration',
+    'control_printer',
     'get_calibration',
     'get_camera_photo',
+    'get_control_request',
     'get_job',
     'get_print_request',
     'get_profile',

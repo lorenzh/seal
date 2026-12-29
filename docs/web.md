@@ -40,6 +40,8 @@ thin lines, one blue accent, and a small sky that shows how far the print is. Th
   [login](login.md).
 - A print that waits for an answer shows in the app itself, whether or not notifications work: on top of
   every page, as a badge on Jobs, and at its job and its printer. All of them read `waitingPrints` in `Slicer`.
+- A request to control a printer works the same way, with its own page `/controls/:id`, a badge on Printers and
+  `waitingControls`. `prints/proof-form.ts` asks for the passkey, code or password on both pages.
 - `/connect` is the page that asks whether an agent may connect. `App` shows it without the navigation. Its
   address carries the signed request, so it has to survive signing in.
 - "On the plate" on the job page turns, scales and copies models and adds more of them. The viewer only puts

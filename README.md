@@ -106,7 +106,8 @@ filament profile, and when the spool does not hold enough. It subtracts the fila
 reports the print. A print that fails later still counts as fully used: correct the spool with
 `save_spool`.
 
-The Printers page pauses, resumes and stops a print. With notifications on, your phone tells you when a
+The Printers page pauses, resumes and stops a print. An agent can only ask for that, or for moving the head to a
+position, and you confirm it like a print. With notifications on, your phone tells you when a
 print is finished, failed or paused by itself. See [printing](docs/printing.md) for how it talks to the printer.
 
 ## Calibrate a filament

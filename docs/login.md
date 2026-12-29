@@ -50,12 +50,17 @@ from claiming a yes that nobody gave.
 
 ## Pause, resume and stop
 
-Only the owner can do this, on the Printers page, without proving again who they are: in an emergency every
-second counts. Agents cannot.
+The owner does this on the Printers page without proving again who they are: in an emergency every second
+counts.
+
+Agents ask for it with `control_printer`, and also to move the head. That works like a print that an agent asks
+for: `src/core/control-requests.ts` holds the request, and only the owner lets it happen, with a passkey, code
+or password. A request is good for one command and 10 minutes, and for the print that ran when the agent
+asked. When the command fails, the agent has to ask again. `src/core/requests.ts` has what both kinds share.
 
 ## Notifications
 
-They come for a print that an agent asks for, and when a print ends or needs help, see
+They come when an agent asks for a print or for control of a printer, and when a print ends or needs help, see
 [printing](printing.md).
 
 `src/push/` sends them through the push service of the browser maker, encrypted for the device. The service

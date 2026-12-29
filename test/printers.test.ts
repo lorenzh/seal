@@ -26,6 +26,7 @@ test('a printer that is off does not hold up the others after the first look', a
     photo: () => Promise.reject(new Error('Not in this test')),
     print: () => Promise.reject(new Error('Not in this test')),
     control: () => Promise.reject(new Error('Not in this test')),
+    move: () => Promise.reject(new Error('Not in this test')),
   });
   const profiles = { systemProfile: async () => 'KE' };
   const printers = new Printers(db, profiles, open, new Audit(db));

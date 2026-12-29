@@ -27,10 +27,12 @@ to step 5: it does not need to be sliced again. Slice it again when a profile wa
    user wants again and again, as a new one that inherits the used one.
    `pauses` takes heights in millimeters. The print pauses after the last layer that is not above the height,
    and `get_job` tells the exact one. For a nut or a magnet that is the top of its pocket. Tell the user where
-   it pauses, and that they resume it on the Printers page or at the printer.
+   it pauses, and that they resume it on the Printers page or at the printer. You can also ask with
+   `control_printer`.
 5. **Print.** Ask whether the plate is empty and the spool is loaded. Then call `start_print` and give the
    user the link. Only they can start it, and the request expires after 30 minutes. `get_print_request`
    tells how it went. After a refusal do not ask again on your own.
 6. **Follow.** The printer heats and prepares for some minutes before the first layer. `list_printers` shows
    the progress. With a camera, `get_camera_photo` shows whether the first layer sticks. When it looks
-   wrong, tell the user at once: you cannot stop the print, but they can on the Printers page of slicer.
+   wrong, tell the user at once: they stop it fastest on the Printers page of slicer. You can also ask with
+   `control_printer` to pause or stop it, and they confirm that with the link.

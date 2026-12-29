@@ -9,7 +9,7 @@ export const PLATES = [
 export type Plate = (typeof PLATES)[number];
 
 export type PrinterStatus = {
-  state: 'idle' | 'printing' | 'finished' | 'failed' | 'stopped' | 'paused' | 'unknown';
+  state: 'idle' | 'printing' | 'finished' | 'failed' | 'stopped' | 'paused' | 'busy' | 'unknown';
   ready: boolean;
   camera: boolean;
   errorCode: number;
@@ -128,7 +128,15 @@ export type Commit = { revision: string; date: string; reason: string };
 
 export type PrintRequest = { jobId: string; printer: string; spoolId: string };
 /** A print that an agent asks for. */
-export type AskedPrint = PrintRequest & {
+export type AskedPrint = PrintRequest & Asked;
+/** Something else that an agent asks for. `file` is what prints, `position` where the head goes. */
+export type AskedControl = Asked & {
+  printer: string;
+  action: PrintControl | 'move';
+  file?: string;
+  position?: { x: number; y: number; z: number };
+};
+type Asked = {
   id: string;
   agent: string;
   title: string;
@@ -139,6 +147,7 @@ export type AskedPrint = PrintRequest & {
 };
 /** All of them, and how the owner can prove here that they are present. */
 export type AskedPrints = { requests: AskedPrint[]; prove: ('passkey' | 'code' | 'password')[] };
+export type AskedControls = { requests: AskedControl[] };
 export type PrintPlan = { started: false; question: string; confirmationCode: string };
 
 export const CALIBRATION_TESTS = ['temperature', 'pressure_advance', 'flow'] as const;

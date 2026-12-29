@@ -14,6 +14,7 @@ const { ORCA_HOME = '/opt/orca', DEV_DATA, DEV_URL = 'http://localhost:8790' } =
 
 const dataDir = DEV_DATA ?? (await mkdtemp(join(tmpdir(), 'slicer-dev-')));
 const printer = new FakePrinter();
+printer.busyMs = 8_000;
 const idle = printer.status;
 const core = await openCore(ORCA_HOME, dataDir, () => printer.connect());
 if (!core.printers.hasAny()) {

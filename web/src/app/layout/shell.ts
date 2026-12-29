@@ -50,6 +50,19 @@ import { NowPrinting } from './now-printing';
             </a>
           }
         }
+        @for (asked of slicer.waitingControls(); track asked.id) {
+          @if (!isOpen(asked.id)) {
+            <a
+              [routerLink]="['/controls', asked.id]"
+              class="flex min-h-11 flex-wrap items-center gap-x-3 border-b bg-muted px-4 py-2 outline-none focus-visible:ring-3 focus-visible:ring-inset"
+            >
+              <span class="min-w-0 flex-1 basis-40 wrap-anywhere">
+                {{ asked.agent }} asks: {{ asked.title }}
+              </span>
+              <span class="font-medium text-blue">Answer</span>
+            </a>
+          }
+        }
         <router-outlet />
       </main>
 
@@ -99,7 +112,13 @@ export class Shell {
       /** Prints that agents ask for. */
       waiting: this.slicer.waitingPrints().length,
     },
-    { path: '/printer', name: 'Printers', icon: 'printer3d', count: 0, waiting: 0 },
+    {
+      path: '/printer',
+      name: 'Printers',
+      icon: 'printer3d',
+      count: 0,
+      waiting: this.slicer.waitingControls().length,
+    },
     {
       path: '/spools',
       name: 'Spools',
@@ -113,6 +132,7 @@ export class Shell {
 
   /** The page of a request needs no hint that leads to it. */
   protected isOpen(id: string): boolean {
-    return this.router.lastSuccessfulNavigation()?.finalUrl?.toString() === `/prints/${id}`;
+    const url = this.router.lastSuccessfulNavigation()?.finalUrl?.toString();
+    return url === `/prints/${id}` || url === `/controls/${id}`;
   }
 }

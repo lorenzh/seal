@@ -1,18 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
-import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
-import { HlmInput } from '@spartan-ng/helm/input';
-import { HlmLabel } from '@spartan-ng/helm/label';
-import { Login, type Proof, wasCancelled } from '../api/login';
-import { errorText, Slicer } from '../api/slicer';
+import type { Proof } from '../api/login';
+import { Slicer } from '../api/slicer';
 import type { AskedPrint } from '../api/types';
 import { describeSettings, pauseText } from '../jobs/job-settings';
 import { PrinterCamera } from '../printer/printer-camera';
 import { BackLink } from '../ui/back-link';
 import { clock, duration, grams, modelTitle, temperatures } from '../ui/format';
 import { PartViewer } from '../viewer/part-viewer';
+import { ProofForm } from './proof-form';
 
 const ANSWERED: Record<Exclude<AskedPrint['state'], 'waiting'>, string> = {
   starting: 'The printer is getting this print.',
@@ -26,7 +24,7 @@ const ANSWERED: Record<Exclude<AskedPrint['state'], 'waiting'>, string> = {
 @Component({
   selector: 'app-print-request-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BackLink, HlmButton, HlmCheckbox, HlmInput, HlmLabel, PartViewer, PrinterCamera],
+  imports: [BackLink, HlmCheckbox, PartViewer, PrinterCamera, ProofForm],
   host: { class: 'flex min-h-0 flex-1 flex-col' },
   template: `
     <div class="pane-bar">
@@ -100,58 +98,12 @@ const ANSWERED: Record<Exclude<AskedPrint['state'], 'waiting'>, string> = {
                   <span class="min-w-0 wrap-anywhere">{{ spool()?.name ?? 'The right spool' }} is loaded</span>
                 </label>
               </div>
-              <form class="grid grid-cols-[minmax(0,1fr)] gap-3" (submit)="confirm($event)">
-                @if (way() !== 'passkey') {
-                  <input class="hidden" name="username" autocomplete="username" value="slicer" readonly />
-                  <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
-                    <label hlmLabel for="proof">
-                      {{ way() === 'code' ? 'Code from your authenticator app' : 'Your password' }}
-                    </label>
-                    @if (way() === 'code') {
-                      <input
-                        hlmInput
-                        id="proof"
-                        name="proof"
-                        inputmode="numeric"
-                        autocomplete="one-time-code"
-                        required
-                      />
-                    } @else {
-                      <input
-                        hlmInput
-                        id="proof"
-                        name="proof"
-                        type="password"
-                        autocomplete="current-password"
-                        required
-                      />
-                    }
-                  </div>
-                }
-                @if (problem(); as text) {
-                  <p role="alert" class="text-destructive wrap-anywhere">{{ text }}</p>
-                }
-                <button hlmBtn type="submit" [class]="wrapping" [disabled]="!ready()">
-                  {{
-                    busy() ? 'Starting' : way() === 'passkey' ? 'Start print with passkey' : 'Start print'
-                  }}
-                </button>
-                @if (otherWay(); as other) {
-                  <button hlmBtn type="button" variant="ghost" [class]="wrapping" (click)="chosen.set(other)">
-                    {{ WAY_NAMES[other] }}
-                  </button>
-                }
-                <button
-                  hlmBtn
-                  type="button"
-                  variant="outline"
-                  [class]="wrapping"
-                  [disabled]="busy()"
-                  (click)="refuse()"
-                >
-                  Do not print
-                </button>
-              </form>
+              <app-proof-form
+                [action]="{ name: 'Start print', busy: 'Starting', refuse: 'Do not print' }"
+                [allowed]="empty() && loaded()"
+                [confirm]="confirm"
+                [refuse]="refuse"
+              />
             }
           </div>
         } @else if (slicer.askedPrints.known()) {
@@ -164,15 +116,8 @@ const ANSWERED: Record<Exclude<AskedPrint['state'], 'waiting'>, string> = {
 export class PrintRequestPage {
   readonly id = input.required<string>();
   protected readonly slicer = inject(Slicer);
-  private readonly login = inject(Login);
   private readonly router = inject(Router);
   protected readonly answered = ANSWERED;
-  protected readonly wrapping = 'h-auto min-h-11 max-w-full whitespace-normal';
-  protected readonly WAY_NAMES = {
-    passkey: 'Use a passkey instead',
-    code: 'Use a code instead',
-    password: 'Use your password instead',
-  };
 
   protected readonly asked = computed(() =>
     this.slicer.askedPrints().requests.find(({ id }) => id === this.id()),
@@ -217,55 +162,17 @@ export class PrintRequestPage {
     };
   });
 
-  /** The ways to prove that work on the server and in this browser, the best one first. */
-  private readonly ways = computed(() =>
-    this.slicer.askedPrints().prove.filter((way) => way !== 'passkey' || this.login.passkeysWork()),
-  );
-  protected readonly chosen = signal<keyof typeof this.WAY_NAMES | undefined>(undefined);
-  protected readonly way = computed(() => this.chosen() ?? this.ways()[0]);
-  protected readonly otherWay = computed(() => this.ways().find((way) => way !== this.way()));
-
   protected readonly empty = signal(false);
   protected readonly loaded = signal(false);
-  protected readonly busy = signal(false);
-  protected readonly problem = signal('');
-  protected readonly ready = computed(() => this.empty() && this.loaded() && !this.busy());
 
   protected time(date: string): string {
     return clock(new Date(date));
   }
 
-  protected async confirm(event: Event): Promise<void> {
-    event.preventDefault();
-    if (!this.ready()) return;
-    const typed = String(new FormData(event.target as HTMLFormElement).get('proof') ?? '');
-    await this.run(async () => {
-      await this.slicer.confirmPrint(this.id(), await this.proof(typed));
-      toast.success(`${this.title()} is printing`);
-      await this.router.navigateByUrl('/printer');
-    });
-  }
-
-  protected refuse(): Promise<void> {
-    return this.run(() => this.slicer.refusePrint(this.id()));
-  }
-
-  private async proof(typed: string): Promise<Proof> {
-    const way = this.way();
-    if (way === 'passkey') return { passkey: await this.login.askPasskey() };
-    return way === 'code' ? { code: typed } : { password: typed };
-  }
-
-  private async run(task: () => Promise<unknown>): Promise<void> {
-    this.busy.set(true);
-    this.problem.set('');
-    try {
-      await task();
-    } catch (error) {
-      if (!wasCancelled(error)) this.problem.set(errorText(error));
-      this.slicer.refresh();
-    } finally {
-      this.busy.set(false);
-    }
-  }
+  protected readonly confirm = async (proof: Proof): Promise<void> => {
+    await this.slicer.confirmPrint(this.id(), proof);
+    toast.success(`${this.title()} is printing`);
+    await this.router.navigateByUrl('/printer');
+  };
+  protected readonly refuse = () => this.slicer.refusePrint(this.id());
 }

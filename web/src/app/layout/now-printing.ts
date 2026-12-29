@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Slicer } from '../api/slicer';
+import { goesOn } from '../printer/states';
 import { Daylight } from '../sky/daylight';
 import { SkyStrip } from '../sky/sky-strip';
 import { clock, modelTitle } from '../ui/format';
@@ -37,7 +38,7 @@ export class NowPrinting {
     this.slicer
       .printers()
       .flatMap((printer) => (printer.online ? [printer.status] : []))
-      .filter(({ state }) => state === 'printing' || state === 'paused')
+      .filter((s) => s.state === 'printing' || s.state === 'paused' || goesOn(s))
       .sort((a, b) => a.secondsLeft - b.secondsLeft),
   );
 
@@ -57,7 +58,7 @@ export class NowPrinting {
       return {
         title: modelTitle(next.file),
         share: `${next.progressPercent} %`,
-        detail: next.state === 'paused' ? 'Paused' : `Done at ${end}`,
+        detail: goesOn(next) ? 'Heating up' : next.state === 'paused' ? 'Paused' : `Done at ${end}`,
       };
     }
     const printers = this.slicer.printers();
@@ -65,7 +66,9 @@ export class NowPrinting {
     if (!printer) return undefined;
     if (printers.length > 1) {
       const ready = printers.filter((p) => p.online && p.status.ready).length;
-      const attention = printers.find((p) => p.online && !p.status.ready);
+      const attention = printers.find(
+        (p) => p.online && !p.status.ready && p.status.state !== 'busy',
+      );
       return {
         title: `${ready} of ${printers.length} printers ready`,
         share: '',
@@ -76,7 +79,9 @@ export class NowPrinting {
       ? 'Not reachable'
       : printer.status.ready
         ? 'Ready'
-        : 'Needs attention';
+        : printer.status.state === 'busy'
+          ? 'Busy'
+          : 'Needs attention';
     return { title: printer.name, share: '', detail };
   });
 }

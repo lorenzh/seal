@@ -4,6 +4,7 @@ import { printers } from '../db/schema.ts';
 import type { Plate } from '../orca/plates.ts';
 import {
   type Control,
+  type Position,
   type Printer,
   PrinterError,
   type PrinterStatus,
@@ -102,9 +103,10 @@ export class Printers {
   }
 
   /**
-   * Pauses, resumes or stops a print. `file` is what the owner saw printing.
+   * Pauses, resumes or stops a print. `file` is what the owner saw printing, and `askedBy` the agent
+   * that wanted it.
    */
-  async control(name: string, action: Control, file: string): Promise<void> {
+  async control(name: string, action: Control, file: string, askedBy?: string): Promise<void> {
     requireOwner();
     const { host, connection } = await this.get(name);
     this.onControl(name, action, file);
@@ -116,7 +118,19 @@ export class Printers {
     }
     // Once more, because a look at the printer in the meantime still saw the old state.
     this.onControl(name, action, file);
-    this.audit.add(DONE[action], `${fileTitle(file)} on ${name}`);
+    this.audit.add(DONE[action], `${fileTitle(file)} on ${name}${by(askedBy)}`);
+  }
+
+  /** Moves the head of a printer that does nothing else. Homes it first when it has to. */
+  async move(name: string, to: Position, askedBy?: string): Promise<void> {
+    requireOwner();
+    const { host, connection } = await this.get(name);
+    try {
+      await connection.move(to);
+    } finally {
+      this.readings.delete(host);
+    }
+    this.audit.add('head-moved', `${name} to X ${to.x}, Y ${to.y}, Z ${to.z}${by(askedBy)}`);
   }
 
   async get(name: string): Promise<PrinterConfig & { connection: Printer }> {
@@ -213,6 +227,10 @@ export class Printers {
 /** The name of the model in a file name that `Prints` made. Other files keep theirs. */
 export function fileTitle(file: string): string {
   return file.replace(/\.gcode$/i, '').replace(/-[0-9a-f]{8}$/, '');
+}
+
+function by(agent?: string): string {
+  return agent ? `, asked by ${agent}` : '';
 }
 
 function checkHost(host: string): void {

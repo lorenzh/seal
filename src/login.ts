@@ -197,7 +197,7 @@ export function createLogin({ core, owner, agents, push }: Login) {
     }
   };
 
-  /** Prints that agents ask for, and the devices that hear about them. Only for the signed-in owner. */
+  /** What agents ask for, and the devices that hear about them. Only for the signed-in owner. */
   const asked = async (route: string, request: Request, origin: string) => {
     const { headers } = request;
     switch (route) {
@@ -215,6 +215,19 @@ export function createLogin({ core, owner, agents, push }: Login) {
       }
       case 'POST /prints/refuse': {
         core.printRequests.refuse((await read(request, z.strictObject({ id: z.string() }))).id);
+        return json({});
+      }
+      case 'GET /controls':
+        return json({ requests: core.controlRequests.list(), prove: owner.waysToProve(origin) });
+      case 'POST /controls/confirm': {
+        const input = await read(request, z.strictObject({ id: z.string(), proof }));
+        core.controlRequests.requireWaiting(input.id);
+        await owner.prove(origin, headers, input.proof);
+        await core.controlRequests.confirm(input.id);
+        return json({});
+      }
+      case 'POST /controls/refuse': {
+        core.controlRequests.refuse((await read(request, z.strictObject({ id: z.string() }))).id);
         return json({});
       }
       case 'GET /devices':

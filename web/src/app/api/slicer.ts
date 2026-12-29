@@ -11,6 +11,7 @@ import { toast } from '@spartan-ng/brain/sonner';
 import { firstValueFrom } from 'rxjs';
 import { Login, type Proof } from './login';
 import type {
+  AskedControls,
   AskedPrints,
   Calibration,
   CalibrationRequest,
@@ -45,6 +46,8 @@ export class Slicer {
 
   private readonly askedResource = httpResource<AskedPrints>(() => '/api/security/prints');
 
+  private readonly controlsResource = httpResource<AskedControls>(() => '/api/security/controls');
+
   readonly printers = lastValue(this.printersResource, []);
   readonly jobs = lastValue(this.jobsResource, []);
   readonly spools = lastValue(this.spoolsResource, []);
@@ -52,6 +55,11 @@ export class Slicer {
   readonly askedPrints = lastValue(this.askedResource, { requests: [], prove: [] });
   readonly waitingPrints = computed(() =>
     this.askedPrints().requests.filter(({ state }) => state === 'waiting'),
+  );
+  /** What agents want to do with a printer besides printing. */
+  readonly askedControls = lastValue(this.controlsResource, { requests: [] });
+  readonly waitingControls = computed(() =>
+    this.askedControls().requests.filter(({ state }) => state === 'waiting'),
   );
   readonly loaded = computed(() => this.jobs.known() && this.spools.known());
   readonly unreachable = computed(() => this.jobsResource.status() === 'error');
@@ -70,6 +78,7 @@ export class Slicer {
         this.printersResource.reload();
         this.spoolsResource.reload();
         this.askedResource.reload();
+        this.controlsResource.reload();
       }
     }, TICK_MS);
     const refresh = () => !document.hidden && this.refresh();
@@ -85,6 +94,7 @@ export class Slicer {
     this.jobsResource.reload();
     this.spoolsResource.reload();
     this.askedResource.reload();
+    this.controlsResource.reload();
   }
 
   upload(file: File): Promise<{ id: string; name: string }> {
@@ -169,6 +179,15 @@ export class Slicer {
 
   refusePrint(id: string): Promise<unknown> {
     return this.change(this.http.post('/api/security/prints/refuse', { id }));
+  }
+
+  /** Lets an agent control a printer once. */
+  confirmControl(id: string, proof: Proof): Promise<unknown> {
+    return this.change(this.http.post('/api/security/controls/confirm', { id, proof }));
+  }
+
+  refuseControl(id: string): Promise<unknown> {
+    return this.change(this.http.post('/api/security/controls/refuse', { id }));
   }
 
   startCalibration(request: CalibrationRequest): Promise<Calibration> {

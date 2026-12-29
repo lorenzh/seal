@@ -5,11 +5,11 @@ import { CALIBRATION_TESTS } from '../core/calibration-tests.ts';
 import type { Core } from '../core/core.ts';
 import { listJobs } from '../core/job-list.ts';
 import type { Job } from '../core/jobs.ts';
-import type { AskedPrint } from '../core/print-requests.ts';
 import { RequestError } from '../core/request-error.ts';
+import type { Asked } from '../core/requests.ts';
 import { OrcaError } from '../orca/cli.ts';
 import { PROFILE_KINDS } from '../orca/data-dir.ts';
-import { PrinterError } from '../printer/creality.ts';
+import { CONTROLS, MOVE_RANGE, PrinterError } from '../printer/creality.ts';
 import { sliceInput } from '../slice-input.ts';
 import { GUIDES, readGuide, skills } from './guides.ts';
 
@@ -42,10 +42,12 @@ To slice: call get_upload_command and run it, which returns the model id. Call s
 user the print time and the filament use.
 To turn, scale or copy models or print several together, pass them to slice as objects.
 For other infill, support, speed or a pause in one print, pass settings, speed and pauses to slice. The
-profile stays as it is. When it pauses, only the user can resume it.
+profile stays as it is.
 To print an earlier job again: find it with list_jobs. You do not need to slice it again.
 To print: call start_print and give the user the link from its answer. The print starts only when the user
 confirms it there. get_print_request waits for that and tells how it went.
+To pause, resume or stop a print, or to move the head of a printer that does nothing: call control_printer.
+It asks the user in the same way, and get_control_request tells what became of it.
 To change settings: save_profile changes them for every later print, so do it only when the user wants that.
 To calibrate a filament: start_calibration slices a test print, which prints like any other job. The user
 adds photos in the web interface or gives them to you: send those as JPEG without location data with
@@ -238,10 +240,10 @@ the command from get_upload_command. Look at them with get_calibration, call sug
       }),
   );
 
-  /** What an agent needs to know about a print that it asked for. */
-  const describe = ({ id, title, state, problem, expiresAt }: AskedPrint) => ({
+  /** What an agent needs to know about something that it asked for. */
+  const describe = ({ id, title, state, problem, expiresAt }: Asked, page = 'prints') => ({
     ...{ id, title, state, problem, expiresAt },
-    ...(state === 'waiting' && { confirmAt: `${pages}/prints/${id}` }),
+    ...(state === 'waiting' && { confirmAt: `${pages}/${page}/${id}` }),
   });
 
   server.registerTool(
@@ -268,6 +270,41 @@ the command from get_upload_command. Look at them with get_calibration, call sug
       annotations: { readOnlyHint: true },
     },
     ({ id }) => answer(async () => describe(await core.printRequests.answerFor(id, WAIT_MS))),
+  );
+
+  const axis = (name: keyof typeof MOVE_RANGE) =>
+    z.number().min(MOVE_RANGE[name][0]).max(MOVE_RANGE[name][1]);
+  server.registerTool(
+    'control_printer',
+    {
+      description:
+        'Asks the user to pause, resume or stop the print that runs, or to move the head to a position. It returns a link where the user confirms it, and they also get a notification. Nothing happens before that, so give the user the link. In an emergency tell them at once to use the Printers page or the switch of the printer, which is faster. move works only while nothing prints and nothing is paused. It may home the printer first, so the plate has to be empty. A stopped print cannot go on.',
+      inputSchema: z.object({
+        printer: z.string().describe('Name from list_printers'),
+        action: z.enum([...CONTROLS, 'move']),
+        position: z
+          .object({ x: axis('x'), y: axis('y'), z: axis('z') })
+          .optional()
+          .describe('Only for move: where the nozzle goes, in millimeters. 0, 0 is front left'),
+      }),
+      annotations: { destructiveHint: false },
+    },
+    ({ printer, action, position }) =>
+      answer(async () =>
+        describe(await core.controlRequests.ask(printer, action, position), 'controls'),
+      ),
+  );
+
+  server.registerTool(
+    'get_control_request',
+    {
+      description:
+        'Reads what became of a request from control_printer. Waits up to 20 seconds while the user has not answered. started means that the printer does it: list_printers shows how far it is. After refused, expired or failed, do not ask again on your own.',
+      inputSchema: z.object({ id: z.string().describe('From control_printer') }),
+      annotations: { readOnlyHint: true },
+    },
+    ({ id }) =>
+      answer(async () => describe(await core.controlRequests.answerFor(id, WAIT_MS), 'controls')),
   );
 
   server.registerTool(

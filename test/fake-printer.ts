@@ -11,8 +11,8 @@ function firstField(form: string): string {
 
 /**
  * Stands in for an Ender-3 V3 KE. The status was recorded from a real one while it printed. The
- * upload and file list behave as seen on the real one. The start does too. Pause, resume and stop follow
- * the printer's own web page.
+ * upload, file list, start, pause and resume behave as seen on the real one. Stop follows the printer's
+ * own web page, and moving is what we expect.
  */
 export class FakePrinter {
   readonly commands: Record<string, unknown>[] = [];
@@ -25,6 +25,8 @@ export class FakePrinter {
   /** What the camera sends. Without one it does not answer. */
   photo: Uint8Array<ArrayBuffer> | undefined = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
   photosTaken = 0;
+  /** How long it heats up before it goes on after a pause, and how long the head moves. */
+  busyMs = 0;
   /** What goes wrong. */
   fault: 'none' | 'ignores start' | 'ignores control' | 'loses upload' | 'busy after upload' =
     'none';
@@ -104,10 +106,34 @@ export class FakePrinter {
       socket.close();
     }
     if (command.method !== 'set' || this.fault === 'ignores control') return;
-    const { pause, stop } = command.params;
+    const { pause, stop, gcodeCmd } = command.params;
+    if (gcodeCmd) this.move(gcodeCmd);
     // The real one takes 0 and 1 here, not true and false.
     if (stop === 1) this.status = { ...this.status, state: 4, deviceState: 0 };
     else if (pause === 1) this.status = { ...this.status, state: 5 };
-    else if (pause === 0) this.status = { ...this.status, state: 1 };
+    else if (pause === 0) this.work({ state: 1 });
+  }
+
+  /** Shows idle with a job for a while, as the real one does while it heats up. */
+  private work(then: object): void {
+    const done = () => {
+      this.status = { ...this.status, ...then };
+    };
+    if (this.busyMs) {
+      this.status = { ...this.status, state: 0, deviceState: 1 };
+      setTimeout(done, this.busyMs);
+    } else done();
+  }
+
+  private move(gcode: string): void {
+    const homed = gcode.startsWith('G28') || this.status.autohome === 'X:1 Y:1 Z:1';
+    if (!homed) return;
+    const [x, y, z] = ['X', 'Y', 'Z'].map(
+      (axis) => new RegExp(`${axis}([\\d.]+)`).exec(gcode)?.[1],
+    );
+    const { state } = this.status;
+    this.work({
+      ...{ state, deviceState: 0, autohome: 'X:1 Y:1 Z:1', curPosition: `X:${x} Y:${y} Z:${z}` },
+    });
   }
 }

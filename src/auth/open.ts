@@ -1,4 +1,5 @@
 import type { Core } from '../core/core.ts';
+import type { Asked } from '../core/requests.ts';
 import type { Login } from '../login.ts';
 import { Push } from '../push/push.ts';
 import { Agents } from './agents.ts';
@@ -24,22 +25,23 @@ export async function openLogin(
   wrongDelayMs?: number,
   sendPush?: Parameters<typeof Push.open>[2],
 ): Promise<Login> {
-  const { db, audit, printRequests } = core;
+  const { db, audit, printRequests, controlRequests } = core;
   const owner = new Owner(db, audit, await authSecret(dataDir), () => isInUse(core), wrongDelayMs);
   const agents = new Agents(db, audit);
   const push = await Push.open(db, dataDir, sendPush);
   push.onLost = () => audit.add('device-lost', 'Open slicer on it to turn them on again');
-  agents.onRemoved = (id) => printRequests.withdraw(id);
-  printRequests.onAsked = ({ id, agent, title, expiresAt }) => {
-    const seconds = Math.round((Date.parse(expiresAt) - Date.now()) / 1000);
-    push.send({
-      title: `${agent} wants to print`,
-      body: title,
-      path: `/prints/${id}`,
-      id,
-      seconds,
-    });
+  agents.onRemoved = (id) => {
+    printRequests.withdraw(id);
+    controlRequests.withdraw(id);
   };
+  const notify =
+    (wants: string, page: string) =>
+    ({ id, agent, title, expiresAt }: Asked) => {
+      const seconds = Math.round((Date.parse(expiresAt) - Date.now()) / 1000);
+      push.send({ title: `${agent} ${wants}`, body: title, path: `${page}/${id}`, id, seconds });
+    };
+  printRequests.onAsked = notify('wants to print', '/prints');
+  controlRequests.onAsked = notify('wants to use your printer', '/controls');
   core.printWatch.onNews = ({ printer, file, title, body }) => {
     push.send({ title, body, path: '/printer', id: `${printer}/${file}`, seconds: NEWS_SECONDS });
   };

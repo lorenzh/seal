@@ -5,6 +5,7 @@ import { CrealityPrinter, type Printer } from '../printer/creality.ts';
 import { Audit } from './audit.ts';
 import { Calibrations } from './calibrations.ts';
 import { Cleanup } from './cleanup.ts';
+import { ControlRequests } from './control-requests.ts';
 import { GitRepository } from './git.ts';
 import { Jobs } from './jobs.ts';
 import { Models } from './models.ts';
@@ -26,6 +27,7 @@ export type Core = {
   spools: Spools;
   prints: Prints;
   printRequests: PrintRequests;
+  controlRequests: ControlRequests;
   printWatch: PrintWatch;
   calibrations: Calibrations;
   cleanup: Cleanup;
@@ -58,6 +60,7 @@ export async function openCore(
   await jobs.open();
   const prints = new Prints(jobs, printers, profiles, spools, audit);
   const printRequests = new PrintRequests(prints, audit);
+  const controlRequests = new ControlRequests(printers, prints, audit);
   const printWatch = new PrintWatch(db, printers);
   const calibrations = new Calibrations(
     db,
@@ -82,6 +85,7 @@ export async function openCore(
     spools,
     prints,
     printRequests,
+    controlRequests,
     printWatch,
     calibrations,
     cleanup,

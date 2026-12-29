@@ -78,8 +78,8 @@ export class Prints {
     });
   }
 
-  /** One start at a time, so that two calls cannot both find the printer ready. */
-  inTurn(start: () => Promise<StartedPrint>): Promise<StartedPrint> {
+  /** One start or move at a time, so that two calls cannot both find the printer ready. */
+  inTurn<Result>(start: () => Promise<Result>): Promise<Result> {
     const result = this.lastStart.then(start);
     this.lastStart = result.catch(() => undefined);
     return result;

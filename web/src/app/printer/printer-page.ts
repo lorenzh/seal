@@ -14,7 +14,7 @@ import { Daylight } from '../sky/daylight';
 import { clock, duration, modelTitle } from '../ui/format';
 import { printer3d } from '../ui/printer-icon';
 import { PrinterCamera } from './printer-camera';
-import { STATES } from './states';
+import { goesOn, STATES } from './states';
 
 @Component({
   selector: 'app-printer-page',
@@ -105,6 +105,17 @@ import { STATES } from './states';
               <span class="font-medium text-blue">Answer</span>
             </a>
           }
+          @for (request of printer.controls; track request.id) {
+            <a
+              [routerLink]="['/controls', request.id]"
+              class="mb-3 flex min-h-11 flex-wrap items-center gap-x-3 border-t bg-muted px-4 py-2 outline-none focus-visible:ring-3 focus-visible:ring-inset"
+            >
+              <span class="min-w-0 flex-1 basis-40 wrap-anywhere">
+                {{ request.agent }} asks: {{ request.title }}
+              </span>
+              <span class="font-medium text-blue">Answer</span>
+            </a>
+          }
           @if (printer.status; as status) {
             @if (status.errorCode) {
               <p role="alert" class="px-4 pb-3 text-destructive">
@@ -129,6 +140,8 @@ import { STATES } from './states';
                 </p>
                 @if (stopping()?.printer === printer.name) {
                   <app-question-form [question]="stopping()!.question" (closed)="stopping.set(undefined)" />
+                } @else if (printer.goesOn) {
+                  <p class="text-muted-foreground">It goes on as soon as the nozzle is hot.</p>
                 } @else {
                   <div class="flex flex-wrap gap-2 pt-1">
                     @if (status.state === 'paused') {
@@ -260,14 +273,17 @@ export class PrinterPage {
   private describe(printer: Printer) {
     const { name, plate } = printer;
     const requests = this.slicer.waitingPrints().filter((asked) => asked.printer === name);
+    const controls = this.slicer.waitingControls().filter((asked) => asked.printer === name);
     if (!printer.online) {
       return {
         name,
         plate,
         requests,
+        controls,
         state: 'Not reachable',
         status: undefined,
         active: false,
+        goesOn: false,
         watched: false,
       };
     }
@@ -276,10 +292,12 @@ export class PrinterPage {
       name,
       plate,
       requests,
+      controls,
       status,
-      state: STATES[status.state],
+      state: goesOn(status) ? 'Heating up' : STATES[status.state],
+      goesOn: goesOn(status),
       watched: status.camera && this.watched().has(name),
-      active: status.state === 'printing' || status.state === 'paused',
+      active: status.state === 'printing' || status.state === 'paused' || goesOn(status),
       file: modelTitle(status.file),
       left: duration(status.secondsLeft),
       end: clock(new Date(this.daylight.now().getTime() + status.secondsLeft * 1000)),

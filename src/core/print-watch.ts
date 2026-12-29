@@ -68,7 +68,7 @@ export class PrintWatch {
       const why = errorCode ? `The printer reports error ${errorCode}.` : 'Look at the printer.';
       this.tell(before, 'failed', why);
     }
-    // It can be idle for a moment while it prints.
+    // Not when it is busy, which it can be for a moment while it prints.
     else if (state === 'idle' && status.ready) {
       this.tell(before, 'is not printing any more', 'Look at the printer.');
     }

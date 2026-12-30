@@ -1,0 +1,67 @@
+import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
+import { z } from 'zod';
+import { RequestError } from '../core/request-error.ts';
+import type { StoredSettings } from '../core/settings.ts';
+import type { Db } from './database.ts';
+import { calibrations, files, folders, printers, settings, spoolPrints, spools } from './schema.ts';
+
+/**
+ * What a backup outside of the house may hold, in the order in which it can come back. Everything else stays:
+ * the login, agents, devices and the activity are private, jobs can be sliced again, and checks show the room.
+ */
+const TABLES = { folders, files, spools, spoolPrints, calibrations, printers, settings };
+type Name = keyof typeof TABLES;
+
+const backup = z.strictObject({
+  version: z.literal(1),
+  tables: z.record(
+    z.enum(Object.keys(TABLES) as [Name, ...Name[]]),
+    z.array(z.record(z.string(), z.unknown())),
+  ),
+});
+
+/** Without secrets: the passwords of printers and the API key of the monitoring have to be entered again. */
+export function exportBackup(db: Db): z.infer<typeof backup> {
+  const rows = (table: SQLiteTable) => db.select().from(table).all();
+  return {
+    version: 1,
+    tables: {
+      folders: rows(folders),
+      files: rows(files),
+      spools: rows(spools),
+      spoolPrints: rows(spoolPrints),
+      // The photos show the room and are not in the backup.
+      calibrations: rows(calibrations).map((row) => ({ ...row, photos: [] })),
+      printers: rows(printers).map((row) => ({ ...row, secret: null })),
+      settings: rows(settings).map((row) => {
+        if (row.name !== 'monitoring') return row;
+        const value = row.value as StoredSettings['monitoring'];
+        return { ...row, value: { ...value, on: false, key: '' } };
+      }),
+    },
+  };
+}
+
+/** Only into a new database, all or nothing, so that it never overwrites anything. */
+export function restoreBackup(db: Db, content: unknown): Record<string, number> {
+  const parsed = backup.safeParse(content);
+  if (!parsed.success) {
+    throw new RequestError(`This is no backup of slicer:\n${z.prettifyError(parsed.error)}`);
+  }
+  const names = Object.keys(TABLES) as Name[];
+  const used = names.find((name) => db.select().from(TABLES[name]).limit(1).get());
+  if (used)
+    throw new RequestError(`This server is in use already, it has ${used}. Use an empty one`);
+  db.transaction((tx) => {
+    // A folder may come before the one that it is in.
+    tx.run('PRAGMA defer_foreign_keys = ON');
+    for (const name of names) {
+      for (const row of parsed.data.tables[name]) {
+        tx.insert(TABLES[name] as SQLiteTable)
+          .values(row)
+          .run();
+      }
+    }
+  });
+  return Object.fromEntries(names.map((name) => [name, parsed.data.tables[name].length]));
+}

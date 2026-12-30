@@ -13,6 +13,7 @@ against simulated ones. Read [docs/slicing.md](docs/slicing.md) before changing 
 called, [docs/printing.md](docs/printing.md) before changing how the printer is called,
 [docs/calibration.md](docs/calibration.md) before changing the calibration prints,
 [docs/login.md](docs/login.md) before changing who may do what,
+[docs/backup.md](docs/backup.md) before adding a table that a backup needs,
 [docs/monitoring.md](docs/monitoring.md) before changing the emergency pause or the checks of prints, and
 [docs/web.md](docs/web.md) before changing the web interface.
 

@@ -158,7 +158,7 @@ reason. See [calibration](docs/calibration.md).
 
 ## Data
 
-Everything lives in `data/`. Back up this folder.
+Everything lives in `data/`. Back up this folder, see [backup and restore](docs/backup.md).
 
 | Path | Holds |
 | --- | --- |

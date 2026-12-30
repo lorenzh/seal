@@ -3,6 +3,11 @@ import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { actAs } from '../src/core/actor.ts';
+import { Audit } from '../src/core/audit.ts';
+import { Settings } from '../src/core/settings.ts';
+import { exportBackup, restoreBackup } from '../src/db/backup.ts';
+import { openDatabase } from '../src/db/database.ts';
+import { calibrations, files, folders, printers, spoolPrints, spools } from '../src/db/schema.ts';
 import type { SystemProfileIndex } from '../src/orca/system-profiles.ts';
 import { connect } from './client.ts';
 
@@ -112,4 +117,53 @@ test('does not start with a broken list of printers, and leaves the file alone',
 test('only the server can read the database file', async () => {
   await open();
   expect((await stat(join(dir, 'data/slicer.db'))).mode & 0o777).toBe(0o600);
+});
+
+test('a backup brings everything back except the secrets, and only into a new server', async () => {
+  const { core } = await open();
+  await Bun.write(join(dir, 'data/models/m/part.stl'), 'solid');
+  const at = JOB.createdAt;
+  const { db } = core;
+  // The folder comes before its project.
+  db.transaction((tx) => {
+    tx.run('PRAGMA defer_foreign_keys = ON');
+    tx.insert(folders)
+      .values([
+        { id: 'a', name: 'Feet', parentId: 'b' },
+        { id: 'b', name: 'Lamp', parentId: null },
+      ])
+      .run();
+  });
+  const file = { id: 'm', name: 'part.stl', kind: 'model' as const, folderId: 'a', bytes: 5 };
+  db.insert(files)
+    .values({ ...file, addedAt: at })
+    .run();
+  const spool = { id: 's', name: 'White', filamentProfile: 'PLA', remainingGrams: 497.44 };
+  db.insert(spools).values(spool).run();
+  db.insert(spoolPrints).values({ spoolId: 's', jobId: OLD, grams: 2.5, startedAt: at }).run();
+  db.insert(calibrations)
+    .values(CALIBRATION as typeof calibrations.$inferInsert)
+    .run();
+  const prusa = { ...SECOND, connection: 'prusalink' as const, secret: 'printer-secret' };
+  db.insert(printers)
+    .values(prusa as typeof printers.$inferInsert)
+    .run();
+  actAs('owner', () =>
+    core.settings.change({ monitoring: { on: true, key: 'ts-key', firstLayers: 7 } }),
+  );
+
+  const text = JSON.stringify(exportBackup(db));
+  for (const secret of ['printer-secret', 'ts-key', 'a.jpg']) expect(text).not.toContain(secret);
+  const names = Object.keys(JSON.parse(text).tables);
+  expect(names).toEqual(
+    'folders files spools spoolPrints calibrations printers settings'.split(' '),
+  );
+
+  const fresh = await openDatabase(join(dir, 'new'));
+  expect(() => restoreBackup(fresh, { version: 2 })).toThrow('no backup');
+  expect(restoreBackup(fresh, JSON.parse(text))).toMatchObject({ folders: 2, files: 1, spools: 1 });
+  expect(JSON.stringify(exportBackup(fresh))).toBe(text);
+  const { monitoring } = new Settings(fresh, new Audit(fresh)).get();
+  expect(monitoring).toMatchObject({ on: false, key: '', firstLayers: 7 });
+  expect(() => restoreBackup(fresh, JSON.parse(text))).toThrow('in use already');
 });

@@ -283,3 +283,17 @@ test('serves the web interface without hiding what is missing', async () => {
   expect((await get('/..%2fdata%2fprinters.json'))[0]).toBe(404);
   expect(await get(`/jobs/${job('1', '').id}/gcode`)).toEqual([200, 'G28\n']);
 });
+
+test('sends compressed files to browsers that take them', async () => {
+  const web = join(dir, 'web');
+  await Bun.write(join(web, 'main-ABCD1234.js.br'), 'brotli');
+  await Bun.write(join(web, 'main-ABCD1234.js.gz'), 'gzip');
+  const get = async (accepts: string, path = '/main-ABCD1234.js') => {
+    const { headers } = await server.request(path, { headers: { 'Accept-Encoding': accepts } });
+    return [headers.get('Content-Encoding'), headers.get('Content-Type')?.split(';')[0]];
+  };
+  expect(await get('gzip, deflate, br')).toEqual(['br', 'text/javascript']);
+  expect(await get('gzip, br;q=0')).toEqual(['gzip', 'text/javascript']);
+  expect(await get('')).toEqual([null, 'text/javascript']);
+  expect(await get('br', '/')).toEqual([null, 'text/html']);
+});

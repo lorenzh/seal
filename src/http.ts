@@ -94,7 +94,8 @@ export function createFetchHandler(
       if (pathname === '/mcp') return await forAgent(login, request, origin, (r) => mcp.fetch(r));
       if (!PRIVATE.test(pathname)) {
         const isPage = webDir && request.method === 'GET';
-        return isPage ? await webFile(webDir, pathname) : notFound();
+        if (!isPage) return notFound();
+        return await webFile(webDir, pathname, request.headers.get('Accept-Encoding') ?? '');
       }
       const actor = await actorOf(login, request, origin);
       if (!actor) return signInFirst();

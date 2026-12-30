@@ -39,6 +39,8 @@ COPY web/package.json web/bun.lock ./
 RUN bun install --frozen-lockfile
 COPY web ./
 RUN NG_CLI_ANALYTICS=false bun run build
+COPY scripts/compress-web.ts /tmp/
+RUN bun /tmp/compress-web.ts dist/web/browser
 
 FROM base AS runtime
 # Orca links its GUI libraries even when it slices headless. It never opens a display.

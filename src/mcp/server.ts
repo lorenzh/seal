@@ -335,7 +335,9 @@ the command from get_upload_command. Look at them with get_calibration, call sug
         file: z
           .string()
           .optional()
-          .describe('Only the checks of this print, with the file name from list_printers or a check'),
+          .describe(
+            'Only the checks of this print, with the file name from list_printers or a check',
+          ),
         before: z.string().optional().describe('Id of a check, to read older ones than it'),
         id: z.string().optional().describe('Only this check, with its photos'),
       }),

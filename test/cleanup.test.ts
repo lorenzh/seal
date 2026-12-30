@@ -177,7 +177,10 @@ const fileOf = (last: number) => `part-${id(last).slice(-8)}.gcode`;
 const checks = () => server.core.inspections.list().entries.map((entry) => entry.id);
 
 test('the checks of a job go with it, and no others', async () => {
-  server.core.db.insert(jobs).values([job(1, 'a'), job(2, 'b')]).run();
+  server.core.db
+    .insert(jobs)
+    .values([job(1, 'a'), job(2, 'b')])
+    .run();
   server.core.db
     .insert(inspections)
     .values([check(1, fileOf(1), ago(0)), check(2, fileOf(2), ago(0)), check(3, '', ago(0))])

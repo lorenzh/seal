@@ -4,9 +4,9 @@ name: Pages
 on:
   push:
     branches: [main]
-    paths: [site/**, Dockerfile, .github/workflows/pages.yml]
+    paths: [site/**, docs/**, Dockerfile, .github/workflows/pages.yml]
   pull_request:
-    paths: [site/**, Dockerfile, .github/workflows/pages.yml]
+    paths: [site/**, docs/**, Dockerfile, .github/workflows/pages.yml]
   workflow_dispatch:
 
 permissions:

@@ -97,7 +97,7 @@ export const connects = [
   ['Codex', 'codex mcp add seal --url http://localhost:8765/mcp'],
 ];
 
-export const questions = (repo) => [
+export const questions = [
   [
     'Can an agent start my printer?',
     'No, it can only ask you. If you allow the emergency pause for a print, it can pause that print without asking. It can’t resume it.',
@@ -116,6 +116,6 @@ export const questions = (repo) => [
   ],
   [
     'Can I use it when I’m not at home?',
-    `Yes, with a proxy with HTTPS in front of it. <a href="${repo}/blob/main/docs/login.md">Setting up the proxy</a>`,
+    'Yes, with a proxy with HTTPS in front of it. <a href="docs/https.html">Setting up the proxy</a>',
   ],
 ];

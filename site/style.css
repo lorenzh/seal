@@ -654,3 +654,206 @@ details .answer {
 .built-with:hover strong {
   text-decoration-thickness: 2px;
 }
+
+/* Docs: a list at the side on wide screens. On a phone "All docs" leads to the overview. */
+.doc {
+  padding-block: 32px 72px;
+}
+.doc > main,
+.doc-index {
+  min-width: 0;
+}
+.doc-list {
+  display: none;
+}
+.doc-list strong {
+  display: block;
+  margin: 24px 0 6px;
+  font-size: 0.9375rem;
+}
+.doc-list strong:first-child {
+  margin-top: 0;
+}
+.doc-list ul,
+.doc-index ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.doc-list a {
+  display: block;
+  padding: 6px 12px;
+  border-radius: 10px;
+  color: var(--p-soft);
+  text-decoration: none;
+}
+.doc-list a:hover {
+  color: var(--p-text);
+}
+.doc-list [aria-current] {
+  background: var(--p-field);
+  color: var(--p-text);
+  font-weight: 600;
+}
+.doc-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+@media (min-width: 960px) {
+  .doc {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 64px;
+    padding-top: 48px;
+  }
+  .doc-list {
+    display: block;
+    position: sticky;
+    top: 24px;
+    align-self: start;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    font-size: 0.9375rem;
+  }
+  .doc-back {
+    display: none;
+  }
+}
+.prose {
+  max-width: 46rem;
+  line-height: 1.65;
+  overflow-wrap: break-word;
+}
+.prose h1,
+.doc-index h1 {
+  margin: 0 0 16px;
+  font-size: clamp(2rem, 1.5rem + 2vw, 2.75rem);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.prose h2 {
+  margin: 48px 0 12px;
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+.prose h3 {
+  margin: 32px 0 8px;
+  font-size: 1.1875rem;
+}
+.prose :is(h1, h2, h3) a {
+  color: inherit;
+  text-decoration: none;
+}
+.prose :is(h2, h3) a:hover {
+  text-decoration: underline;
+}
+.prose :is(p, ul, ol) {
+  margin: 0 0 16px;
+}
+.prose :is(ul, ol) {
+  padding-left: 1.4em;
+}
+.prose li + li {
+  margin-top: 6px;
+}
+.prose blockquote {
+  margin: 0 0 20px;
+  padding: 14px 18px;
+  border-radius: 16px 16px 4px 16px;
+  background: var(--p-button);
+  color: var(--p-button-text);
+}
+.prose blockquote p {
+  margin: 0;
+}
+.prose .code,
+.prose .table {
+  margin: 0 0 20px;
+}
+.prose .table {
+  overflow-x: auto;
+}
+.prose td:last-child {
+  color: inherit;
+  font-weight: 500;
+  text-align: left;
+}
+.prose :is(th, td) {
+  padding-right: 20px;
+}
+.prose :not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: 6px;
+  background: var(--p-field);
+  font-size: 0.9em;
+}
+.views {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  margin: 8px 0 28px;
+}
+.view {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.view.is-desktop {
+  flex-grow: 3.28;
+}
+@media (max-width: 560px) {
+  .views {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .view.is-phone {
+    align-self: center;
+    width: min(100%, 260px);
+  }
+}
+.doc-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 12px;
+  max-width: 46rem;
+  margin-top: 48px;
+}
+.doc-steps a {
+  padding: 14px 18px;
+  border: 1px solid var(--p-line);
+  border-radius: 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.doc-steps a:hover {
+  border-color: currentcolor;
+}
+.doc-steps a span {
+  display: block;
+  color: var(--p-soft);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.doc-index {
+  padding-block: 48px 72px;
+  overflow-wrap: anywhere;
+}
+.doc-index h2 {
+  margin: 40px 0 12px;
+  font-size: 1.375rem;
+}
+.doc-index ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 24px 32px;
+}
+.doc-index li a {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.doc-index li p {
+  margin: 4px 0 0;
+  color: var(--p-soft);
+}

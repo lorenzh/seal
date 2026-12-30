@@ -32,7 +32,7 @@ const REFRESH_MS = 15_000;
     <div class="scroll-area">
       <div class="mx-auto grid max-w-4xl grid-cols-[minmax(0,1fr)] px-4 py-5">
         <p class="max-w-prose text-muted-foreground">
-          What TypeSafe answered about your prints. {{ pauses() ? 'When a second check agrees, slicer pauses the print.' : 'slicer only tells you about it, the print goes on.' }}
+          What TypeSafe answered about your prints. {{ pauses() ? 'When a second check agrees, slicer tells you, and pauses the print for the problems you chose.' : 'slicer only tells you about it, the print goes on.' }}
         </p>
         @for (line of score(); track line) {
           <p class="mt-3">{{ line }}</p>

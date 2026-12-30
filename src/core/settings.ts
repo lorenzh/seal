@@ -4,11 +4,17 @@ import { requireOwner } from './actor.ts';
 import type { Audit } from './audit.ts';
 import { RequestError } from './request-error.ts';
 
+/** What the monitoring looks for. */
+export const PROBLEM_KINDS = ['loose', 'tangle', 'strand', 'blob'] as const;
+export type ProblemKind = (typeof PROBLEM_KINDS)[number];
+
 export type Monitoring = {
   /** Whether slicer looks at every print by itself. */
   on: boolean;
   /** Whether it may pause a print when a second check confirms a problem. */
   pause: boolean;
+  /** Which problems pause it. The owner only hears about the others. */
+  pauseFor: ProblemKind[];
   /** API key of TypeSafe. It never leaves the server, except to them. */
   key: string;
   /** How much of a photo to cut off at the top before it is sent, in percent. */
@@ -62,6 +68,8 @@ const DEFAULTS: StoredSettings = {
   monitoring: {
     on: false,
     pause: false,
+    // Not for a single strand: it is common, and can be cut off after the print.
+    pauseFor: ['loose', 'tangle', 'blob'],
     key: '',
     cutPercent: 30,
     firstLayers: 3,
@@ -71,6 +79,10 @@ const DEFAULTS: StoredSettings = {
   notifications: { requests: true, finished: true, help: true, emergency: true, checks: true },
   cleanup: { afterDays: 30 },
 };
+
+function causes({ pauseFor }: Monitoring): string {
+  return ` for ${pauseFor.join(', ') || 'nothing'}`;
+}
 
 /** What the owner chooses for the whole server. */
 export class Settings {
@@ -117,7 +129,7 @@ export class Settings {
       }
       if (!Bun.deepEquals(after, before.monitoring)) {
         this.save('monitoring', after);
-        const state = after.on ? (after.pause ? 'on, may pause prints' : 'on') : 'off';
+        const state = after.on ? (after.pause ? `on, may pause prints${causes(after)}` : 'on') : 'off';
         const key = after.key === before.monitoring.key ? '' : ', another API key';
         this.audit.add('settings-changed', `Print monitoring ${state}${key}`);
       }

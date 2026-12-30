@@ -179,7 +179,7 @@ describe('the monitoring', () => {
   test('pauses when the owner allows it and a later check agrees, once for each problem', async () => {
     const bad = { ...FINE, strand: 0.8 };
     const paused = () => printer.commands.filter(({ method }) => method === 'set');
-    change({ pause: true });
+    change({ pause: true, pauseFor: ['strand'] });
     answers = [bad, FINE, FINE, FINE];
     await inspections.look();
     expect(paused()).toEqual([]);
@@ -212,6 +212,23 @@ describe('the monitoring', () => {
     answers = [bad, bad];
     await inspections.look();
     expect(paused()).toHaveLength(2);
+  });
+
+  test('only tells about a strand, but still pauses when a part comes off later', async () => {
+    const paused = () => printer.commands.filter(({ method }) => method === 'set');
+    change({ pause: true });
+    const strand = { ...FINE, strand: 0.8 };
+    answers = [strand, strand];
+    await inspections.look();
+    expect(paused()).toEqual([]);
+    expect(news).toEqual([expect.stringContaining('may have a problem')]);
+
+    const loose = { ...strand, loose: 0.9 };
+    answers = [loose, loose];
+    later(1);
+    await inspections.look();
+    expect(paused().map(({ params }) => params)).toEqual([{ pause: 1 }]);
+    expect(news.at(-1)).toContain('is paused');
   });
 
   test('stops a print that the monitoring paused when nobody answers', async () => {
@@ -329,6 +346,7 @@ describe('the monitoring', () => {
     const shown = change({ cutPercent: 40 });
     expect(shown.monitoring).toEqual({
       ...{ on: true, pause: false, hasKey: true, cutPercent: 40 },
+      pauseFor: ['loose', 'tangle', 'blob'],
       ...{ firstLayers: 3, firstMinutes: 1, laterMinutes: 5 },
     });
     expect(JSON.stringify(server.core.audit.list())).not.toContain(KEY);

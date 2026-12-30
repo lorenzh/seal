@@ -244,10 +244,13 @@ export type Guard = {
   paused?: { at: string; by: string; reason: string; stopsAt: string };
 };
 
+export type ProblemKind = 'loose' | 'tangle' | 'strand' | 'blob';
 export type Monitoring = {
   on: boolean;
   /** Whether it may pause a print when two checks agree. */
   pause: boolean;
+  /** Which problems pause it. */
+  pauseFor: ProblemKind[];
   hasKey: boolean;
   cutPercent: number;
   firstLayers: number;

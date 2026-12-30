@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import {
   connects,
   examples,
+  features,
   headline,
   installs,
   lead,
@@ -16,7 +17,7 @@ import {
 process.chdir(fileURLToPath(new URL('.', import.meta.url)));
 const repo = 'https://github.com/lorenzh/seal';
 const site = 'https://seal.losoft.dev/';
-const title = 'Seal: let your coding agent slice, print and calibrate';
+const title = 'Seal: let your AI agent slice, print and calibrate';
 
 // The page names the version of OrcaSlicer, so it has to follow the Dockerfile.
 const orca = /ORCA_VERSION=(\S+)/.exec(readFileSync('../Dockerfile', 'utf8'))?.[1];
@@ -75,7 +76,7 @@ const html = `<!doctype html>
 ${family.join('\n')}
 </ul></nav>
 <header class="head"><div class="p-wrap"><a class="brand" href="#top"><img src="brand/seal-logo.webp" alt="" width="36" height="36">Seal</a>
-<nav id="links" aria-label="Seal"><a href="#examples">Examples</a><a href="#control">Control</a><a href="#printers">Printers</a><a href="#install">Install</a></nav>
+<nav id="links" aria-label="Seal"><a href="#features">Features</a><a href="#examples">Examples</a><a href="#control">Control</a><a href="#printers">Printers</a><a href="#install">Install</a></nav>
 <a class="icon-link" href="${repo}" aria-label="Seal on GitHub">${icon('github')}</a>
 <button id="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="links">${icon('menu')}</button></div></header>
 <main id="main"><div class="p-hero"><div class="p-wrap">
@@ -87,9 +88,8 @@ ${family.join('\n')}
 <ul class="p-steps">${run.steps.map(([who, did]) => `<li><b>${who}</b><p>${did}</p></li>`).join('')}</ul></div></div>
 </div></div>
 
-<section class="p-wrap section story"><h2>I was copying profiles by hand</h2>
-<p>Whenever I changed a slicer profile, I had to copy it to my other computers. Now all profiles are on one computer at home, and every change is a Git commit.</p>
-<p>Claude Code and Codex slice with these profiles. When Claude designs a part for me, I can print it without opening a slicer.</p></section>
+<section class="p-wrap section" id="features"><h2>What Seal can do</h2>
+<dl class="features">${features.map(([name, text]) => `<div><dt>${name}</dt><dd>${text}</dd></div>`).join('')}</dl></section>
 
 <section class="p-wrap section" id="examples"><h2>What you can ask for</h2>
 <div class="examples">${examples
@@ -103,16 +103,15 @@ ${family.join('\n')}
 <section class="p-wrap section" id="control"><div class="split"><div><h2>Only you can start a print</h2>
 <p class="intro">An agent sends you a request. You see the part, how long it takes and the camera, if your printer has one. Then you confirm with a passkey, a code or your password.</p>
 <dl class="rules">${rules.map(([name, text]) => `<div><dt>${name}</dt><dd>${text}</dd></div>`).join('')}</dl></div>
-<div class="phones">${shot('ask', 'A print request in Seal: Claude wants to print plant-pot, 1 hour 40 minutes, 38 g of Coral PLA, with two boxes to tick')}</div></div></section>
+<div class="phones">${shot('ask', 'A print request in Seal: An AI agent wants to print plant-pot, 1 hour 40 minutes, 38 g of Coral PLA, with two boxes to tick')}</div></div></section>
 
 <section class="p-wrap section"><h2>Look at it before you print</h2>
 <p class="intro">Your agent does the slicing. In the browser, on your computer or your phone, you see every layer of the part, how long it takes and which spool it needs. If a nut goes inside, add a pause at that layer.</p>
-<div class="screens">${shot('desk', 'Seal on a computer: four sliced parts, the layers of a plant pot and its settings', 1280, 800)}${shot('layers', 'The same plant pot on a phone, with a button to pause at layer 190')}</div>
-<p class="after">Seal subtracts the filament of each print from the spool. If there isn’t enough left, the print doesn’t start.</p></section>
+<div class="screens">${shot('desk', 'Seal on a computer: four sliced parts, the layers of a plant pot and its settings', 1280, 800)}${shot('layers', 'The same plant pot on a phone, with a button to pause at layer 190')}</div></section>
 
-<section class="p-wrap section" id="monitoring"><h2>Monitoring missed the one real problem</h2><div class="result">
-<div><p>I had to stop a print because the parts came off the plate. The blob almost destroyed my hotend. Now Seal can send photos of a print to a model by <a href="https://typesafe.ai">TypeSafe</a>, and I get a notification if something looks wrong.</p>
-<p>To test it, I pasted loose parts into photos of good prints. The only real problem since then was a strand that stuck up from a part. The model missed it. Monitoring is off until you turn it on.</p>
+<section class="p-wrap section" id="monitoring"><h2>Get a warning when a print goes wrong</h2><div class="result">
+<div><p>Seal can send photos of a running print to a model by <a href="https://typesafe.ai">TypeSafe</a>. If a part comes loose or something else looks wrong, you get a notification. Monitoring is off until you turn it on.</p>
+<p>I tested it by pasting loose parts into photos of good prints. The only real problem so far was a strand that stuck up from a part, and the model missed it.</p>
 <p><a href="${repo}/blob/main/docs/monitoring.md">All measurements</a></p></div>
 <table><caption>Is a part loose? Measured on December 30, 2026</caption><thead><tr><th scope="col">What it saw</th><th scope="col">Alarm</th></tr></thead>
 <tbody><tr><th scope="row">Loose part pasted in</th><td>7 of 8</td></tr><tr><th scope="row">Good prints</th><td>0 of 39</td></tr></tbody></table></div></section>

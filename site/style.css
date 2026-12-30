@@ -261,10 +261,29 @@ pre {
   margin: 0 0 28px;
   color: var(--p-soft);
 }
-.story p {
-  max-width: 45rem;
-  margin: 0 0 18px;
+.features {
+  display: grid;
+  gap: 28px 48px;
+  margin: 28px 0 0;
+}
+.features dt {
+  margin-bottom: 4px;
+  color: var(--p-accent);
   font-size: 1.25rem;
+  font-weight: 600;
+}
+.features dd {
+  margin: 0;
+}
+@media (min-width: 640px) {
+  .features {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (min-width: 960px) {
+  .features {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 .examples {
   display: grid;

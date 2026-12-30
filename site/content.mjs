@@ -1,7 +1,7 @@
 // The texts of the page. Everything here has to be true for the version on `main`.
-export const headline = 'Let your coding agent slice, print and calibrate.';
+export const headline = 'Let your AI agent slice, print and calibrate.';
 export const lead =
-  'Seal connects Claude Code or Codex to your 3D printer. Your agent slices the model, asks you before it prints and helps you calibrate your filament from photos. Seal runs on your own computer.';
+  'Seal connects your AI agent to your 3D printer. The agent slices the model, asks you before it prints and helps you calibrate your filament from photos. Seal runs on your own computer.';
 
 // How a print goes. The time and the filament are from the laptop stand of December 28, 2026.
 export const run = {
@@ -16,6 +16,33 @@ export const run = {
   ],
 };
 
+export const features = [
+  [
+    'Slice',
+    'Put several parts on one plate, turn or scale them, and change infill, support or speed for a single print.',
+  ],
+  [
+    'Print',
+    'Your agent asks you first. Your phone also tells you when a print is finished or failed.',
+  ],
+  [
+    'Calibrate',
+    'Find the temperature, pressure advance and flow of a filament with three test prints.',
+  ],
+  [
+    'Spools',
+    'Seal subtracts the filament of each print. If there isn’t enough left, the print doesn’t start.',
+  ],
+  [
+    'Profiles',
+    'Every change is a Git commit with its reason. All your agents slice with the same profiles.',
+  ],
+  [
+    'Projects',
+    'Keep the models of a project with their build instructions. Your agent can read and write those.',
+  ],
+];
+
 export const examples = [
   {
     label: 'Slice',
@@ -27,12 +54,13 @@ export const examples = [
     label: 'Calibrate',
     prompt: 'Calibrate my new PLA with me.',
     result:
-      'You print three tests, for the temperature, pressure advance and flow. Your agent reads the values from your photos and saves them in the profile.',
+      'Your agent slices the first test. You print it and send a photo. The agent reads the value from it, saves it in the profile and goes on with the next test.',
   },
   {
     label: 'Add spools',
     prompt: 'Here are photos of my spools. Read the labels and add them.',
-    result: 'Claude read nine labels for me. It couldn’t see the color of two spools, so it asked.',
+    result:
+      'Your agent reads the brand, the material and the color from the labels. If it can’t see one of them, it asks you.',
   },
 ];
 

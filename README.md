@@ -2,9 +2,9 @@
 
 # Seal
 
-**Let your coding agent slice, print and calibrate.** Seal connects Claude Code or Codex to your 3D printer. Your agent
-slices the model, asks you before it prints and helps you calibrate your filament from photos. Seal runs on your own
-computer, and there's a [page about it](https://seal.losoft.dev).
+**Let your AI agent slice, print and calibrate.** Seal connects your AI agent to your 3D printer. The agent slices the
+model, asks you before it prints and helps you calibrate your filament from photos. Seal runs on your own computer, and
+there's a [page about it](https://seal.losoft.dev).
 
 - Your agent uploads an STL, slices it and asks for the print. You confirm it.
 - In the browser you look at the layers first, on your computer or your phone.
@@ -14,7 +14,7 @@ computer, and there's a [page about it](https://seal.losoft.dev).
 
 <p>
 <img src="site/shots/desk.webp" alt="Seal on a computer: four sliced parts and the layers of a plant pot" width="740">
-<img src="site/shots/ask.webp" alt="A print request from Claude, with the part, the time and two boxes to tick" width="240">
+<img src="site/shots/ask.webp" alt="A print request from an AI agent, with the part, the time and two boxes to tick" width="240">
 <img src="site/shots/layers.webp" alt="The layers of a plant pot, with a button to pause at one" width="240">
 <img src="site/shots/spools.webp" alt="Six spools with the grams that are left" width="240">
 </p>

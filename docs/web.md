@@ -26,8 +26,8 @@ thin lines, one blue accent, and a seal with a spool on its nose that shows how 
   every page has its own entry on the left. `layout/sections.ts` decides what belongs together.
 - Light and dark follow the device. "Appearance" in the settings chooses one of them for this device.
 - The seal is in `web/src/app/mascot`. The filament on its spool has the colour of the spool in use and gets less with
-  the progress. It moves for four seconds with every percent and then rests, so that a page that stays open does not
-  need the battery. It stands still for people who want less motion.
+  the progress. While it prints the spool turns in small steps, so that a page that stays open
+  needs little battery, and the seal moves for four seconds with every percent. It stands still for people who want less motion.
 - Targets are at least 44 px on phones, contrast is at least 4.5:1, and nothing is cut off at 320 px
   with 200 % text.
 - It loads nothing from other sites.

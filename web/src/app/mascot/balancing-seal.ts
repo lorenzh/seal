@@ -14,11 +14,11 @@ import {
 import { type Act, GROUND, LENGTH, NECK, poseAt, SWAP, spin } from './balance';
 import { SpoolDrawing } from './spool-drawing';
 
-export type Mood = 'calm' | 'loading' | 'printing' | 'finished';
+export type Mood = 'calm' | 'loading' | 'printing' | 'paused' | 'finished';
 
 /**
- * The seal of Seal, with a spool on its nose. During a print the filament gets less, and the seal moves
- * for a moment with every percent. When the print is done it throws the empty spool and catches a full one.
+ * The seal of Seal, with a spool on its nose. During a print the spool turns and its filament gets less,
+ * and the seal moves for a moment with every percent. When the print is done it throws the empty spool and catches a full one.
  */
 @Component({
   selector: 'app-balancing-seal',
@@ -66,14 +66,15 @@ export type Mood = 'calm' | 'loading' | 'printing' | 'finished';
           </g>
         </g>
       <g #spool>
-        <g appSpoolDrawing [filled]="filled()" [color]="color()" [simple]="!whole()"></g>
+        <!-- In steps, so that a page that stays open for hours has little to draw. -->
+        <g appSpoolDrawing [class]="mood() === 'printing' ? 'motion-safe:animate-[spin_12s_steps(240)_infinite]' : ''" [filled]="filled()" [color]="color()" [simple]="!whole()"></g>
       </g>
     </svg>
   `,
 })
 export class BalancingSeal {
   readonly mood = input<Mood>('calm');
-  /** From 0 to 1, while it prints. */
+  /** From 0 to 1, during a print. */
   readonly progress = input(0);
   /** The colour of the filament. */
   readonly color = input<string>();
@@ -88,7 +89,8 @@ export class BalancingSeal {
   /** Whether the thrown spool is still the empty one. */
   private readonly empty = signal(false);
   protected readonly filled = computed(() => {
-    if (this.mood() === 'printing') return 1 - Math.min(1, Math.max(0, this.progress()));
+    if (this.mood() === 'printing' || this.mood() === 'paused')
+      return 1 - Math.min(1, Math.max(0, this.progress()));
     return this.empty() ? 0 : 1;
   });
 

@@ -50,7 +50,8 @@ export class NowPrinting {
 
   protected readonly progress = computed(() => (this.working()[0]?.progressPercent ?? 0) / 100);
   protected readonly mood = computed((): Mood => {
-    if (this.working().length) return 'printing';
+    const [next] = this.working();
+    if (next) return next.state === 'printing' ? 'printing' : 'paused';
     const states = this.seal.printers().map((p) => (p.online ? p.status.state : undefined));
     return states.includes('finished') ? 'finished' : 'calm';
   });

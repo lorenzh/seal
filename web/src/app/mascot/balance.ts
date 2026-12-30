@@ -29,10 +29,9 @@ export const LENGTH: Record<Act, number> = {
 /** When the thrown spool is at the top. There the empty one becomes a full one. */
 export const SWAP = (THROW.start + THROW.land) / 2;
 
-/** Degrees that the spool turns in a second. */
+/** Degrees that the spool turns in a second, besides the slow turning of a print. */
 export function spin(act: Act, time: number): number {
   if (act === 'turn') return 200;
-  if (act === 'sway') return 60 * fade(time);
   return act === 'throw' && time > THROW.start && time < THROW.land ? 600 : 0;
 }
 

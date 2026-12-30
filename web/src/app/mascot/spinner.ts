@@ -8,7 +8,7 @@ import { SpoolDrawing } from './spool-drawing';
   imports: [SpoolDrawing],
   host: { class: 'inline-block size-6 flex-none', 'aria-hidden': 'true' },
   template: `
-    <svg class="size-full animate-[spin_1.8s_linear_infinite]" viewBox="-210 -210 420 420">
+    <svg class="size-full motion-safe:animate-[spin_1.8s_linear_infinite]" viewBox="-210 -210 420 420">
       <g appSpoolDrawing [color]="color()" [simple]="true"></g>
     </svg>
   `,

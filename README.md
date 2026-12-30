@@ -42,7 +42,7 @@ it, see [login and access from outside](docs/login.md).
 
 Open the address in `SEAL_URL`. It is made for the phone first and works on larger screens too: add
 an STL, choose a spool and a layer height, slice, look at the layers, print. Light and dark follow the
-sun. "Print…" opens the question that an agent would ask you in the chat.
+device, or your choice in the settings. "Print…" opens the question that an agent would ask you in the chat.
 
 On its HTTPS address you can install Seal as an app and turn on notifications, both under "Notifications" in the
 settings. An iPhone needs the app first: tap Share, then "Add to Home Screen".

@@ -5,12 +5,13 @@ import { Notifications } from './api/notifications';
 import { LoginPage } from './layout/login-page';
 import { Shell } from './layout/shell';
 import { ConnectPage } from './settings/connect-page';
+import { PassingMessages } from './ui/passing-messages';
 import { Theme } from './ui/theme';
 
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConnectPage, HlmToaster, LoginPage, Shell],
+  imports: [ConnectPage, HlmToaster, LoginPage, PassingMessages, Shell],
   template: `
     @switch (login.state()) {
       @case ('signed-in') {
@@ -29,7 +30,7 @@ import { Theme } from './ui/theme';
         }
       }
     }
-    <hlm-toaster position="top-center" [theme]="theme.dark() ? 'dark' : 'light'" />
+    <hlm-toaster appPassing position="top-center" [theme]="theme.dark() ? 'dark' : 'light'" />
   `,
 })
 export class App {

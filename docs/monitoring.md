@@ -105,8 +105,17 @@ on top of another one, or a place that changed compared to the other parts. Meas
 | Highest answer there | 0.78 | 0.67 |
 | Loose parts pasted into clean photos | 5 of 8 | 4 of 8 |
 
-So this is no clear gain. Four of the checks that had scored 0.61 to 0.68 got only 0.09 to 0.25 when the same single photo
-was sent three times. It looks like the moving plate between the photos raises the answer, not the angle of the parts.
+So the question alone is no clear gain. Then each photo was sent on its own, 39 good checks and the same eight pasted parts:
+
+| Threshold 0.7 | Before | With the meaning |
+| --- | --- | --- |
+| Good checks where one of three photos is a yes | 3 | 1 |
+| Good checks where two of three photos are a yes | 0 | 0 |
+| Highest answer that two photos share | 0.60 | 0.56 |
+| Pasted parts found, one photo each | 6 of 8 | 7 of 8 |
+
+A high answer mostly comes from one of the three photos, and together they hide which one. The pasted parts are only a
+stand-in: no photo of a part that really came loose was there to measure.
 
 ### What leaves the house
 

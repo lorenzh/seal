@@ -1,6 +1,6 @@
 import type { Check } from '../api/types';
 import { rhythmOf } from '../settings/monitoring-page';
-import { isFileOf, perPhoto, resultOf, scoreText, verdictOf } from './verdict';
+import { byCamera, isFileOf, perPhoto, resultOf, scoreText, verdictOf } from './verdict';
 
 const FINE = { loose: 0.1, tangle: 0.34, strand: 0.2, blob: 0.1, visible: 0.9 };
 const SURE = { loose: 0.65, tangle: 0.35, strand: 0.7, blob: 0.7 };
@@ -59,4 +59,23 @@ it('reads the answers about each photo, also from checks that have none', () => 
   expect(perPhoto(raw, 'blob')).toEqual([]);
   expect(perPhoto({ answers: { loose: { noul: 0.5 } } }, 'loose')).toEqual([]);
   expect(perPhoto(null, 'loose')).toEqual([]);
+});
+
+it('knows whose photos they are, also for checks from before there were several cameras', () => {
+  const sure = { loose: 0.7, tangle: 0.5, strand: 0.7, blob: 0.7 };
+  expect(byCamera({ cameras: null, photos: 3 }, sure)).toMatchObject([
+    { name: '', numbers: [0, 1, 2] },
+  ]);
+  const one = { own: false, photos: 5, answers: { loose: 0.1 }, problem: null };
+  const all = [
+    { ...one, name: 'From the printer' },
+    { ...one, name: 'Side', own: true, photos: 0, answers: null, problem: 'It cannot be reached' },
+    { ...one, name: 'Top', own: true, photos: 2, answers: { loose: 0.9 } },
+  ];
+  expect(byCamera({ cameras: all.slice(0, 1), photos: 5 }, sure)[0]?.name).toBe('');
+  expect(byCamera({ cameras: all, photos: 7 }, sure)).toEqual([
+    { name: 'From the printer', text: 'Nothing found', bad: false, numbers: [0, 1, 2, 3, 4] },
+    { name: 'Side', text: 'It cannot be reached', bad: true, numbers: [] },
+    { name: 'Top', text: 'Looks like a part came off', bad: true, numbers: [5, 6] },
+  ]);
 });

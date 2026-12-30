@@ -12,6 +12,8 @@ export type PrinterStatus = {
   state: 'idle' | 'printing' | 'finished' | 'failed' | 'stopped' | 'paused' | 'busy' | 'unknown';
   ready: boolean;
   camera: boolean;
+  /** The names of all that watch the printer. */
+  cameras: string[];
   errorCode: number;
   /** What is wrong, for printers that say it in words. */
   problem?: string;
@@ -44,12 +46,26 @@ export type PrinterDetails = {
   connection: string;
   serial: string | null;
   hasSecret: boolean;
+  /** Ids of cameras, and `printer` for the one that is built in. */
+  cameras: string[];
 };
 /** What the owner enters. An empty secret is as before. */
-export type PrinterInput = Omit<PrinterDetails, 'serial' | 'hasSecret'> & {
+export type PrinterInput = Omit<PrinterDetails, 'serial' | 'hasSecret' | 'cameras'> & {
   secret: string;
   serial: string;
 };
+/** A camera next to the printers. Of its address the server only tells the host. */
+export type Camera = {
+  id: string;
+  name: string;
+  /** Empty when a backup came back, because that has no addresses. */
+  place: string;
+  /** How much of its photos the monitoring cuts off at the top. */
+  cutPercent: number;
+  /** The names of the printers that it watches. */
+  printers: string[];
+};
+export type CameraInput = { name: string; url: string; cutPercent?: number };
 export type PrinterAccess = Pick<PrinterInput, 'connection' | 'host'> & {
   secret?: string;
   serial?: string;
@@ -253,6 +269,8 @@ export type Monitoring = {
   pauseFor: ProblemKind[];
   hasKey: boolean;
   cutPercent: number;
+  /** Of each camera, for each check. */
+  photos: number;
   firstLayers: number;
   firstMinutes: number;
   laterMinutes: number;
@@ -283,6 +301,16 @@ export type SettingsChange = {
 
 /** What the model answered about a print, from 0 for no to 1 for yes. */
 export type CheckAnswers = Record<'loose' | 'tangle' | 'strand' | 'blob' | 'visible', number>;
+/** What one camera had to do with a check. */
+export type CheckedCamera = {
+  name: string;
+  /** Whether it stands next to the printer. */
+  own: boolean;
+  /** How many of the photos are from it. */
+  photos: number;
+  answers: Partial<CheckAnswers> | null;
+  problem: string | null;
+};
 /** One look at a print. */
 export type Check = {
   id: string;
@@ -300,6 +328,8 @@ export type Check = {
   /** Only in developer mode. */
   raw: unknown;
   problem: string | null;
+  /** Whose photos these are, in this order. Null for old checks, which only had the camera in the printer. */
+  cameras: CheckedCamera[] | null;
   /** Whether the owner got a notification. */
   reported: boolean;
   /** What the owner sees on the photos. `yes` needs fixing, `harmless` can stay. */

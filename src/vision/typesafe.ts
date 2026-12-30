@@ -43,8 +43,14 @@ const CRITERIA: Partial<Record<Question, { true: string; false: string }>> = {
   },
 };
 
+/** Where the camera is. The first one is true for a camera in the printer, and was measured with the KE. */
+const CAMERA = {
+  printer:
+    'The camera sits at the front, close to the build plate. Its pictures are often grey, dark or blurred, because the plate moves.',
+  own: 'The camera stands or hangs somewhere around the printer, so the build plate can be anywhere in the picture and seen from any side. Pictures can be dark or blurred, because the plate or the print head moves.',
+};
+
 const NOTES = [
-  'The camera sits at the front, close to the build plate. Its pictures are often grey, dark or blurred, because the plate moves.',
   'A healthy first layer looks like thin flat lines or patches on the dark plate.',
   'Small specks, scratches and the printed warning label on the plate are normal.',
   'Each photo comes as an overview and as two close-ups of its left and right half. The close-ups are enlarged and brightened, so noise and scratches look stronger there.',
@@ -79,9 +85,13 @@ export async function judge(
   photos: Uint8Array[],
   about: string,
   key: string,
+  /** Whether they come from a camera that is not a part of the printer. */
+  ownCamera = false,
   send: (url: string, init: RequestInit) => Promise<Response> = fetch,
 ): Promise<Judgement> {
-  const [first, ...others] = await Promise.all(photos.map((photo) => ask(photo, about, key, send)));
+  const [first, ...others] = await Promise.all(
+    photos.map((photo) => ask(photo, about, key, ownCamera, send)),
+  );
   if (!first) throw new VisionError('There is no photo to ask about');
   const all = [first, ...others];
   const names = Object.keys(QUESTIONS) as Question[];
@@ -114,6 +124,7 @@ async function ask(
   photo: Uint8Array,
   about: string,
   key: string,
+  ownCamera: boolean,
   send: (url: string, init: RequestInit) => Promise<Response>,
 ): Promise<Omit<Judgement, 'raw'> & { raw: unknown }> {
   // Each name in the text is replaced by its photo.
@@ -130,7 +141,8 @@ async function ask(
     { type: 'noul', instructions, criteria: CRITERIA[name as Question] },
   ]);
   const state = {
-    ...{ situation: `One photo of a 3D printer. ${about}`, notes: NOTES },
+    situation: `One photo of a 3D printer. ${about}`,
+    notes: [ownCamera ? CAMERA.own : CAMERA.printer, ...NOTES],
     photos: [{ overview: add(overview), left: add(left), right: add(right) }],
   };
   const content = { model: MODEL, state, questions: Object.fromEntries(questions), assets };

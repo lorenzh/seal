@@ -15,15 +15,16 @@ import { Clock } from '../ui/clock';
 import { clock, duration, modelTitle } from '../ui/format';
 import { printer3d } from '../ui/printer-icon';
 import { RawData } from '../ui/raw-data';
+import { CameraView } from './camera-view';
 import { GuardChoice } from './guard-choice';
 import { LastCheck } from './last-check';
-import { PrinterCamera } from './printer-camera';
 import { goesOn, problemOf, STATES } from './states';
 
 @Component({
   selector: 'app-printer-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    CameraView,
     GuardChoice,
     HlmButton,
     HlmLabel,
@@ -34,7 +35,6 @@ import { goesOn, problemOf, STATES } from './states';
     NgIcon,
     NgTemplateOutlet,
     LastCheck,
-    PrinterCamera,
     QuestionForm,
     RawData,
     RouterLink,
@@ -140,7 +140,11 @@ import { goesOn, problemOf, STATES } from './states';
               </div>
             }
             @if (printer.watched) {
-              <app-printer-camera class="mx-auto mb-4 max-w-[calc(50dvh*16/9)]" [printer]="printer.name" />
+              <app-camera-view
+                class="mx-auto mb-4 max-w-[calc(50dvh*16/9)]"
+                [printer]="printer.name"
+                [cameras]="status.cameras"
+              />
             }
             @if (printer.active) {
               <div class="grid grid-cols-[minmax(0,1fr)] gap-2.5 px-4 pb-4">

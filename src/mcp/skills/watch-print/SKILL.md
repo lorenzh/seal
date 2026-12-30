@@ -14,7 +14,8 @@ stop. When you cannot come back on your own after some minutes, say that instead
    you can only tell the user what you see. They turn it on for this one print on the Printers page, or with
    the checkbox when they start a print. Never ask for it again after a no.
 2. **Look.** `get_camera_photo` during the first three layers about every minute, later every 5 to 10
-   minutes. `list_printers` shows the layer. Do not start before the first one: until then the printer heats up,
+   minutes. With several cameras it returns a picture of each one, with its name, and says which one does not
+   work. `list_printers` shows the layer. Do not start before the first one: until then the printer heats up,
    levels and cleans its nozzle. Most prints fail in the first layers, when a part comes off
    the plate.
 3. **Compare.** Look for these:
@@ -24,9 +25,9 @@ stop. When you cannot come back on your own after some minutes, say that instead
 
    A blurry photo, a dark one, a purge line at the edge, thin supports or a part that you do not know are no
    reason. `get_job` tells what is on the plate.
-4. **Look twice.** Take a second photo some seconds later. The nozzle moves, and one photo can mislead. Skip
+4. **Look twice.** Take a second photo with the same camera some seconds later. The nozzle moves, and one photo can mislead. Skip
    this only for a lump on the nozzle.
-5. **Pause.** When both photos show the same problem, call `emergency_pause` with what you see, in one short
+5. **Pause.** When both photos of one camera show the same problem, call `emergency_pause` with what you see, in one short
    sentence. It pauses this print at once and tells the user. When they do not answer within 10 minutes,
    Seal stops the print. When the pause is off, tell the user at once and ask with `control_printer`.
 6. **Hand over.** Tell the user what you saw. Only they decide whether the print goes on. When the tool

@@ -26,6 +26,7 @@ import {
 } from '../api/types';
 import { type Question, QuestionForm } from '../settings/question-form';
 import { BackLink } from '../ui/back-link';
+import { CameraPicks } from './camera-picks';
 import { STATES } from './states';
 
 const NEW: PrinterInput = {
@@ -44,6 +45,7 @@ const NEW: PrinterInput = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     BackLink,
+    CameraPicks,
     FormField,
     HlmButton,
     HlmInput,
@@ -219,6 +221,13 @@ const NEW: PrinterInput = {
               {{ name() ? 'Save' : 'Add printer' }}
             </button>
           </form>
+          @if (cameras(); as cameras) {
+            <app-camera-picks class="border-t pt-5" [printer]="name() ?? ''" [saved]="cameras" />
+          } @else if (!name()) {
+            <p class="text-sm text-muted-foreground">
+              Seal uses the camera in the printer, if it has one. You can choose other cameras once the printer is added.
+            </p>
+          }
           @if (name()) {
             @if (removing()) {
               <app-question-form [question]="removal()" (closed)="removing.set(false)" />
@@ -255,8 +264,8 @@ export class PrinterForm {
   });
   private readonly saved = computed<PrinterInput>(() => {
     if (!this.printer.hasValue()) return NEW;
-    const { hasSecret: _, serial, ...details } = this.printer.value();
-    return { ...details, serial: serial ?? '', secret: '' };
+    const { name, host, profile, plate, connection, serial } = this.printer.value();
+    return { name, host, profile, plate, connection, serial: serial ?? '', secret: '' };
   });
   protected readonly model = linkedSignal(() => ({ ...this.saved() }));
   protected readonly fields = form(this.model, (path) => {
@@ -294,6 +303,9 @@ export class PrinterForm {
     ) as Partial<PrinterInput>;
   });
   protected readonly changed = computed(() => Object.keys(this.edited()).length > 0);
+  protected readonly cameras = computed(() =>
+    this.printer.hasValue() ? this.printer.value().cameras : undefined,
+  );
   /** What it takes to reach the printer. The server fills in a secret that it knows. */
   private readonly access = computed<PrinterAccess>(() => {
     const { connection, host, secret, serial } = this.model();

@@ -42,6 +42,25 @@ export function verdictOf(
   return { text: 'Nothing found', bad: false };
 }
 
+/**
+ * The photos of a check, by the camera they are from, with the numbers of the photos. There is no name when
+ * nobody has to tell cameras apart.
+ */
+export function byCamera(
+  { cameras, photos }: Pick<Check, 'cameras' | 'photos'>,
+  sure: Sure | undefined,
+): (Verdict & { name: string; numbers: number[] })[] {
+  let next = 0;
+  const numbers = (count: number) => Array.from({ length: count }, () => next++);
+  if (!cameras || (cameras.length === 1 && !cameras[0]?.own)) {
+    return [{ name: '', text: '', bad: false, numbers: numbers(photos) }];
+  }
+  return cameras.map((camera) => ({
+    ...{ name: camera.name, numbers: numbers(camera.photos) },
+    ...verdictOf(camera, sure),
+  }));
+}
+
 /** What it answered about each photo, in percent. Nothing for checks from before each photo was asked about. */
 export function perPhoto(raw: unknown, name: keyof CheckAnswers): number[] {
   type Raw = { photos?: { answers?: Partial<Record<string, { noul?: number }>> }[] } | null;

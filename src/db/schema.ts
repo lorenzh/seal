@@ -8,6 +8,7 @@ import {
 } from 'drizzle-orm/sqlite-core';
 import type { AuditAction } from '../core/audit.ts';
 import type { CalibrationTest, Scale } from '../core/calibration-tests.ts';
+import type { CheckedCamera } from '../core/inspections.ts';
 import type { JobRequest } from '../core/jobs.ts';
 import type { StoredSettings } from '../core/settings.ts';
 import type { SliceResult, SliceSetup } from '../core/slice.ts';
@@ -121,6 +122,20 @@ export const printers = sqliteTable('printers', {
   profile: text().notNull(),
   /** The build plate that is on the printer. */
   plate: text().$type<Plate>().notNull(),
+  /** Ids from `cameras`, and `printer` for the one that is built in. The first one is shown first. */
+  cameras: text({ mode: 'json' }).$type<string[]>().notNull().default(['printer']),
+});
+
+/** Cameras next to the printers, like a webcam. */
+export const cameras = sqliteTable('cameras', {
+  /** Keeps the order in which they were added. */
+  position: integer().primaryKey({ autoIncrement: true }),
+  id: text().notNull().unique(),
+  name: text().notNull().unique(),
+  /** It may contain a password, so it never leaves the server. Empty after a restore. */
+  url: text().notNull(),
+  /** How much of its photos the monitoring cuts off at the top. */
+  cutPercent: integer('cut_percent').notNull().default(30),
 });
 
 /** Prints that were running at the last look, so that their end is noticed even after a restart. */
@@ -169,6 +184,8 @@ export const inspections = sqliteTable('inspections', {
   raw: text({ mode: 'json' }).$type<unknown>(),
   /** Why there is no answer. */
   problem: text(),
+  /** Whose photos these are, in this order. Empty for checks from before there could be several. */
+  cameras: text({ mode: 'json' }).$type<CheckedCamera[]>(),
   /** Whether the owner got a notification. */
   reported: integer({ mode: 'boolean' }).notNull(),
   /**

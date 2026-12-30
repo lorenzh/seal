@@ -16,6 +16,8 @@ one protocol, and `src/printer/connections.ts` lists them.
 written after documentation and the source of other programs, and run only against the simulated printers in
 `test/`. The form in the web interface says so. To add a printer to the list, try it, then add it to `testedWith`.
 
+A printer without a camera that Seal can read can use others in the network, see [cameras](camera.md).
+
 ### Try a connection on a real printer
 
 Stand next to it, with an empty plate and a small part. Keep a finger near its own stop button.

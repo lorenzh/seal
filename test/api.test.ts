@@ -24,7 +24,12 @@ const INDEX: SystemProfileIndex = {
 };
 const PRINTER = { name: 'My Ender', host: '192.0.2.1', profile: 'KE', plate: 'Cool Plate' };
 const OTHER = { ...PRINTER, name: 'Second', host: '192.0.2.2' };
-const SHOWN = { connection: 'creality', serial: null, hasSecret: false };
+const SHOWN = {
+  connection: 'creality',
+  serial: null,
+  hasSecret: false,
+  cameras: ['printer'],
+};
 const SPOOL = { name: 'White', filamentProfile: 'PLA 50% & more', remainingGrams: 500 };
 const job = (last: string, name: string) => ({
   id: `01a2b935-ce53-7357-8795-74b305ab589${last}`,
@@ -176,7 +181,7 @@ test('shows the camera to the page and to agents, once for all who watch', async
   const ask = (name: string) =>
     server.client.callTool({ name: 'get_camera_photo', arguments: { printer: name } });
   const { content } = await ask('My Ender');
-  expect(content[1]).toMatchObject({ type: 'image', data: '/9j/4AECAw==', mimeType: 'image/jpeg' });
+  expect(content[2]).toMatchObject({ type: 'image', data: '/9j/4AECAw==', mimeType: 'image/jpeg' });
   expect(printer.photosTaken).toBe(2);
   expect((await ask('Nobody')).isError).toBe(true);
   expect(printer.commands).toEqual([]);

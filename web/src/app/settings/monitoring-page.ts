@@ -16,7 +16,7 @@ import { errorText, Seal } from '../api/seal';
 import type { Monitoring, ProblemKind } from '../api/types';
 import { SettingsPane } from './settings-pane';
 
-type NumberName = 'firstLayers' | 'firstMinutes' | 'laterMinutes' | 'cutPercent';
+type NumberName = 'firstLayers' | 'firstMinutes' | 'laterMinutes' | 'photos' | 'cutPercent';
 /** The limits are the ones of the server. */
 const NUMBERS: { name: NumberName; label: string; min: number; max: number }[] = [
   { name: 'firstLayers', label: 'Up to layer', min: 0, max: 100 },
@@ -48,7 +48,7 @@ const CAUSES: { kind: ProblemKind; label: string }[] = [
           whether something went wrong, and tells you.
         </p>
         <p class="text-muted-foreground">
-          Do not rely on it: nobody knows yet how often it is right, and it was only tested on an Ender-3 V3 KE.
+          Do not rely on it: nobody knows yet how often it is right, and it was only tested with the camera of an Ender-3 V3 KE.
           Keep an eye on the printer. If it can detect failed prints itself, use that.
         </p>
         <p class="text-muted-foreground">
@@ -125,6 +125,30 @@ const CAUSES: { kind: ProblemKind; label: string }[] = [
             }
           </fieldset>
           <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
+            <label hlmLabel for="photos">Photos for each check</label>
+            <input
+              hlmInput
+              id="photos"
+              name="photos"
+              type="number"
+              inputmode="numeric"
+              class="max-w-40"
+              min="1"
+              max="5"
+              step="1"
+              required
+              aria-describedby="photos-help"
+              enterkeyhint="done"
+              [value]="monitoring.photos"
+              (input)="type('photos', $any($event.target))"
+              (change)="saveNumber('photos', $any($event.target))"
+            />
+            <p id="photos-help" class="text-sm text-muted-foreground">
+              1 to 5 from each camera, the sharpest ones. More photos find more and cost more. With 1, a single photo
+              also decides about strands and lumps.
+            </p>
+          </div>
+          <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
             <label hlmLabel for="cutPercent">Cut off at the top of each photo, in percent</label>
             <input
               hlmInput
@@ -144,7 +168,9 @@ const CAUSES: { kind: ProblemKind; label: string }[] = [
               (change)="saveNumber('cutPercent', $any($event.target))"
             />
             <p id="cut-help" class="text-sm text-muted-foreground">
-              The camera sees the room behind the printer there. That part is never sent.
+              Of the camera in a printer, which sees the room behind it there. That part is never sent.
+              <a class="text-coral underline underline-offset-3" routerLink="/settings/cameras">Other cameras</a>
+              have a value of their own.
             </p>
           </div>
           @if (problem(); as text) {
@@ -160,7 +186,7 @@ const CAUSES: { kind: ProblemKind; label: string }[] = [
           <section class="grid grid-cols-[minmax(0,1fr)] gap-3 border-t pt-5" aria-labelledby="try">
             <div>
               <h2 id="try" class="text-lg tracking-tight">Try it</h2>
-              <p class="text-muted-foreground">Sends three photos now, also when nothing prints.</p>
+              <p class="text-muted-foreground">Makes one check now, with the photos of every camera, also when nothing prints.</p>
             </div>
             <div class="flex flex-wrap gap-2">
               @for (name of cameras(); track name) {

@@ -99,6 +99,13 @@
       "when": 1798637114633,
       "tag": "0013_rename-owner",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1798668431370,
+      "tag": "0014_cameras",
+      "breakpoints": true
     }
   ]
 }

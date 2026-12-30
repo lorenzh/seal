@@ -5,7 +5,7 @@ import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import type { Proof } from '../api/login';
 import { Seal } from '../api/seal';
 import type { AskedControl } from '../api/types';
-import { PrinterCamera } from '../printer/printer-camera';
+import { CameraView } from '../printer/camera-view';
 import { BackLink } from '../ui/back-link';
 import { clock, modelTitle } from '../ui/format';
 import { ProofForm } from './proof-form';
@@ -44,7 +44,7 @@ const ACTIONS: Record<
 @Component({
   selector: 'app-control-request-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BackLink, HlmCheckbox, PrinterCamera, ProofForm],
+  imports: [BackLink, CameraView, HlmCheckbox, ProofForm],
   host: { class: 'flex min-h-0 flex-1 flex-col' },
   template: `
     <div class="pane-bar">
@@ -57,8 +57,8 @@ const ACTIONS: Record<
           <h2 class="text-xl font-semibold tracking-tight wrap-anywhere">
             {{ asked.agent }} wants to {{ wish() }}
           </h2>
-          @if (hasCamera()) {
-            <app-printer-camera class="rounded-xl" [printer]="asked.printer" />
+          @if (cameras().length) {
+            <app-camera-view rounded [printer]="asked.printer" [cameras]="cameras()" />
           }
           <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 tabular-nums [&_dd]:text-right [&_dd]:wrap-anywhere">
             <dt class="text-muted-foreground">Printer</dt>
@@ -112,9 +112,9 @@ export class ControlRequestPage {
     const asked = this.asked();
     return asked?.file ? `${asked.action} ${modelTitle(asked.file)}` : 'move the head';
   });
-  protected readonly hasCamera = computed(() => {
+  protected readonly cameras = computed(() => {
     const printer = this.seal.printers().find(({ name }) => name === this.asked()?.printer);
-    return !!printer?.online && printer.status.camera;
+    return printer?.online ? printer.status.cameras : [];
   });
 
   protected time(date: string): string {

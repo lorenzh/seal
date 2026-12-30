@@ -17,7 +17,7 @@ import type { Check, Checks, NewAnswers, Sure } from '../api/types';
 import { BackLink } from '../ui/back-link';
 import { clock, day, modelTitle } from '../ui/format';
 import { RawData } from '../ui/raw-data';
-import { ANSWERS, isFileOf, isYes, perPhoto, verdictOf } from './verdict';
+import { ANSWERS, byCamera, isFileOf, isYes, perPhoto, verdictOf } from './verdict';
 
 const REFRESH_MS = 15_000;
 
@@ -61,8 +61,9 @@ const REFRESH_MS = 15_000;
     <div class="scroll-area">
       <div class="mx-auto grid max-w-4xl grid-cols-[minmax(0,1fr)] px-4 py-5">
         <p class="max-w-prose text-muted-foreground">
-          Seal takes nine photos, keeps the three sharpest and asks about each one on its own. For a loose part or
-          loose strands one photo is enough. A single strand or a lump has to show in two. {{ limits() }} Every
+          Seal takes more photos than it needs with each camera, keeps the sharpest and asks about each one on its own. For
+          a loose part or loose strands one photo is enough. A single strand or a lump has to show in two of the same
+          camera, unless you chose one photo for each check. {{ limits() }} Every
           photo is also sent as two enlarged halves.
         </p>
         <p class="mt-3 max-w-prose text-muted-foreground">
@@ -80,9 +81,16 @@ const REFRESH_MS = 15_000;
                 <p class="text-sm text-muted-foreground tabular-nums">{{ check.when }}</p>
                 <p class="basis-full text-sm text-muted-foreground wrap-anywhere">{{ check.about }}</p>
               </div>
-              @if (check.photos.length) {
-                <div class="flex snap-x gap-2 overflow-x-auto @3xl:grid @3xl:grid-cols-3" role="group" aria-label="Photos that were sent">
-                  @for (photo of check.photos; track photo) {
+              @for (camera of check.cameras; track $index) {
+                @if (camera.name) {
+                  <h3 class="wrap-anywhere">
+                    <span class="font-medium">{{ camera.name }}:</span>
+                    <span [class]="camera.bad ? 'text-destructive' : 'text-muted-foreground'">&ngsp;{{ camera.text }}</span>
+                  </h3>
+                }
+                @if (camera.photos.length) {
+                <div class="flex snap-x gap-2 overflow-x-auto @3xl:grid @3xl:grid-cols-3" role="group" [attr.aria-label]="camera.label">
+                  @for (photo of camera.photos; track photo) {
                     <a
                       class="block w-[85%] flex-none snap-start overflow-hidden rounded-xl bg-muted outline-none focus-visible:ring-3 focus-visible:ring-inset @3xl:w-auto"
                       target="_blank"
@@ -92,6 +100,7 @@ const REFRESH_MS = 15_000;
                     </a>
                   }
                 </div>
+                }
               }
               @if (check.answers.length) {
                 <ng-container [ngTemplateOutlet]="bars" [ngTemplateOutletContext]="{ $implicit: check.answers }" />
@@ -114,7 +123,7 @@ const REFRESH_MS = 15_000;
                 <p class="font-mono text-sm text-muted-foreground wrap-anywhere">{{ check.cost }}</p>
               }
               <app-raw-data label="Raw answer" [value]="check.raw" />
-              @if (seal.developer() && check.photos.length) {
+              @if (seal.developer() && check.photos) {
                 <button
                   hlmBtn
                   variant="outline"
@@ -258,7 +267,12 @@ export class ChecksPage {
       ...{ id, trouble, raw, ...verdictOf(check, sure) },
       when: `${day(at)}, ${clock(new Date(at))}`,
       about: about.filter(Boolean).join(', '),
-      photos: Array.from({ length: check.photos }, (_, i) => `/api/inspections/${id}/photos/${i}`),
+      photos: check.photos,
+      cameras: byCamera(check, sure).map(({ numbers, ...camera }) => ({
+        ...camera,
+        label: `Photos that were sent${camera.name && `, ${camera.name}`}`,
+        photos: numbers.map((number) => `/api/inspections/${id}/photos/${number}`),
+      })),
       cost: check.model && `${check.model}, ${check.tokens} tokens, ${check.milliseconds} ms`,
       answers: this.bars(answers, sure, raw),
       again: again && {

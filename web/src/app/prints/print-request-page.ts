@@ -6,8 +6,8 @@ import type { Proof } from '../api/login';
 import { Seal } from '../api/seal';
 import type { AskedPrint } from '../api/types';
 import { describeSettings, pauseText } from '../jobs/job-settings';
+import { CameraView } from '../printer/camera-view';
 import { GuardChoice } from '../printer/guard-choice';
-import { PrinterCamera } from '../printer/printer-camera';
 import { BackLink } from '../ui/back-link';
 import { clock, duration, grams, modelTitle, temperatures } from '../ui/format';
 import { PartViewer } from '../viewer/part-viewer';
@@ -25,7 +25,7 @@ const ANSWERED: Record<Exclude<AskedPrint['state'], 'waiting'>, string> = {
 @Component({
   selector: 'app-print-request-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BackLink, GuardChoice, HlmCheckbox, PartViewer, PrinterCamera, ProofForm],
+  imports: [BackLink, CameraView, GuardChoice, HlmCheckbox, PartViewer, ProofForm],
   host: { class: 'flex min-h-0 flex-1 flex-col' },
   template: `
     <div class="pane-bar">
@@ -41,8 +41,8 @@ const ANSWERED: Record<Exclude<AskedPrint['state'], 'waiting'>, string> = {
             {{ asked.agent }} wants to print {{ title() }}
           </h2>
           <div class="grid grid-cols-[minmax(0,1fr)] gap-3 empty:hidden">
-            @if (hasCamera()) {
-              <app-printer-camera class="rounded-xl" [printer]="asked.printer" />
+            @if (cameras().length) {
+              <app-camera-view rounded [printer]="asked.printer" [cameras]="cameras()" />
             }
             @if (modelId(); as modelId) {
               @defer (on immediate) {
@@ -147,9 +147,9 @@ export class PrintRequestPage {
     this.seal.printers().find(({ name }) => name === this.asked()?.printer),
   );
   protected readonly plate = computed(() => this.job()?.request.plate ?? 'plate');
-  protected readonly hasCamera = computed(() => {
+  protected readonly cameras = computed(() => {
     const printer = this.printer();
-    return !!printer?.online && printer.status.camera;
+    return printer?.online ? printer.status.cameras : [];
   });
   protected readonly facts = computed(() => {
     const job = this.job();

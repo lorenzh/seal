@@ -20,6 +20,8 @@ export type Monitoring = {
   key: string;
   /** How much of a photo to cut off at the top before it is sent, in percent. */
   cutPercent: number;
+  /** How many photos of each camera it sends for a check. */
+  photos: number;
   /** Up to and with this layer it looks more often, because the part has to stick first. */
   firstLayers: number;
   firstMinutes: number;
@@ -79,6 +81,7 @@ const DEFAULTS: StoredSettings = {
     pauseFor: ['loose', 'tangle', 'blob'],
     key: '',
     cutPercent: 30,
+    photos: 2,
     firstLayers: 3,
     firstMinutes: 1,
     laterMinutes: 5,
@@ -164,8 +167,12 @@ export class Settings {
             ? `on, may pause prints${causes(after)}`
             : 'on'
           : 'off';
+        const photos =
+          after.photos === before.monitoring.photos
+            ? ''
+            : `, photos for each check: ${after.photos}`;
         const key = after.key === before.monitoring.key ? '' : ', another API key';
-        this.audit.add('settings-changed', `Print monitoring ${state}${key}`);
+        this.audit.add('settings-changed', `Print monitoring ${state}${photos}${key}`);
       }
     }
     if (notifications) {

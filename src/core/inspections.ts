@@ -5,11 +5,17 @@ import type { Db } from '../db/database.ts';
 import { followedPrints, inspections } from '../db/schema.ts';
 import { PrinterError, type PrinterStatus } from '../printer/printer.ts';
 import { preparePhoto, sharpness } from '../vision/photo.ts';
-import { judge as askTypeSafe, QUESTIONS, VisionError } from '../vision/typesafe.ts';
+import {
+  judge as askTypeSafe,
+  type Judgement,
+  QUESTIONS,
+  type Question,
+  VisionError,
+} from '../vision/typesafe.ts';
 import { currentActor, requireOwner } from './actor.ts';
 import type { Guard } from './guard.ts';
 import type { PrintNews } from './print-watch.ts';
-import { fileTitle, type Printers } from './printers.ts';
+import { fileTitle, type Printers, problemsOf, type ShownStatus, type View } from './printers.ts';
 import { RequestError } from './request-error.ts';
 import type { Monitoring, ProblemKind, Settings } from './settings.ts';
 
@@ -35,13 +41,32 @@ const PROBLEMS: [ProblemKind, string][] = [
 
 export type Timing = { tickMs: number; betweenPhotosMs: number; secondLookMs: number };
 const TIMING: Timing = { tickMs: 10_000, betweenPhotosMs: 1_200, secondLookMs: 15_000 };
-/** The plate moves, so most pictures are blurred. It takes some more and sends the sharpest ones. */
-const TAKEN = 9;
-const PHOTOS = 3;
+/** The plate moves, so most pictures are blurred. It takes some more than it sends, and never fewer than this. */
+const LEAST_TAKEN = 9;
+const TAKEN_FOR_EACH = 3;
+/** A camera that is this slow gets no more than it takes, so that the others do not wait for it. */
+const LONGEST_MS = 20_000;
 /** How often it looks again to confirm a problem. */
 const SECOND_LOOKS = 3;
 
 export type Inspection = typeof inspections.$inferSelect;
+
+/** What one camera had to do with a check. */
+export type CheckedCamera = {
+  name: string;
+  /** Whether it stands next to the printer and is not a part of it. */
+  own: boolean;
+  /** How many of the photos are from it. */
+  photos: number;
+  answers: Partial<Record<Question, number>> | null;
+  /** Why there is no answer. */
+  problem: string | null;
+};
+type Look = Pick<View, 'name' | 'own'> & {
+  photos: Uint8Array[];
+  judged?: Judgement;
+  problem?: string;
+};
 
 /** All checks of one job, in short. `file` is empty for checks without a print. */
 export type CheckedPrint = {
@@ -62,6 +87,8 @@ type Followed = {
   since: number;
   lookedAt: number;
   failures: number;
+  /** The same for each camera, by its name. */
+  blind: Map<string, number>;
   told: Set<string>;
 };
 
@@ -170,11 +197,11 @@ export class Inspections {
     return entry;
   }
 
-  /** One of the pictures that were sent. */
+  /** One of the pictures that were sent. Their numbers go on from one camera to the next. */
   async photoFile(id: string, name: string): Promise<string> {
     const entry = this.db.select().from(inspections).where(eq(inspections.id, id)).get();
     const file = join(this.dir, id, `${Number(name)}.jpg`);
-    if (!entry || !/^\d$/.test(name) || !(await Bun.file(file).exists())) {
+    if (!entry || !/^(0|[1-9]\d?)$/.test(name) || !(await Bun.file(file).exists())) {
       throw new RequestError('This photo is gone');
     }
     return file;
@@ -186,7 +213,7 @@ export class Inspections {
     if (!this.settings.get().monitoring.key) {
       throw new RequestError('Enter an API key of TypeSafe in the settings first');
     }
-    const status = await (await this.printers.get(printer)).device.status();
+    const status = await this.printers.status(printer);
     if (!status.camera) throw new RequestError(`${printer} has no camera that Seal can use`);
     return this.alone(printer, () => this.inspect(printer, status));
   }
@@ -199,15 +226,23 @@ export class Inspections {
     requireOwner();
     const { key } = this.settings.get().monitoring;
     if (!key) throw new RequestError('Enter an API key of TypeSafe in the settings first');
-    const { layer, photos } = this.get(id);
+    const { layer, photos, cameras } = this.get(id);
     if (!photos) throw new RequestError('This check has no photos');
     const files = await Promise.all(
       Array.from({ length: photos }, async (_, i) =>
         Bun.file(await this.photoFile(id, `${i}`)).bytes(),
       ),
     );
+    // Older checks only know the camera in the printer.
+    const looks = (cameras ?? [{ own: false, photos }])
+      .map((look) => ({ own: look.own, photos: files.splice(0, look.photos) }))
+      .filter((look) => look.photos.length);
     try {
-      return await this.judge(files, aboutLayer(layer), key);
+      return together(
+        await Promise.all(
+          looks.map((look) => this.judge(look.photos, aboutLayer(layer), key, look.own)),
+        ),
+      );
     } catch (error) {
       if (error instanceof VisionError) throw new RequestError(error.message);
       throw error;
@@ -259,7 +294,7 @@ export class Inspections {
       .get();
     const stored = row?.file === file ? row : undefined;
     const print: Followed = {
-      ...{ file, lookedAt: 0, failures: 0, told: new Set(stored?.told) },
+      ...{ file, lookedAt: 0, failures: 0, blind: new Map(), told: new Set(stored?.told) },
       since: stored ? Date.parse(stored.since) : Date.now(),
     };
     this.followed.set(printer, print);
@@ -281,8 +316,11 @@ export class Inspections {
     this.db.delete(followedPrints).where(eq(followedPrints.printer, printer)).run();
   }
 
-  private async check(printer: string, status: PrinterStatus, print: Followed): Promise<void> {
+  private async check(printer: string, status: ShownStatus, print: Followed): Promise<void> {
     const first = await this.inspect(printer, status);
+    for (const { name, problem } of first.cameras ?? []) {
+      print.blind.set(name, problem ? (print.blind.get(name) ?? 0) + 1 : 0);
+    }
     if (first.problem) {
       print.failures++;
       if (print.failures === MOST_FAILURES) {
@@ -291,6 +329,11 @@ export class Inspections {
       return;
     }
     print.failures = 0;
+    for (const { name, problem } of first.cameras ?? []) {
+      if (!problem || (print.blind.get(name) ?? 0) < MOST_FAILURES) continue;
+      const more = `Seal cannot look through ${name}: ${problem}. Another camera still works`;
+      this.tell(printer, print, `blind: ${name}`, 'is watched by one camera less', more);
+    }
     const found = seen(first).filter(([name]) => !this.isDone(printer, print, name));
     // Something that only passes by, like a blurred cable, is gone in the next pictures. A real problem
     // can be hidden behind the print head, so one look without it does not settle the matter.
@@ -358,43 +401,83 @@ export class Inspections {
   }
 
   /** Takes the photos, asks and remembers the answer. A failure is an entry too. */
-  private async inspect(printer: string, status: PrinterStatus): Promise<Inspection> {
-    const { key, cutPercent } = this.settings.get().monitoring;
+  private async inspect(printer: string, status: ShownStatus): Promise<Inspection> {
+    const { monitoring } = this.settings.get();
     const id = Bun.randomUUIDv7();
     const entry: Inspection = {
       ...{ id, at: new Date().toISOString(), printer, file: status.file, layer: status.layer },
       ...{ photos: 0, model: null, answers: null, tokens: null, milliseconds: null, raw: null },
-      ...{ problem: null, reported: false, trouble: null },
+      ...{ problem: null, cameras: null, reported: false, trouble: null },
     };
     try {
-      const photos = await this.sharpest(printer, cutPercent);
-      await mkdir(join(this.dir, id), { recursive: true });
-      await Promise.all(photos.map((photo, i) => Bun.write(join(this.dir, id, `${i}.jpg`), photo)));
+      // The built-in one only while the printer says that it has it.
+      const views = this.printers
+        .views(printer)
+        .filter(({ own, name }) => own || status.cameras.includes(name));
+      if (!views.length) throw new PrinterError(`${printer} has no camera that Seal can use`);
+      const looks = await Promise.all(views.map((view) => this.through(printer, view, monitoring)));
+      const photos = looks.flatMap((look) => look.photos);
       entry.photos = photos.length;
+      if (photos.length) await mkdir(join(this.dir, id), { recursive: true });
+      await Promise.all(photos.map((photo, i) => Bun.write(join(this.dir, id, `${i}.jpg`), photo)));
       const began = performance.now();
       const about = aboutLayer(status.layer, status.totalLayers);
-      const { model, answers, tokens, raw } = await this.judge(photos, about, key);
-      const milliseconds = Math.round(performance.now() - began);
-      Object.assign(entry, { model, answers, tokens, raw, milliseconds });
+      await Promise.all(looks.map((look) => this.ask(look, about, monitoring.key)));
+      entry.cameras = looks.map(({ name, own, photos, judged, problem = null }) => ({
+        ...{ name, own, photos: photos.length, answers: judged?.answers ?? null, problem },
+      }));
+      const judged = looks.flatMap((look) => look.judged ?? []);
+      if (judged.length) {
+        const milliseconds = Math.round(performance.now() - began);
+        Object.assign(entry, { ...together(judged), milliseconds });
+      } else {
+        entry.problem = problemsOf(looks.map(({ name, problem = '' }) => [name, problem]));
+      }
     } catch (error) {
-      const known = error instanceof VisionError || error instanceof PrinterError;
-      if (!known) console.error('A check failed:', error);
-      entry.problem = known ? error.message : 'The photo could not be prepared';
+      entry.problem = reasonFor(error);
     }
     this.db.insert(inspections).values(entry).run();
     await this.prune();
     return entry;
   }
 
-  /** The sharpest of some pictures, in the order they were taken. */
-  private async sharpest(printer: string, cutPercent: number): Promise<Uint8Array[]> {
+  /** The photos of one camera, or why there are none. The other cameras go on without it. */
+  private async through(printer: string, view: View, usual: Monitoring): Promise<Look> {
+    const { name, own, cutPercent = usual.cutPercent } = view;
+    try {
+      return { name, own, photos: await this.sharpest(printer, name, cutPercent, usual.photos) };
+    } catch (error) {
+      return { name, own, photos: [], problem: reasonFor(error) };
+    }
+  }
+
+  /** Every camera is a question of its own, because two photos only confirm each other from the same place. */
+  private async ask(look: Look, about: string, key: string): Promise<void> {
+    if (look.problem) return;
+    try {
+      look.judged = await this.judge(look.photos, about, key, look.own);
+    } catch (error) {
+      look.problem = reasonFor(error);
+    }
+  }
+
+  /** The sharpest of some pictures of one camera, in the order they were taken. */
+  private async sharpest(
+    printer: string,
+    camera: string,
+    cutPercent: number,
+    wanted: number,
+  ): Promise<Uint8Array[]> {
     const taken: { photo: Uint8Array; sharp: number }[] = [];
-    for (let i = 0; i < TAKEN; i++) {
+    const began = performance.now();
+    const most = Math.max(LEAST_TAKEN, TAKEN_FOR_EACH * wanted);
+    for (let i = 0; i < most; i++) {
+      if (i >= wanted && performance.now() - began > LONGEST_MS) break;
       if (i > 0) await Bun.sleep(this.timing.betweenPhotosMs);
-      const photo = await this.printers.photo(printer);
+      const photo = await this.printers.photo(printer, camera);
       taken.push({ photo, sharp: await sharpness(photo, cutPercent) });
     }
-    const best = taken.toSorted((a, b) => b.sharp - a.sharp).slice(0, PHOTOS);
+    const best = taken.toSorted((a, b) => b.sharp - a.sharp).slice(0, wanted);
     const chosen = taken.filter((one) => best.includes(one));
     return Promise.all(chosen.map(({ photo }) => preparePhoto(photo, cutPercent)));
   }
@@ -439,6 +522,29 @@ function hasBegun({ nozzle, layer, totalLayers, progressPercent }: PrinterStatus
 function aboutLayer(layer: number, total?: number): string {
   if (!layer) return '';
   return total ? `It prints layer ${layer} of ${total}.` : `It prints layer ${layer}.`;
+}
+
+/** Why there is no answer, in words for the owner. */
+function reasonFor(error: unknown): string {
+  const known = [VisionError, PrinterError, RequestError].some((kind) => error instanceof kind);
+  if (known) return (error as Error).message;
+  console.error('A check failed:', error);
+  return 'The photo could not be prepared';
+}
+
+/** The answers about all cameras in one. One camera that sees a problem is enough. */
+function together(judged: Judgement[]): Judgement {
+  const [first] = judged;
+  if (!first) throw new VisionError('There is no photo to ask about');
+  const names = Object.keys(QUESTIONS) as Question[];
+  return {
+    model: first.model,
+    answers: Object.fromEntries(
+      names.map((name) => [name, Math.max(...judged.map(({ answers }) => answers[name]))]),
+    ) as Judgement['answers'],
+    tokens: judged.reduce((sum, { tokens }) => sum + tokens, 0),
+    raw: { photos: judged.flatMap(({ raw }) => raw.photos) },
+  };
 }
 
 /** Remembers that it paused for this, next to the kinds that the owner heard about. */

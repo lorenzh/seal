@@ -281,8 +281,13 @@ test('the owner and the keys from before the new name still get in', async () =>
   const keyHash = createHash('sha256').update(key).digest('hex');
   db.update(agents).set({ keyHash }).run();
   db.update(user).set({ name: 'slicer', email: 'owner@slicer.invalid' }).run();
+  // Back to before the change of the name, and of what came after it.
+  for (const table of ['printers', 'inspections']) {
+    db.run(`ALTER TABLE ${table} DROP COLUMN cameras`);
+  }
+  db.run('DROP TABLE cameras');
   db.run(
-    'DELETE FROM __drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM __drizzle_migrations)',
+    'DELETE FROM __drizzle_migrations WHERE created_at IN (SELECT created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 2)',
   );
   expect((await signIn(PASSWORD)).signedIn).toBe(false);
 

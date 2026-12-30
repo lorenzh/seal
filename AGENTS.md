@@ -50,7 +50,7 @@ Create a folder with its first file, not before.
 | `src/core/` | Rules for files, profiles, jobs, spools and printers. Knows nothing about MCP or HTTP |
 | `src/db/` | Tables, migrations, and the takeover of the old JSON files |
 | `src/orca/` | The only code that starts the Orca CLI |
-| `src/printer/` | The only code that talks to a printer. `printer.ts` has the rules for all, every other file one protocol |
+| `src/printer/` | The only code that talks to a printer. `printer.ts` has the rules for all, `camera.ts` reads cameras next to a printer, every other file one protocol |
 | `src/vision/` | The only code that sends photos to a model, and that prepares them for it |
 | `src/mcp/` | MCP tools. Each one checks its input and calls the core |
 | `src/mcp/skills/` | Guides for agents, served as MCP skills and through `read_guide`. Change them together with the tools they name |
@@ -82,7 +82,7 @@ Example: a new `duplicate_profile` tool gets its rule and test in `src/core/`, a
   while the owner allows that for this print or in the settings, and only when a second check with new photos agrees.
 - The API key of the monitoring is a secret like that of a printer. It goes to TypeSafe and nowhere else.
 - The secret of a printer never leaves the server, except to that printer. No API answer, MCP tool, log or error
-  contains it, and none that an agent reads contains an address: `reasonOf` in `src/printer/printer.ts` cuts it out. Say with which real printers a connection was tested, in `testedWith`, and nothing more.
+  contains it, and none that an agent reads contains an address: `reasonOf` in `src/printer/printer.ts` cuts it out. The address of a camera is such a secret too, because it can contain a password. Say with which real printers a connection was tested, in `testedWith`, and nothing more.
 - Only the owner deletes, and an agent with a tool for it that the owner turned on. Every such tool is off at
   first, and the core checks it with `requireTool`. What belongs together goes together: `src/core/cleanup.ts` decides. A model stays on the disk while the library or a job needs it.
 - Uploaded files are not trusted. Never serve one so that a browser opens it as a page of this server.

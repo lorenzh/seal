@@ -59,7 +59,7 @@ an agent and the web interface always get the same answer.
 | `start_calibration` | Slice a calibration print for a filament profile |
 | `list_calibrations` | Show the calibrations of a filament profile |
 | `list_jobs` | Find earlier jobs and when they were printed |
-| `get_camera_photo` | Show what the camera of a printer sees |
+| `get_camera_photo` | Show what the cameras of a printer see |
 | `emergency_pause` | Pause a print at once, when the owner turned that on for it |
 | `get_checks` | Read what the print monitoring saw, with its photos |
 | `get_calibration` | Read one calibration with its photos |

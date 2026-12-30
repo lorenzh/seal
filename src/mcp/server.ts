@@ -7,6 +7,7 @@ import type { Core } from '../core/core.ts';
 import { listJobs } from '../core/job-list.ts';
 import type { Job } from '../core/jobs.ts';
 import { isMarkdown } from '../core/library.ts';
+import type { Shot } from '../core/printers.ts';
 import { RequestError } from '../core/request-error.ts';
 import type { Asked } from '../core/requests.ts';
 import { OrcaError } from '../orca/cli.ts';
@@ -327,7 +328,7 @@ where a step or a skill names them. When that does not go, tell the user which o
     'list_printers',
     {
       description:
-        'Lists the printers with their machine profile, build plate and current state, like progress and temperatures. space is where a printer can print. moveRange is where its head can go, and is missing when Seal cannot move it. emergencyPause tells whether you may pause the running print without asking.',
+        'Lists the printers with their machine profile, build plate and current state, like progress and temperatures. space is where a printer can print. moveRange is where its head can go, and is missing when Seal cannot move it. cameras in the status has the names of the cameras that watch it. emergencyPause tells whether you may pause the running print without asking.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true },
     },
@@ -346,18 +347,31 @@ where a step or a skill names them. When that does not go, tell the user which o
     'get_camera_photo',
     {
       description:
-        'Shows what the camera of a printer sees now, to check on a print. Works for printers with "camera": true. The picture can be grey and overexposed, so say when you are not sure about what you see.',
-      inputSchema: z.object({ printer: z.string().describe('Name from list_printers') }),
+        'Shows what the cameras of a printer see now, to check on a print. Works for printers with "camera": true. Returns one picture of each camera, with its name before it, or only that of the camera you name. problem says why there is none from a camera. The picture can be grey and overexposed, so say when you are not sure about what you see.',
+      inputSchema: z.object({
+        printer: z.string().describe('Name from list_printers'),
+        camera: z
+          .string()
+          .optional()
+          .describe('Name of one of its cameras. Leave it out to see all of them'),
+      }),
       annotations: { readOnlyHint: true },
     },
-    async ({ printer }) => {
-      let photo: Uint8Array = new Uint8Array();
+    async ({ printer, camera }) => {
+      let shots: Shot[] = [];
       const described = await answer(async () => {
-        photo = await core.printers.photo(printer);
-        return { printer, takenAt: new Date().toISOString() };
+        shots = await core.printers.photos(printer, camera);
+        const cameras = shots.map((shot) => ({
+          name: shot.camera,
+          ...('problem' in shot && { problem: shot.problem }),
+        }));
+        return { printer, takenAt: new Date().toISOString(), cameras };
       });
       if ('isError' in described) return described;
-      return { content: [...described.content, jpeg(photo)] };
+      const pictures = shots.flatMap((shot) =>
+        'photo' in shot ? [{ type: 'text' as const, text: shot.camera }, jpeg(shot.photo)] : [],
+      );
+      return { content: [...described.content, ...pictures] };
     },
   );
 
@@ -365,7 +379,7 @@ where a step or a skill names them. When that does not go, tell the user which o
     'get_checks',
     {
       description:
-        'Reads what the print monitoring of Seal saw: it sends camera photos of running prints to a model and records the answers. The newest first. Each answer goes from 0 for no to 1 for yes, questions has their meaning, and from sure on it counts as a yes, which differs by problem. Each of the three photos was asked about on its own. For loose and tangle the highest answer counts, for strand and blob the one that two photos reach. problem says why a check failed, reported whether the user got a notification, trouble what the user sees on the photos: yes for something to fix, harmless for something like a fine string that can stay, no for nothing. score counts, over all rated checks, the problems and how many of them were noticed, and the fine ones and how many of them were false alarms. Pass id to read one check with the photos that were sent. The model is often wrong, so look at the photos before you rely on it. Empty when the user did not turn the monitoring on.',
+        'Reads what the print monitoring of Seal saw: it sends camera photos of running prints to a model and records the answers. The newest first. Each answer goes from 0 for no to 1 for yes, questions has their meaning, and from sure on it counts as a yes, which differs by problem. Each photo of a camera was asked about on its own, and the user chooses how many there are. For loose and tangle the highest answer counts, for strand and blob the one that two photos of the same camera reach, or a single one when there is only one. With several cameras the highest answer of them counts. cameras has the answers of each one, and how many of the photos are from it, in this order, or its problem when it gave no answer. It is null for old checks, which only had the camera in the printer. problem says why a check failed, reported whether the user got a notification, trouble what the user sees on the photos: yes for something to fix, harmless for something like a fine string that can stay, no for nothing. score counts, over all rated checks, the problems and how many of them were noticed, and the fine ones and how many of them were false alarms. Pass id to read one check with the photos that were sent. The model is often wrong, so look at the photos before you rely on it. Empty when the user did not turn the monitoring on.',
       inputSchema: z.object({
         printer: z.string().optional().describe('Name from list_printers'),
         file: z

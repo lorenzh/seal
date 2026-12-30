@@ -8,6 +8,7 @@ import { openCore } from '../src/core/core.ts';
 import { createFetchHandler } from '../src/http.ts';
 import type { Access } from '../src/printer/connections.ts';
 import { certificates, FakeBambu } from './fake-bambu.ts';
+import { FakeCamera, grayPhoto } from './fake-camera.ts';
 import { FakeElegoo } from './fake-elegoo.ts';
 import { FakeMoonraker } from './fake-moonraker.ts';
 import { FakePrinter } from './fake-printer.ts';
@@ -83,6 +84,9 @@ Bun.serve({
 });
 console.log(
   `Open ${DEV_URL}, the password is seal-development. /dev/printing and /dev/idle switch the simulated printer.`,
+);
+console.log(
+  `Simulated cameras to add in the settings: ${[90, 190].map((gray) => new FakeCamera(grayPhoto(gray)).url).join(' ')}`,
 );
 process.on('SIGTERM', () => process.exit(0));
 process.on('SIGINT', () => process.exit(0));

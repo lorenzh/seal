@@ -10,6 +10,7 @@ import {
   lucideScanEye,
   lucideSunMoon,
   lucideUserRound,
+  lucideVideo,
   lucideWrench,
 } from '@ng-icons/lucide';
 import { Seal } from '../api/seal';
@@ -38,6 +39,7 @@ function toolCount(topics: ToolTopic[] | undefined): string {
       lucideScanEye,
       lucideSunMoon,
       lucideUserRound,
+      lucideVideo,
       lucideWrench,
     }),
   ],
@@ -97,6 +99,10 @@ export class SettingsPage {
       {
         ...{ path: 'mcp', icon: 'lucideWrench', name: 'MCP' },
         ...{ about: 'Which tools agents have', state: toolCount(settings?.tools) },
+      },
+      {
+        ...{ path: 'cameras', icon: 'lucideVideo', name: 'Cameras', state: '' },
+        about: 'Webcams next to your printers',
       },
       {
         ...{ path: 'monitoring', icon: 'lucideScanEye', name: 'Print monitoring' },

@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { encode } from 'jpeg-js';
 import { actAs } from '../src/core/actor.ts';
 import { Inspections } from '../src/core/inspections.ts';
+import type { Monitoring } from '../src/core/settings.ts';
+import { settings } from '../src/db/schema.ts';
 import { preparePhoto, sharpness, viewsOf } from '../src/vision/photo.ts';
 import { judge, QUESTIONS, type Question, VisionError } from '../src/vision/typesafe.ts';
 import { connect } from './client.ts';
@@ -102,7 +104,7 @@ describe('the monitoring', () => {
     change({ firstLayers: 2, firstMinutes: 2, laterMinutes: 10 });
     await inspections.look();
     await inspections.look();
-    expect(asked).toMatchObject([{ photos: 3, key: KEY, about: 'It prints layer 1 of 15.' }]);
+    expect(asked).toMatchObject([{ photos: 2, key: KEY, about: 'It prints layer 1 of 15.' }]);
     later(1);
     await inspections.look();
     expect(asked).toHaveLength(1);
@@ -117,7 +119,7 @@ describe('the monitoring', () => {
     later(1);
     await inspections.look();
     expect(asked).toHaveLength(3);
-    expect(entries()[0]).toMatchObject({ answers: FINE, tokens: 900, photos: 3, problem: null });
+    expect(entries()[0]).toMatchObject({ answers: FINE, tokens: 900, photos: 2, problem: null });
   });
 
   test('does not look when it is off, nothing prints, or the nozzle still heats up', async () => {
@@ -379,11 +381,16 @@ describe('the monitoring', () => {
   });
 
   test('keeps the photos that were sent, and what the owner thinks', async () => {
+    change({ photos: 3 });
     const { id } = await asOwner(() => inspections.lookNow('Ender'));
     expect(await readdir(join(dir, 'photos', id))).toHaveLength(3);
     expect(await asOwner(() => inspections.photoFile(id, '2'))).toEndWith('2.jpg');
     for (const [entry, name] of [
       [id, '3'],
+      [id, '00'],
+      [id, '-1'],
+      [id, '1.0'],
+      [id, '100'],
       [id, '../0'],
       ['../photos', '0'],
     ] as const) {
@@ -392,6 +399,7 @@ describe('the monitoring', () => {
   });
 
   test('takes nine pictures and sends the three sharpest', async () => {
+    change({ photos: 3 });
     const [sharp, blurred] = [stripes(0), stripes(6)];
     const pictures = [blurred, sharp, blurred, blurred, sharp, blurred, blurred, sharp, blurred];
     let taken = 0;
@@ -405,6 +413,31 @@ describe('the monitoring', () => {
     );
     const best = await preparePhoto(sharp, 30);
     expect(sent.map((one) => Bun.deepEquals(one, best))).toEqual([true, true, true]);
+  });
+
+  test('the owner chooses how many photos a check sends, and two are usual', async () => {
+    let taken = 0;
+    server.core.printers.photo = async () => {
+      taken++;
+      return photo();
+    };
+    const look = async () => {
+      taken = 0;
+      const { photos } = await asOwner(() => inspections.lookNow('Ender'));
+      return [taken, photos, asked.at(-1)?.photos];
+    };
+    expect(await look()).toEqual([9, 2, 2]);
+    // Settings from before there was a choice.
+    const stored = { on: true, key: KEY, cutPercent: 40 } as Monitoring;
+    server.core.db.update(settings).set({ value: stored }).run();
+    expect(await look()).toEqual([9, 2, 2]);
+    change({ photos: 1 });
+    expect(await look()).toEqual([9, 1, 1]);
+    change({ photos: 5 });
+    expect(await look()).toEqual([15, 5, 5]);
+    expect(server.core.audit.list().entries[0]?.subject).toBe(
+      'Print monitoring on, photos for each check: 5',
+    );
   });
 
   test('counts missed problems and false alarms apart, from what the owner sees', async () => {
@@ -436,7 +469,7 @@ describe('the monitoring', () => {
     answers = [{ ...FINE, strand: 0.9 }];
     const again = await asOwner(() => inspections.askAgain(id));
     expect(again.answers).toMatchObject({ strand: 0.9 });
-    expect(asked.map(({ photos }) => photos)).toEqual([3, 3]);
+    expect(asked.map(({ photos }) => photos)).toEqual([2, 2]);
     expect(entries()).toEqual(before);
     answers = [new VisionError('TypeSafe is overloaded')];
     await expect(asOwner(() => inspections.askAgain(id))).rejects.toThrow('overloaded');
@@ -454,7 +487,7 @@ describe('the monitoring', () => {
     expect((await server.call('get_checks', { printer: 'Other' })).entries).toEqual([]);
     const { content } = await server.client.callTool({ name: 'get_checks', arguments: { id } });
     const kinds = (content as { type: string }[]).map(({ type }) => type);
-    expect(kinds).toEqual(['text', 'image', 'image', 'image']);
+    expect(kinds).toEqual(['text', 'image', 'image']);
     expect(JSON.stringify([listed, content])).not.toContain(KEY);
     await expect(server.call('get_checks', { id: '../x' })).rejects.toThrow('gone');
   }, 20_000);
@@ -462,7 +495,7 @@ describe('the monitoring', () => {
   test('the key stays on the server', async () => {
     const shown = change({ cutPercent: 40 });
     expect(shown.monitoring).toEqual({
-      ...{ on: true, pause: false, hasKey: true, cutPercent: 40 },
+      ...{ on: true, pause: false, hasKey: true, cutPercent: 40, photos: 2 },
       pauseFor: ['loose', 'tangle', 'blob'],
       ...{ firstLayers: 3, firstMinutes: 1, laterMinutes: 5 },
     });
@@ -481,7 +514,7 @@ describe('TypeSafe', () => {
     usage: { input_tokens: 4_000, output_tokens: 9 },
   };
   const ask = (response: () => Response, seen: RequestInit[] = []) =>
-    judge([photo(), photo()], 'It prints.', KEY, async (_, init) => {
+    judge([photo(), photo()], 'It prints.', KEY, false, async (_, init) => {
       seen.push(init);
       return response();
     });
@@ -520,6 +553,7 @@ describe('TypeSafe', () => {
         values.map(() => photo()),
         '',
         KEY,
+        false,
         async () => {
           const noul = values[next++];
           const each = Object.keys(QUESTIONS).map((name) => [name, { noul }]);
@@ -530,7 +564,10 @@ describe('TypeSafe', () => {
     };
     expect(await judged(0.2, 0.9, 0.3)).toEqual([0.9, 0.9, 0.9, 0.3, 0.3]);
     expect(await judged(0.8, 0.1, 0.9)).toEqual([0.9, 0.9, 0.9, 0.8, 0.8]);
+    // A single photo decides about everything.
     expect(await judged(0.8)).toEqual([0.8, 0.8, 0.8, 0.8, 0.8]);
+    expect(await judged(0.3, 0.9)).toEqual([0.9, 0.9, 0.9, 0.3, 0.3]);
+    expect(await judged(0.1, 0.9, 0.2, 0.8, 0.3)).toEqual([0.9, 0.9, 0.9, 0.8, 0.8]);
   });
 
   test('explains a failure without the key', async () => {

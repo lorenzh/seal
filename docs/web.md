@@ -66,7 +66,7 @@ links and what is chosen, and red only for errors and deleting. The project page
   pausing and stopping a print.
 - **Choices are saved at once**, with `Seal.save`: a checkbox when it is ticked, a field when someone leaves it or the page. A
   message says "Saved", and when it fails, the page shows again what is saved. A button "Save" is only left where
-  several details belong together, like a printer and its address, a profile with its reason, or a folder.
+  several details belong together, like a printer or a camera and its address, a profile with its reason, or a folder.
 - The dialog that starts a print takes two steps: the first checks and returns a code, the second needs it. Do
   not add a shorter way.
 - Every printer gets its own card. A printer that does not answer is asked again
@@ -80,7 +80,8 @@ links and what is chosen, and red only for errors and deleting. The project page
 - On the printer page the camera is hidden until someone taps the camera button, or someone used the emergency pause. The page of a print request
   shows it at once, next to the model, because that is where someone has to check the plate. A visible
   camera asks for one picture after the other, at most 5 a second, and only while it is visible. When none
-  arrives it goes dark, so that an old picture never looks live.
+  arrives it goes dark, so that an old picture never looks live. With several cameras there is a switch, and only one picture
+  loads (`printer/camera-view.ts`).
 - Spools can be filtered by one or more colours and sorted. Empty spools (less than 1 g) always come last. The names
   of the colours come from the hex value, see `web/src/app/spools/sorting.ts`.
 - The Files page shows one project or folder at a time, `/files?folder=<id>`. A file has its own address, `/files/<id>`,

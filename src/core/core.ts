@@ -5,6 +5,7 @@ import { type Access, openPrinter } from '../printer/connections.ts';
 import type { Printer } from '../printer/printer.ts';
 import { Audit } from './audit.ts';
 import { Calibrations } from './calibrations.ts';
+import { Cameras } from './cameras.ts';
 import { Cleanup } from './cleanup.ts';
 import { ControlRequests } from './control-requests.ts';
 import { Diagnostics } from './diagnostics.ts';
@@ -31,6 +32,7 @@ export type Core = {
   profiles: Profiles;
   jobs: Jobs;
   printers: Printers;
+  cameras: Cameras;
   spools: Spools;
   prints: Prints;
   printRequests: PrintRequests;
@@ -62,7 +64,8 @@ export async function openCore(
   const documents = new Documents(join(dataDir, 'documents'));
   const library = new Library(db, models, documents, audit);
   const profiles = new Profiles(orcaHome, repository, system, audit);
-  const printers = new Printers(db, profiles, open, audit);
+  const cameras = new Cameras(db, audit);
+  const printers = new Printers(db, profiles, open, audit, cameras);
   const spools = new Spools(db, profiles, audit);
   const jobs = new Jobs(
     db,
@@ -113,6 +116,7 @@ export async function openCore(
     profiles,
     jobs,
     printers,
+    cameras,
     spools,
     prints,
     printRequests,

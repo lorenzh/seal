@@ -9,7 +9,7 @@ import { BackLink } from '../ui/back-link';
   host: { class: 'flex min-h-0 flex-1 flex-col' },
   template: `
     <div class="pane-bar">
-      <app-back-link to="/settings" label="All settings" />
+      <app-back-link [class.lg:block!]="back() !== '/settings'" [to]="back()" [label]="backLabel()" />
       <h1 class="pane-title">{{ name() }}</h1>
       <ng-content select="[bar]" />
     </div>
@@ -22,4 +22,7 @@ import { BackLink } from '../ui/back-link';
 })
 export class SettingsPane {
   readonly name = input.required<string>();
+  /** Set for a page below another one. */
+  readonly back = input('/settings');
+  readonly backLabel = input('All settings');
 }

@@ -4,10 +4,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { actAs } from '../src/core/actor.ts';
 import { Audit } from '../src/core/audit.ts';
+import { Cameras } from '../src/core/cameras.ts';
 import { Settings } from '../src/core/settings.ts';
 import { exportBackup, restoreBackup } from '../src/db/backup.ts';
 import { openDatabase } from '../src/db/database.ts';
-import { calibrations, files, folders, printers, spoolPrints, spools } from '../src/db/schema.ts';
+import {
+  calibrations,
+  cameras,
+  files,
+  folders,
+  printers,
+  spoolPrints,
+  spools,
+} from '../src/db/schema.ts';
 import type { SystemProfileIndex } from '../src/orca/system-profiles.ts';
 import { connect } from './client.ts';
 
@@ -93,7 +102,10 @@ test('takes over the printers once, also into a database that is in use', async 
   await Bun.write(file, JSON.stringify([ENDER, SECOND]));
   const { core } = await open();
   const list = () => actAs('owner', () => ['Ender', 'Second'].map((n) => core.printers.config(n)));
-  const added = { connection: 'creality' as const, serial: null, hasSecret: false };
+  const added = {
+    ...{ connection: 'creality' as const, serial: null, hasSecret: false },
+    cameras: ['printer'],
+  };
   expect(list()).toEqual(
     [ENDER, SECOND].map((p) => ({ ...p, ...added })) as ReturnType<typeof list>,
   );
@@ -146,24 +158,39 @@ test('a backup brings everything back except the secrets, and only into a new se
     .run();
   const prusa = { ...SECOND, connection: 'prusalink' as const, secret: 'printer-secret' };
   db.insert(printers)
-    .values(prusa as typeof printers.$inferInsert)
+    .values({ ...prusa, cameras: ['printer', 'c'] } as typeof printers.$inferInsert)
     .run();
+  const url = 'http://me:camera-secret@192.0.2.30/shot';
+  db.insert(cameras).values({ id: 'c', name: 'Top', url, cutPercent: 10 }).run();
   actAs('owner', () =>
     core.settings.change({ monitoring: { on: true, key: 'ts-key', firstLayers: 7 } }),
   );
 
   const text = JSON.stringify(exportBackup(db));
-  for (const secret of ['printer-secret', 'ts-key', 'a.jpg']) expect(text).not.toContain(secret);
+  for (const secret of ['printer-secret', 'camera-secret', 'ts-key', 'a.jpg'])
+    expect(text).not.toContain(secret);
   const names = Object.keys(JSON.parse(text).tables);
   expect(names).toEqual(
-    'folders files spools spoolPrints calibrations printers settings'.split(' '),
+    'folders files spools spoolPrints calibrations cameras printers settings'.split(' '),
   );
 
   const fresh = await openDatabase(join(dir, 'new'));
   expect(() => restoreBackup(fresh, { version: 2 })).toThrow('no backup');
   expect(restoreBackup(fresh, JSON.parse(text))).toMatchObject({ folders: 2, files: 1, spools: 1 });
   expect(JSON.stringify(exportBackup(fresh))).toBe(text);
+  const restored = new Cameras(fresh, new Audit(fresh));
+  await expect(restored.photo('c')).rejects.toThrow('Enter the address of the camera Top again');
   const { monitoring } = new Settings(fresh, new Audit(fresh)).get();
   expect(monitoring).toMatchObject({ on: false, key: '', firstLayers: 7 });
   expect(() => restoreBackup(fresh, JSON.parse(text))).toThrow('in use already');
+
+  // One from before there were cameras.
+  const { version, tables } = JSON.parse(text);
+  const { cameras: _, ...older } = tables;
+  older.printers = older.printers.map(
+    ({ cameras: _, ...printer }: { cameras: unknown }) => printer,
+  );
+  const second = await openDatabase(join(dir, 'older'));
+  expect(restoreBackup(second, { version, tables: older })).toMatchObject({ cameras: 0 });
+  expect(second.select().from(printers).get()?.cameras).toEqual(['printer']);
 });

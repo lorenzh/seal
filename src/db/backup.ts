@@ -3,24 +3,40 @@ import { z } from 'zod';
 import { RequestError } from '../core/request-error.ts';
 import type { StoredSettings } from '../core/settings.ts';
 import type { Db } from './database.ts';
-import { calibrations, files, folders, printers, settings, spoolPrints, spools } from './schema.ts';
+import {
+  calibrations,
+  cameras,
+  files,
+  folders,
+  printers,
+  settings,
+  spoolPrints,
+  spools,
+} from './schema.ts';
 
 /**
  * What a backup outside of the house may hold, in the order in which it can come back. Everything else stays:
  * the login, agents, devices and the activity are private, jobs can be sliced again, and checks show the room.
  */
-const TABLES = { folders, files, spools, spoolPrints, calibrations, printers, settings };
+const TABLES = { folders, files, spools, spoolPrints, calibrations, cameras, printers, settings };
 type Name = keyof typeof TABLES;
 
 const backup = z.strictObject({
   version: z.literal(1),
-  tables: z.record(
-    z.enum(Object.keys(TABLES) as [Name, ...Name[]]),
-    z.array(z.record(z.string(), z.unknown())),
+  tables: z.preprocess(
+    // A backup from before there were cameras.
+    (tables) => ({ cameras: [], ...(tables as object) }),
+    z.record(
+      z.enum(Object.keys(TABLES) as [Name, ...Name[]]),
+      z.array(z.record(z.string(), z.unknown())),
+    ),
   ),
 });
 
-/** Without secrets: the passwords of printers and the API key of the monitoring have to be entered again. */
+/**
+ * Without secrets: the passwords of printers, the addresses of cameras and the API key of the monitoring have to
+ * be entered again.
+ */
 export function exportBackup(db: Db): z.infer<typeof backup> {
   const rows = (table: SQLiteTable) => db.select().from(table).all();
   return {
@@ -32,6 +48,7 @@ export function exportBackup(db: Db): z.infer<typeof backup> {
       spoolPrints: rows(spoolPrints),
       // The photos show the room and are not in the backup.
       calibrations: rows(calibrations).map((row) => ({ ...row, photos: [] })),
+      cameras: rows(cameras).map((row) => ({ ...row, url: '' })),
       printers: rows(printers).map((row) => ({ ...row, secret: null })),
       settings: rows(settings).map((row) => {
         if (row.name !== 'monitoring') return row;

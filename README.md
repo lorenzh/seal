@@ -129,6 +129,9 @@ Give the printer a fixed address in the router, then choose "Add printer" on the
 looks whether the right kind of printer answers there. Only you can add, change and remove printers. Agents see
 neither their addresses nor their passwords.
 
+Webcams and other cameras in your network can watch a printer too, up to three for more angles, also for the print
+monitoring. See [cameras](docs/camera.md).
+
 A filament profile belongs to the printers it is made for, so a spool works with those only.
 
 The build plate is the one that is on the printer now. Slicing uses it by default, and a job for another

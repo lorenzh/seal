@@ -14,7 +14,7 @@ import {
 const PICTURE_MS = 200;
 const RETRY_MS = 5_000;
 
-/** The camera of a printer. It loads only while the page is visible. */
+/** One camera of a printer. It loads only while the page is visible. */
 @Component({
   selector: 'app-printer-camera',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,7 +25,7 @@ const RETRY_MS = 5_000;
       role="img"
       class="size-full object-cover"
       [class.invisible]="state() !== 'live'"
-      [attr.aria-label]="'Camera of ' + printer()"
+      [attr.aria-label]="'Camera of ' + printer() + ': ' + camera()"
     ></canvas>
     @if (state() !== 'live') {
       <p class="absolute inset-0 grid place-items-center p-4 text-center text-muted-foreground">
@@ -36,6 +36,8 @@ const RETRY_MS = 5_000;
 })
 export class PrinterCamera {
   readonly printer = input.required<string>();
+  /** Its name. */
+  readonly camera = input.required<string>();
   protected readonly state = signal<'waiting' | 'live' | 'lost'>('waiting');
   private readonly picture = viewChild.required<ElementRef<HTMLCanvasElement>>('picture');
   private readonly visible = signal(!document.hidden);
@@ -47,7 +49,8 @@ export class PrinterCamera {
 
     effect((onCleanup) => {
       const canvas = this.picture().nativeElement;
-      const url = `/api/printers/${encodeURIComponent(this.printer())}/photo`;
+      const [printer, camera] = [this.printer(), this.camera()].map(encodeURIComponent);
+      const url = `/api/printers/${printer}/photo?camera=${camera}`;
       if (!this.visible()) return;
       const stop = new AbortController();
       onCleanup(() => stop.abort());

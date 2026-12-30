@@ -21,6 +21,7 @@ import {
 } from '../printer/printer.ts';
 import { requireOwner } from './actor.ts';
 import type { Audit } from './audit.ts';
+import { Cameras, IN_PRINTER, IN_PRINTER_NAME, type Photo, Shutter } from './cameras.ts';
 import type { Profiles } from './profiles.ts';
 import { RequestError } from './request-error.ts';
 
@@ -41,6 +42,22 @@ export type NewPrinter = {
   serial?: string;
 };
 
+/** `camera` tells whether there is any, and `cameras` has the names of all that watch the printer. */
+export type ShownStatus = PrinterStatus & { cameras: string[] };
+
+/** One camera of a printer. */
+export type View = {
+  id: string;
+  name: string;
+  /** Whether it stands next to the printer and is not a part of it. */
+  own: boolean;
+  /** Only cameras of the owner have one. For the other one the settings of the monitoring count. */
+  cutPercent?: number;
+};
+
+/** What came from one camera: a photo, or why there is none. */
+export type Shot = { camera: string } & ({ photo: Uint8Array<ArrayBuffer> } | { problem: string });
+
 export type PrinterOverview = {
   name: string;
   connection: Connection;
@@ -50,13 +67,13 @@ export type PrinterOverview = {
   space?: BuildSpace;
   /** Where its head can go. Missing when Seal cannot move it. */
   moveRange?: MoveRange;
-} & ({ online: true; status: PrinterStatus } | { online: false; problem: string });
+} & ({ online: true; status: ShownStatus } | { online: false; problem: string });
 
 /** How long a status stays good enough to show. Every reading can open a connection to the printer. */
 const STATUS_MS = 5_000;
 
-/** Everyone who watches gets the same picture, so that more viewers are no more work for the printer. */
-const PHOTO_MS = 150;
+/** Every one costs a request for each photo of a check, and some seconds of light on the plate. */
+export const MOST_CAMERAS = 3;
 
 /** Keeps the nozzle away from the plate and its clips, and from the top. */
 const MARGIN_MM = 5;
@@ -67,8 +84,6 @@ const DONE = {
   stop: 'print-stopped',
 } as const;
 
-type Photo = { photo: Promise<Uint8Array<ArrayBuffer>>; doneAt: number };
-
 type Reading = { at: number; shown: Promise<PrinterStatus>; failed: boolean };
 
 /** Some printers want one connection that stays open, so all calls share it. */
@@ -76,7 +91,7 @@ type Link = {
   access: string;
   printer: Printer;
   reading?: Reading;
-  photo?: Photo;
+  shutter: Shutter;
   /** The owner has a command on its way. */
   inHand?: boolean;
 };
@@ -93,6 +108,7 @@ export class Printers {
     private readonly profiles: Pick<Profiles, 'systemProfile' | 'machine'>,
     private readonly open: (access: Access) => Printer,
     private readonly audit: Audit,
+    private readonly cameras = new Cameras(db, audit),
   ) {}
 
   hasAny(): boolean {
@@ -116,7 +132,7 @@ export class Printers {
           ...(moveRange && { moveRange }),
         };
         try {
-          const status = await this.recentStatus(link);
+          const status = this.withCameras(await this.recentStatus(link), stored);
           return { ...shown, online: true as const, status };
         } catch (error) {
           if (!(error instanceof PrinterError)) throw error;
@@ -146,19 +162,103 @@ export class Printers {
     return reading.shown;
   }
 
-  /** What the camera of a printer sees now, as JPEG. */
-  async photo(name: string): Promise<Uint8Array<ArrayBuffer>> {
-    const link = this.link(this.find(name));
-    const last = link.photo;
-    if (last && Date.now() - last.doneAt < PHOTO_MS) return last.photo;
-    // Until it is there, `doneAt` lies in the future and everyone waits for the same one.
-    const taken: Photo = { photo: link.printer.photo(), doneAt: Infinity };
-    link.photo = taken;
-    const done = () => {
-      taken.doneAt = Date.now();
-    };
-    taken.photo.then(done, done);
-    return taken.photo;
+  /** What a camera of a printer sees now, as JPEG. Without a name it is the first one. */
+  async photo(name: string, camera?: string): Promise<Photo> {
+    const stored = this.find(name);
+    const all = this.viewsOf(stored);
+    const wanted =
+      camera === undefined
+        ? (await this.usable(stored))[0]
+        : all.find((view) => view.name === camera);
+    if (wanted) return this.shoot(stored, wanted);
+    throw new RequestError(
+      camera === undefined ? `${name} has no camera` : `${name} has no camera "${camera}"`,
+    );
+  }
+
+  /** One photo of every camera of a printer, or of a single one. Fails only when none of them works. */
+  async photos(name: string, camera?: string): Promise<Shot[]> {
+    if (camera !== undefined) return [{ camera, photo: await this.photo(name, camera) }];
+    const stored = this.find(name);
+    const views = await this.usable(stored);
+    if (!views.length) throw new RequestError(`${name} has no camera`);
+    const shots = await Promise.all(
+      views.map(async (view): Promise<Shot> => {
+        try {
+          return { camera: view.name, photo: await this.shoot(stored, view) };
+        } catch (error) {
+          if (!(error instanceof PrinterError)) throw error;
+          return { camera: view.name, problem: error.message };
+        }
+      }),
+    );
+    if (shots.some((shot) => 'photo' in shot)) return shots;
+    throw new PrinterError(
+      problemsOf(shots.map((shot) => [shot.camera, 'problem' in shot ? shot.problem : ''])),
+    );
+  }
+
+  /** What a printer does right now, and which cameras watch it. */
+  async status(name: string): Promise<ShownStatus> {
+    const stored = this.find(name);
+    return this.withCameras(await this.link(stored).printer.status(), stored);
+  }
+
+  /** The cameras that the owner chose for a printer, for the monitoring. The printer may be gone by now. */
+  views(name: string): View[] {
+    const printer = this.stored().find((one) => one.name === name);
+    return printer ? this.viewsOf(printer) : [];
+  }
+
+  /** Chooses which cameras watch a printer. The connection to it stays as it is, also during a print. */
+  chooseCameras(name: string, ids: string[]): void {
+    requireOwner();
+    const before = this.find(name);
+    if (new Set(ids).size !== ids.length) throw new RequestError('Choose every camera only once');
+    if (ids.length > MOST_CAMERAS) {
+      throw new RequestError(`A printer can have up to ${MOST_CAMERAS} cameras`);
+    }
+    const views = ids.map((id) => this.view(id));
+    if (views.some((view) => !view)) throw new RequestError('This camera is gone');
+    if (ids.join() === before.cameras.join()) return;
+    this.db.update(printers).set({ cameras: ids }).where(eq(printers.name, name)).run();
+    const names = views.map((view) => view?.name).join(', ');
+    this.audit.add('printer-changed', `${name}, cameras: ${names || 'none'}`);
+  }
+
+  private shoot(stored: Stored, { id, own }: View): Promise<Photo> {
+    if (own) return this.cameras.photo(id);
+    const { shutter, printer } = this.link(stored);
+    return shutter.take(() => printer.photo());
+  }
+
+  private view(id: string): View | undefined {
+    if (id === IN_PRINTER) return { id, name: IN_PRINTER_NAME, own: false };
+    const camera = this.cameras.find(id);
+    return camera && { id, name: camera.name, own: true, cutPercent: camera.cutPercent };
+  }
+
+  private viewsOf({ cameras }: Stored): View[] {
+    return cameras.map((id) => this.view(id)).filter((view) => view !== undefined);
+  }
+
+  /** Without the built-in camera when the printer says that it has none. */
+  private async usable(stored: Stored): Promise<View[]> {
+    const views = this.viewsOf(stored);
+    if (!views.some(({ own }) => own) || views.every(({ own }) => own)) return views;
+    const hasOne = await this.recentStatus(this.link(stored)).then(
+      ({ camera }) => camera,
+      // Nobody knows. Then the photo says what is wrong.
+      () => true,
+    );
+    return views.filter(({ own }) => own || hasOne);
+  }
+
+  private withCameras(status: PrinterStatus, stored: Stored): ShownStatus {
+    const cameras = this.viewsOf(stored)
+      .filter(({ own }) => own || status.camera)
+      .map(({ name }) => name);
+    return { ...status, camera: cameras.length > 0, cameras };
   }
 
   /**
@@ -244,7 +344,7 @@ export class Printers {
    * the printer that the owner edits: what they left out is as before.
    */
   async test(
-    access: Omit<NewPrinter, 'name' | 'profile' | 'plate'>,
+    access: Pick<NewPrinter, 'host' | 'connection' | 'secret' | 'serial'>,
     name?: string,
   ): Promise<Identity> {
     requireOwner();
@@ -274,6 +374,7 @@ export class Printers {
     const printer = {
       ...details,
       ...checkAccess({ connection, host: details.host, secret, serial }),
+      cameras: [IN_PRINTER],
     };
     await this.checkProfile(printer);
     this.checkFree(printer);
@@ -298,7 +399,9 @@ export class Printers {
     const after = onlyPlate ? merged : { ...merged, ...checkAccess(merged) };
     if (!onlyPlate) await this.checkProfile(after);
     this.checkFree(after, before);
-    this.db.update(printers).set(after).where(eq(printers.name, name)).run();
+    // The owner may have chosen other cameras in the meantime.
+    const { cameras: _, ...row } = after;
+    this.db.update(printers).set(row).where(eq(printers.name, name)).run();
     if (!onlyPlate) this.unlink(name);
     if (plate && plate !== before.plate) this.audit.add('plate-changed', `${after.name}: ${plate}`);
     if (!onlyPlate) {
@@ -349,7 +452,8 @@ export class Printers {
     const known = this.links.get(name);
     if (known?.access === access) return known;
     known?.printer.close();
-    const link = { access, printer: this.open({ connection, host, secret, serial }) };
+    const printer = this.open({ connection, host, secret, serial });
+    const link = { access, printer, shutter: new Shutter() };
     this.links.set(name, link);
     return link;
   }
@@ -359,7 +463,10 @@ export class Printers {
     this.links.delete(name);
   }
 
-  private async checkProfile({ connection, profile }: Stored): Promise<void> {
+  private async checkProfile({
+    connection,
+    profile,
+  }: Pick<Stored, 'connection' | 'profile'>): Promise<void> {
     const { vendor } = await this.profiles.machine(profile);
     if (connection === 'bambu' && vendor !== BAMBU_VENDOR) {
       throw new RequestError(`"${profile}" is not a machine profile for a Bambu Lab printer`);
@@ -402,6 +509,13 @@ function by(agent?: string): string {
 
 function withoutSecret({ secret, ...printer }: Stored): PrinterConfig {
   return { ...printer, hasSecret: !!secret };
+}
+
+/** Why several cameras failed, in one text. */
+export function problemsOf(problems: [camera: string, problem: string][]): string {
+  const [[, first] = ['', '']] = problems;
+  if (problems.every(([, problem]) => problem === first)) return first;
+  return problems.map(([camera, problem]) => `${camera}: ${problem}`).join('. ');
 }
 
 /** Refuses what cannot be an address, and drops what the connection does not need. */

@@ -108,6 +108,18 @@ export const routes: Routes = [
         loadComponent: () => import('./settings/mcp-page').then((m) => m.McpPage),
       },
       {
+        path: 'cameras',
+        loadComponent: () => import('./settings/cameras-page').then((m) => m.CamerasPage),
+      },
+      {
+        path: 'cameras/new',
+        loadComponent: () => import('./settings/camera-form').then((m) => m.CameraForm),
+      },
+      {
+        path: 'cameras/:id',
+        loadComponent: () => import('./settings/camera-form').then((m) => m.CameraForm),
+      },
+      {
         path: 'monitoring',
         loadComponent: () => import('./settings/monitoring-page').then((m) => m.MonitoringPage),
       },

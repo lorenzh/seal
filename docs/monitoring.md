@@ -37,11 +37,13 @@ alone or together with Seal.
 
 ## Print monitoring
 
-Seal takes nine photos, a bit more than a second apart, keeps the three sharpest, and asks five questions about them: did a part come off, are there loose
+Seal takes nine photos, a bit more than a second apart, keeps the sharpest, and asks five questions about them: did a part come off, are there loose
 strands, does a single strand stick up, is there a lump at the nozzle, and can the part be seen at all. Every answer is a number from 0 to 1.
-Each photo is a request of its own. A problem counts when two of the three photos show it, so the second highest answer
+With several cameras it does that for each one, see below. Each photo is a request of its own. A problem counts when two photos show it, so the second highest answer
 is the one of the check. For a loose part, for loose strands and to see the part, one photo is enough.
 
+- **How many photos** each check sends is up to the owner, 1 to 5 from each camera. **2 is the default**, and for 4 or 5
+  Seal takes three pictures for each one it keeps. With 1, a single photo decides about strands and lumps too.
 - **How often** is up to the owner: every x minutes up to a layer, then every y minutes. A printer that does not tell its
   layer counts the first 20 minutes as the first layers.
 - **It starts with the first layer.** Before that the printer reports `printing` while it heats up, levels and cleans
@@ -58,6 +60,12 @@ is the one of the check. For a loose part, for loose strands and to see the part
   part that came off, many loose strands and a lump at the nozzle. A single strand only sends a notification, because it
   can be cut off later. When a part comes off after that, Seal still pauses. After a resume the same kind of problem does
   not pause that print again. When the owner allows the pause only after they heard about a problem, it still pauses.
+- **Several cameras.** Seal reads them at the same time. Each one is judged on its own: the sharpest photos are chosen for each
+  camera, and "two photos" means two of the same camera. Then the highest answer of all cameras counts, so one that sees a
+  problem is enough. The second look may confirm it with another camera. That means more requests, and more chances for a
+  false alarm, which was not measured. See [cameras](camera.md).
+- **A camera that does not work** does not stop the check while another one does. It is stored with the check, and after three
+  checks in a row the owner hears it, once for each print. A check only counts as failed when no camera works.
 - **How good is it?** On the page "Checks" the owner says what the photos show: nothing, something harmless, or
   something that needs fixing. Seal counts noticed problems and false alarms apart. An alarm about something harmless is
   a false one, and "Cannot tell" does not count.
@@ -144,7 +152,7 @@ reached 0.7.
 
 Four things changed after that:
 
-- Seal takes nine photos and sends the three sharpest.
+- Seal takes nine photos and sends the sharpest, three at that time.
 - One photo is enough for a loose part, like for loose strands.
 - The question about loose parts says more about what a yes means: parts across each other, tilted, broken in pieces, or
   over the edge of the plate.
@@ -171,7 +179,8 @@ and the good check 0.67 to 0.78.
 
 ### What leaves the house
 
-- The photos, without their upper part. The camera of the KE sees the room there. The owner chooses how much to cut off.
+- The photos, without their upper part. The camera of the KE sees the room there. The owner chooses how much to cut off,
+  in the settings for the cameras in the printers, and for each other camera.
 - The number of the layer and some words about how the camera stands. No name of the print, the printer or the owner.
 - According to their terms, TypeSafe deletes requests at once only in a custom plan.
 

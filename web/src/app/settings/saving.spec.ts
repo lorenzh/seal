@@ -10,7 +10,7 @@ import { MonitoringPage } from './monitoring-page';
 
 const MONITORING = {
   ...{ on: true, pause: false, pauseFor: ['loose', 'tangle'], hasKey: true, cutPercent: 30 },
-  ...{ firstLayers: 3, firstMinutes: 1, laterMinutes: 5 },
+  ...{ firstLayers: 3, firstMinutes: 1, laterMinutes: 5, photos: 2 },
 };
 const SETTINGS = { monitoring: MONITORING, cleanup: { afterDays: 30 }, developer: false };
 const SPOOL = {
@@ -91,6 +91,16 @@ it('saves a number when someone leaves the field, but no wrong one', async () =>
   await settle();
   expect(patch('/api/settings').request.body).toEqual({ monitoring: { laterMinutes: 10 } });
   expect(page.querySelector('[role=alert]')).toBeNull();
+});
+
+it('saves the number of photos, from one to five', async () => {
+  const { http, type, patch, settle } = await open(MonitoringPage);
+  for (const wrong of ['0', '6', '2.5']) type('#photos', wrong);
+  await settle();
+  http.expectNone({ method: 'PATCH' });
+  type('#photos', '5');
+  await settle();
+  expect(patch('/api/settings').request.body).toEqual({ monitoring: { photos: 5 } });
 });
 
 it('saves what is still in a field when someone goes back', async () => {

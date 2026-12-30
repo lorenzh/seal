@@ -15,6 +15,7 @@ import type {
   AskedPrints,
   Calibration,
   CalibrationRequest,
+  CameraInput,
   Check,
   Checks,
   Folder,
@@ -193,6 +194,38 @@ export class Seal {
     return firstValueFrom(
       this.http.post<{ model: string; status: PrinterStatus }>('/api/printers/test', access),
     );
+  }
+
+  /** Which cameras watch a printer, in the order in which they show. */
+  chooseCameras(printer: string, cameras: string[]): Promise<unknown> {
+    const path = `/api/printers/${encodeURIComponent(printer)}/cameras`;
+    return this.change(this.http.put(path, { cameras }));
+  }
+
+  addCamera(camera: CameraInput): Promise<unknown> {
+    return this.change(this.http.post('/api/cameras', camera));
+  }
+
+  changeCamera(id: string, details: Partial<CameraInput>): Promise<unknown> {
+    return this.change(this.http.patch(`/api/cameras/${id}`, details));
+  }
+
+  removeCamera(id: string): Promise<unknown> {
+    return this.change(this.http.delete(`/api/cameras/${id}`));
+  }
+
+  /** Takes a photo with a camera. Without an address it is the saved one of the camera `id`. */
+  async testCamera(url: string, id?: string): Promise<Blob> {
+    const content = { ...(url && { url }), ...(id !== undefined && { id }) };
+    const options = { responseType: 'blob' as const };
+    try {
+      return await firstValueFrom(this.http.post('/api/cameras/test', content, options));
+    } catch (error) {
+      if (!(error instanceof HttpErrorResponse) || !(error.error instanceof Blob)) throw error;
+      // The reason comes as a blob too.
+      const { error: reason } = JSON.parse(await error.error.text());
+      throw new Error(reason);
+    }
   }
 
   addSpool(details: SpoolDetails): Promise<Spool> {

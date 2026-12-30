@@ -3,6 +3,7 @@ import { AGENT_TOOL_NAMES } from './core/agent-tools.ts';
 import { CALIBRATION_TESTS } from './core/calibration-tests.ts';
 import type { Core } from './core/core.ts';
 import { isMarkdown } from './core/library.ts';
+import { MOST_CAMERAS } from './core/printers.ts';
 import { RequestError } from './core/request-error.ts';
 import { NOTICE_KINDS, PROBLEM_KINDS } from './core/settings.ts';
 import { PLATES } from './orca/plates.ts';
@@ -20,6 +21,7 @@ const spoolDetails = z.strictObject({
   color: z.string().optional(),
   note: z.string().optional(),
 });
+const cutPercent = z.number().int().min(0).max(60);
 const printerDetails = z.strictObject({
   name: z.string().trim().min(1).max(60),
   host: z.string().trim().min(1).max(253),
@@ -29,6 +31,16 @@ const printerDetails = z.strictObject({
   secret: z.string().trim().max(200).optional(),
   serial: z.string().trim().max(40).optional(),
 });
+const cameraDetails = z.strictObject({
+  name: z.string().trim().min(1).max(60),
+  url: z.string().trim().max(1000),
+  cutPercent: cutPercent.optional(),
+});
+const cameraAccess = z.strictObject({
+  url: cameraDetails.shape.url.optional(),
+  id: z.string().optional(),
+});
+const cameraChoice = z.strictObject({ cameras: z.array(z.string()).max(MOST_CAMERAS) });
 const printerAccess = printerDetails
   .pick({ connection: true, host: true, secret: true, serial: true })
   .extend({ name: z.string().optional() });
@@ -56,7 +68,8 @@ const settingsChange = z.strictObject({
       pause: z.boolean(),
       pauseFor: z.array(z.enum(PROBLEM_KINDS)).max(PROBLEM_KINDS.length),
       key: z.string().trim().max(300),
-      cutPercent: z.number().int().min(0).max(60),
+      cutPercent,
+      photos: z.number().int().min(1).max(5),
       firstLayers: z.number().int().min(0).max(100),
       firstMinutes: z.number().int().min(1).max(120),
       laterMinutes: z.number().int().min(1).max(120),
@@ -111,14 +124,30 @@ const ROUTES: Route[] = [
     await core.printers.control(id, action, file);
     return {};
   }),
-  route(
-    'GET',
-    '/printers/:id/photo',
-    async ({ core, id }) =>
-      new Response(await core.printers.photo(id), {
-        headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' },
-      }),
+  route('GET', '/printers/:id/photo', async ({ core, id, query }) =>
+    picture(await core.printers.photo(id, query.get('camera') ?? undefined)),
   ),
+  route('PUT', '/printers/:id/cameras', async ({ core, id, request }) => {
+    core.printers.chooseCameras(id, (await body(request, cameraChoice)).cameras);
+    return {};
+  }),
+
+  // Cameras next to the printers.
+  route('GET', '/cameras', ({ core }) => core.cameras.list()),
+  route('POST', '/cameras', async ({ core, request }) =>
+    core.cameras.add(await body(request, cameraDetails)),
+  ),
+  route('POST', '/cameras/test', async ({ core, request }) => {
+    const { url, id } = await body(request, cameraAccess);
+    return picture(await core.cameras.test(url, id));
+  }),
+  route('PATCH', '/cameras/:id', async ({ core, id, request }) =>
+    core.cameras.change(id, await body(request, cameraDetails.partial())),
+  ),
+  route('DELETE', '/cameras/:id', ({ core, id }) => {
+    core.cameras.remove(id);
+    return {};
+  }),
 
   // The emergency pause.
   route('GET', '/guards', ({ core }) => core.guard.list()),
@@ -320,6 +349,16 @@ function decode(part = ''): string {
   } catch {
     throw new RequestError('The address is not valid');
   }
+}
+
+/** What a camera sees now. It can be any program that sends this, so the browser must not guess the type. */
+function picture(photo: Uint8Array<ArrayBuffer>): Response {
+  return new Response(photo, {
+    headers: {
+      'Content-Type': 'image/jpeg',
+      ...{ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+    },
+  });
 }
 
 async function body<T>(request: Request, schema: z.ZodType<T>): Promise<T> {

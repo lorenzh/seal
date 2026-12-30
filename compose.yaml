@@ -2,6 +2,8 @@ services:
   slicer-server:
     build: .
     restart: unless-stopped
+    # A print that is being sent to the printer is finished first. Usually it stops at once.
+    stop_grace_period: 3m
     environment:
       # The address other computers use, for example http://192.0.2.10:8765. Several are separated by
       # commas, the main one first: https://slicer.example.org,http://192.0.2.10:8765

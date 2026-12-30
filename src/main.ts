@@ -31,4 +31,14 @@ if (await login.owner.isOpen()) {
   console.log('There is no user yet. Choose the password with: bun src/access-cli.ts password');
 }
 
-for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => process.exit(0));
+let stopping = false;
+async function stop(): Promise<void> {
+  // Whoever asks twice does not want to wait.
+  if (stopping) process.exit(1);
+  stopping = true;
+  await core.prints.close();
+  // Lets the answers go out. Pages that wait for something would hold it up for longer.
+  await Promise.race([server.stop(), Bun.sleep(1_000)]);
+  process.exit(0);
+}
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, stop);

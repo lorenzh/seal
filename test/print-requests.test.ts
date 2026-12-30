@@ -334,3 +334,18 @@ test('the emergency pause is on only for the print that the owner chose it for',
   expect(again.body.file).toBe(body.file);
   expect(server.core.guard.list()).toEqual([]);
 });
+
+test('finishes a start that is on its way before the server stops, and begins no other', async () => {
+  const { prints } = server.core;
+  const { confirmationCode } = (await server.print(print)) as { confirmationCode: string };
+  let done = false;
+  const starting = server.print({ ...print, confirmationCode }).then(() => {
+    done = true;
+  });
+  const closed = prints.close().then(() => done);
+  await starting;
+  expect(await closed).toBe(true);
+  expect(starts()).toBe(1);
+  expect((await server.call('list_spools', {}))[0].remainingGrams).toBe(498);
+  await expect(prints.inTurn(async () => 'started')).rejects.toThrow('restarting');
+});

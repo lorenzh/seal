@@ -30,6 +30,7 @@ export type StartedPrint = { started: true; printer: string; file: string; spool
 export class Prints {
   private readonly plans = new Map<string, { request: PrintRequest; expiresAt: number }>();
   private lastStart: Promise<unknown> = Promise.resolve();
+  private closing = false;
 
   constructor(
     private readonly jobs: Jobs,
@@ -83,10 +84,20 @@ export class Prints {
   }
 
   /** One start or move at a time, so that two calls cannot both find the printer ready. */
-  inTurn<Result>(start: () => Promise<Result>): Promise<Result> {
+  async inTurn<Result>(start: () => Promise<Result>): Promise<Result> {
+    if (this.closing) throw new RequestError('slicer is restarting. Try again in a minute');
     const result = this.lastStart.then(start);
     this.lastStart = result.catch(() => undefined);
     return result;
+  }
+
+  /**
+   * For the end of the server: refuses new starts and waits for the one on its way. Cut off in the middle, the
+   * printer could print while the spool stays full and the emergency pause off.
+   */
+  async close(): Promise<void> {
+    this.closing = true;
+    await this.lastStart;
   }
 
   /**

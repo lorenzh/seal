@@ -149,6 +149,12 @@ A job can have pauses (see [slicing](slicing.md)). The G-code then has the comma
 which is `PAUSE` for the KE. **Not tried on the real printer yet.** Test it with a small part first, also how long
 the nozzle and the bed stay warm while it waits.
 
+## When the server stops
+
+`src/main.ts` finishes a start that is on its way first, so that the spool, the activity and the emergency pause
+fit the print. It takes no new ones meanwhile. Docker gives it three minutes, see `stop_grace_period`. A print that
+runs already goes on without the server.
+
 ## News about a print
 
 `src/core/print-watch.ts` looks at every printer twice a minute and sends a notification when a print is

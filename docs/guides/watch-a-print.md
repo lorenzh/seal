@@ -5,7 +5,7 @@ Seal can help you notice when a print goes wrong. There are two ways, and both a
 **Don't rely on them.** I've only tested the emergency pause with my own setup, an Ender-3 V3 KE and its camera. Keep an eye
 on your print. If your printer can detect failed prints itself, use that.
 
-Both need a camera that Seal can use. The Printers page shows its picture if there is one.
+Both need a camera. If your printer has none that Seal can use, [add your own](cameras.md).
 
 ## Let your agent watch
 
@@ -29,6 +29,8 @@ The photos leave your home, without your name and without the name of the print.
 <img src="../../site/shots/guides/monitoring-desktop.webp" alt="The settings of the print monitoring" width="640">
 <img src="../../site/shots/guides/monitoring-phone.webp" alt="The print monitoring on a phone" width="195">
 </p>
+
+"Photos for each check" is 2 at first. [Why 2](../monitoring.md#a-second-failure-and-how-many-photos)
 
 Now you get a notification when a second check confirms a problem. If Seal should pause the print too, turn that on and choose the
 problems. Without it, Seal pauses only a print that has the emergency pause.

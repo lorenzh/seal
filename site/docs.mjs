@@ -26,6 +26,7 @@ const groups = [
     'While it prints',
     [
       ['guides/watch-a-print', 'Emergency pause and print monitoring.'],
+      ['guides/cameras', 'Watch a printer with a webcam, or from several sides.'],
       ['guides/notifications', 'Hear about requests, finished prints and problems.'],
     ],
   ],
@@ -44,6 +45,7 @@ const groups = [
       ['printing', 'How it talks to each printer, and what was tested on a real one.'],
       ['slicing', 'How it uses the CLI of OrcaSlicer.'],
       ['calibration', 'What the three tests print and change.'],
+      ['camera', 'Which cameras work, and what stays secret.'],
       ['monitoring', 'The questions it asks about a photo, and all measurements.'],
       ['login', 'Who may do what, and how the login is protected.'],
       ['backup', 'A backup without secrets, and how to restore it.'],

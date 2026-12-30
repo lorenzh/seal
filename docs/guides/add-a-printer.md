@@ -33,6 +33,10 @@ Turn on LAN Only Mode and Developer Mode at the printer. Without Developer Mode,
 With an AMS, load the filament before you print. If several slots are filled and none is loaded, Seal doesn't start the
 print, because it can't know which spool is where.
 
+## Add a camera
+
+If your printer has no camera, or if you want to see it from another side, [use your own](cameras.md).
+
 ## When you change the plate
 
 Choose the new one under "Build plate on the printer" on the Printers page. A job that was sliced for another plate

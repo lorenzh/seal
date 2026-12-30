@@ -173,9 +173,27 @@ and the good check 0.67 to 0.78.
 
 - **This rests on one failure**, and the question was written with its photos at hand. The distance for `loose` is small.
 - The clump could be seen from 20:15 on, and no question that was tried found it in the photos of 20:15 and 20:20.
-- The old checks have only three photos, so the choice from nine was not measured on a failure.
+- The old checks have only three photos, so the choice from nine was not measured on this failure.
 - Larger close-ups, an earlier photo to compare with, and a general question whether the print failed did not help, or
   gave many false alarms.
+
+### A second failure, and how many photos
+
+The same thin black parts came loose again on 2026-12-30, at 21:21, with these changes running. The first check that saw it
+had 0.81 for `loose` and 0.88 for `tangle`. The next one confirmed it, **29 seconds later**, and the notification went out. The
+print did not pause, because the owner had not saved that setting. Settings are saved at once since then.
+
+How many of the photos does it need? This takes the sharpest one, two or three of every stored check, without asking again:
+
+| Photos | 307 good checks with an alarm | Highest `loose` / `tangle` / `strand` / `blob` in them | Checks of the two failures found |
+| --- | --- | --- | --- |
+| 1 | 2 | 0.57 / 0.20 / 0.73 / 0.70 | 7 of 7 |
+| **2** | **0** | 0.58 / 0.29 / 0.40 / 0.51 | 7 of 7 |
+| 3 | 1 | 0.73 / 0.36 / 0.43 / 0.52 | 7 of 7 |
+
+So 2 is the default. A strand or a lump still has to show in both, and it costs a third less than 3. Four and five photos were not
+measured. Both failures had the same parts and the same camera, and one of the 7 checks was close: 0.64 for `loose` and
+0.51 for `tangle`. With 3 photos it had 0.79 and 0.85.
 
 ### What leaves the house
 

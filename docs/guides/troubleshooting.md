@@ -47,7 +47,7 @@ with a key stay.
 ## No picture from the camera
 
 Seal can use the camera of the Creality, Moonraker and Elegoo connections, and of the Bambu Lab A1, A2L and P1. With Moonraker, the
-picture has to come from the printer itself.
+picture has to come from the printer itself. For all others, [add a camera of your own](cameras.md).
 
 ## Something else
 

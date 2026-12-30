@@ -11,8 +11,8 @@ A backup in another place, like a private Git repository, should hold no secrets
 | The files of the library | The folders `data/models/` and `data/documents/` |
 | Profiles with their history | The Git repository `data/profiles/` |
 
-`database.json` has the addresses and serial numbers of the printers, but no password of a printer, no
-address of a camera, because it can contain one, and no API key.
+`database.json` has the addresses and serial numbers of the printers, but no password of a
+printer, no API key, and no address of a camera, because it can contain a password.
 The login, agents, devices, the activity, jobs with their G-code, checks and all photos stay out of it too.
 `src/db/backup.ts` decides.
 

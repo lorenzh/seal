@@ -479,7 +479,7 @@ details .answer {
   flex: 0 1 300px;
   min-width: 0;
 }
-.phone {
+.shot {
   display: block;
   width: 100%;
   height: auto;
@@ -490,7 +490,7 @@ details .answer {
   .phones {
     gap: 12px;
   }
-  .phone {
+  .shot {
     border-radius: 18px;
   }
 }
@@ -499,8 +499,35 @@ details .answer {
     grid-template-columns: 1fr 1fr;
     align-items: center;
   }
-  .is-turned .phones {
-    order: -1;
+}
+/* The computer, with the phone in front of its lower right corner. */
+.screens {
+  position: relative;
+  padding: 0 9% 40px 0;
+}
+.screens .shot {
+  border-radius: 16px;
+}
+.screens .layers {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 23%;
+}
+.screens .layers .shot {
+  box-shadow:
+    0 0 0 1px var(--p-line),
+    0 16px 40px rgb(0 0 0 / 0.25);
+}
+@media (max-width: 760px) {
+  .screens {
+    padding: 0;
+  }
+  .screens .layers {
+    position: static;
+    display: block;
+    width: min(260px, 75%);
+    margin: 20px auto 0;
   }
 }
 .rules {

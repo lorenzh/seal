@@ -5,12 +5,13 @@
 **Print what your coding agent designs.** With Seal, Claude Code or Codex can slice a model and ask you to print it. You
 start the print on your phone. Seal runs on your own computer, and there's a [page about it](https://seal.losoft.dev).
 
-- Upload an STL, slice it, look at its layers and print it.
-- Keep track of your spools, and calibrate a filament step by step.
-- Agents can do all of that too, but they only ask for a print. You confirm it.
+- Your agent uploads an STL, slices it and asks for the print. You confirm it.
+- In the browser you look at the layers first, on your computer or your phone.
+- Your agent keeps track of your spools and calibrates a filament with you, from photos of the test prints.
 - Every change of a profile is a Git commit with its reason.
 
 <p>
+<img src="site/shots/desk.webp" alt="Seal on a computer: four sliced parts and the layers of a plant pot" width="740">
 <img src="site/shots/ask.webp" alt="A print request from Claude, with the part, the time and two boxes to tick" width="240">
 <img src="site/shots/layers.webp" alt="The layers of a plant pot, with a button to pause at one" width="240">
 <img src="site/shots/spools.webp" alt="Six spools with the grams that are left" width="240">

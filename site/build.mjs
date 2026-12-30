@@ -33,8 +33,8 @@ const icon = (name) =>
   `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${symbols[name]}</svg>`;
 const copyButton = (label) =>
   `<button class="copy" type="button" aria-label="${label}">${icon('copy')}<span>Copy</span></button>`;
-const phone = (name, alt) =>
-  `<picture><source srcset="shots/${name}-dark.webp" media="(prefers-color-scheme: dark)"><img class="phone" src="shots/${name}.webp" alt="${alt}" loading="lazy" width="390" height="844"></picture>`;
+const shot = (name, alt, width = 390, height = 844) =>
+  `<picture class="${name}"><source srcset="shots/${name}-dark.webp" media="(prefers-color-scheme: dark)"><img class="shot" src="shots/${name}.webp" alt="${alt}" loading="lazy" width="${width}" height="${height}"></picture>`;
 const command = (name, code, hint = '') =>
   `<div class="command"><strong>${name}</strong><div class="code"><pre tabindex="0" role="region" aria-label="Commands: ${name}"><code>${code}</code></pre>${copyButton(`Copy the commands: ${name}`)}</div>${hint && `<p>${hint}</p>`}</div>`;
 const choice = (
@@ -105,12 +105,12 @@ ${family.join('\n')}
 <section class="p-wrap section" id="control"><div class="split"><div><h2>Only you can start a print</h2>
 <p class="intro">An agent sends you a request. You see the part, how long it takes and the camera, if your printer has one. Then you confirm with a passkey, a code or your password.</p>
 <dl class="rules">${rules.map(([name, text]) => `<div><dt>${name}</dt><dd>${text}</dd></div>`).join('')}</dl></div>
-<div class="phones">${phone('ask', 'A print request in Seal: Claude wants to print plant-pot, 1 hour 40 minutes, 38 g of Coral PLA, with two boxes to tick')}</div></div></section>
+<div class="phones">${shot('ask', 'A print request in Seal: Claude wants to print plant-pot, 1 hour 40 minutes, 38 g of Coral PLA, with two boxes to tick')}</div></div></section>
 
-<section class="p-wrap section"><div class="split is-turned"><div><h2>It works without an agent too</h2>
-<p>Add an STL on your phone, pick a spool, slice it and look at the layers. If a nut goes inside the part, add a pause at that layer.</p>
-<p>Seal subtracts the filament of each print from the spool. If there isn’t enough left, the print doesn’t start.</p></div>
-<div class="phones">${phone('layers', 'The layers of a plant pot up to layer 190 of 310, with a button to pause there')}${phone('spools', 'Six spools with their color and the grams that are left')}</div></div></section>
+<section class="p-wrap section"><h2>Look at it before you print</h2>
+<p class="intro">Your agent does the slicing. In the browser, on your computer or your phone, you see every layer of the part, how long it takes and which spool it needs. If a nut goes inside, add a pause at that layer.</p>
+<div class="screens">${shot('desk', 'Seal on a computer: four sliced parts, the layers of a plant pot and its settings', 1280, 800)}${shot('layers', 'The same plant pot on a phone, with a button to pause at layer 190')}</div>
+<p class="after">Seal subtracts the filament of each print from the spool. If there isn’t enough left, the print doesn’t start.</p></section>
 
 <section class="p-wrap section" id="monitoring"><h2>Monitoring missed the one real problem</h2><div class="result">
 <div><p>I had to stop a print because the parts came off the plate. The blob almost destroyed my hotend. Now Seal can send photos of a print to a model by <a href="https://typesafe.ai">TypeSafe</a>, and I get a notification if something looks wrong.</p>

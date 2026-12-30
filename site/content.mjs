@@ -10,7 +10,7 @@ export const run = {
     ['Claude', 'Sliced it again and checked that the cable openings stay smooth.'],
     [
       'Seal',
-      'Sent a request to my phone, which was on Do Not Disturb. 11 hours, 359 g of filament.',
+      'Asked me on my phone whether to print it. That takes 11 hours and 359 g of filament.',
     ],
     ['Me', 'Started the print at 9:50 pm.'],
   ],

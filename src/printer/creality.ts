@@ -166,6 +166,22 @@ function readAxes(text: unknown): Position | undefined {
   return found ? { x: Number(found[1]), y: Number(found[2]), z: Number(found[3]) } : undefined;
 }
 
+/**
+ * How much of the print time is over. `printProgress` does not follow the time: it stayed at 84 while the
+ * last layer printed for minutes, and then went to 100. Before the first layer it is all there is.
+ */
+function readProgress(
+  state: PrinterStatus['state'],
+  layers: { done: number; total: number },
+  { printed, left }: { printed: number; left: number },
+  reported: number,
+): number {
+  if (!['printing', 'paused', 'busy'].includes(state) || layers.done === 0) return reported;
+  // Only a finished print is at 100.
+  if (left > 0 && printed > 0) return Math.min(99, Math.round((100 * printed) / (printed + left)));
+  return left === 0 && layers.done === layers.total ? 99 : reported;
+}
+
 /** Temperatures and some other numbers arrive as strings. */
 export function readStatus(raw: Record<string, unknown>): PrinterStatus {
   const number = (key: string) => Number(raw[key] ?? 0) || 0;
@@ -173,6 +189,8 @@ export function readStatus(raw: Record<string, unknown>): PrinterStatus {
   const state = known === 'idle' && number('deviceState') > 0 ? 'busy' : known;
   const position = readAxes(raw.curPosition);
   const homed = readAxes(raw.autohome);
+  const layers = { done: number('layer'), total: number('TotalLayer') };
+  const times = { printed: number('printJobTime'), left: number('printLeftTime') };
   const errorCode = Number((raw.err as { errcode?: number } | undefined)?.errcode ?? 0);
   return {
     state,
@@ -186,10 +204,10 @@ export function readStatus(raw: Record<string, unknown>): PrinterStatus {
     camera: raw.video === 1,
     errorCode,
     file: basename(String(raw.printFileName ?? '')),
-    progressPercent: number('printProgress'),
-    layer: number('layer'),
-    totalLayers: number('TotalLayer'),
-    secondsLeft: number('printLeftTime'),
+    progressPercent: readProgress(state, layers, times, number('printProgress')),
+    layer: layers.done,
+    totalLayers: layers.total,
+    secondsLeft: times.left,
     nozzle: { temperature: number('nozzleTemp'), target: number('targetNozzleTemp') },
     bed: { temperature: number('bedTemp0'), target: number('targetBedTemp0') },
     ...(position && { position }),

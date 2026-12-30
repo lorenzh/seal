@@ -68,6 +68,8 @@ a recording of our own printer.
   questions on the display. Seal does not answer those.
 - Before a print the printer heats and prepares for about 9 minutes with its own temperatures. The state
   is already 1 then, with 0 layers.
+- `printProgress` does not follow the time. On 2026-12-30 it stayed at 84 in the last layer with 6 minutes left, and
+  then went to 100. Once a layer prints, Seal takes the progress from `printJobTime` and `printLeftTime`.
 - `video` is 1 in the status of our printer with a camera. We assume it is 0 without one. The camera also
   has a stream (`/?action=stream`), but it takes about 15 Mbit/s for each viewer. We ask for single
   pictures instead and share them between all who watch.

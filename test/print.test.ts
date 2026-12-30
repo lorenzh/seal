@@ -80,12 +80,24 @@ test('reads the status of a working printer', () => {
   expect(readStatus(recorded)).toEqual({
     ...{ state: 'printing', ready: false, camera: true, errorCode: 0 },
     file: 'part.gcode',
-    ...{ progressPercent: 74, layer: 35, totalLayers: 134, secondsLeft: 10656 },
+    ...{ progressPercent: 71, layer: 35, totalLayers: 134, secondsLeft: 10656 },
     nozzle: { temperature: 210.17, target: 210 },
     homed: true,
     position: { x: 158.86, y: 18.21, z: 6.87 },
     bed: { temperature: 59.99, target: 60 },
   });
+});
+
+test.each([
+  ['the last layer takes long', { printJobTime: 4560, printLeftTime: 360 }, 93],
+  ['it is almost done', { printJobTime: 4900, printLeftTime: 1 }, 99],
+  ['no time is left, but it still prints', { printJobTime: 4920, printLeftTime: 0 }, 99],
+  ['no layer began', { layer: 0, printProgress: 0, printJobTime: 300, printLeftTime: 4560 }, 0],
+  ['it is finished', { state: 2, printProgress: 100, printJobTime: 4920, printLeftTime: 0 }, 100],
+  ['it does not tell the time', { layer: 3, printJobTime: 0, printLeftTime: 0 }, 84],
+])('shows the progress when %s', (_, raw, progressPercent) => {
+  const last = { state: 1, deviceState: 1, printProgress: 84, layer: 15, TotalLayer: 15 };
+  expect(readStatus({ ...last, ...raw })).toMatchObject({ progressPercent });
 });
 
 test.each([
@@ -164,7 +176,7 @@ test('never touches a printer that is working', async () => {
   await expect(startPrint()).rejects.toThrow('Ender is not ready, it is printing');
   await expect(startPrint({ confirmationCode })).rejects.toThrow('not ready');
   expect(await server.call('list_printers', {})).toMatchObject([
-    { name: 'Ender', online: true, status: { state: 'printing', progressPercent: 74 } },
+    { name: 'Ender', online: true, status: { state: 'printing', progressPercent: 71 } },
   ]);
   expect(printer.uploads.size).toBe(0);
   expect(printer.commands).toEqual([]);

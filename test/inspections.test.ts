@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { encode } from 'jpeg-js';
 import { actAs } from '../src/core/actor.ts';
 import { Inspections } from '../src/core/inspections.ts';
-import { preparePhoto, viewsOf } from '../src/vision/photo.ts';
+import { preparePhoto, sharpness, viewsOf } from '../src/vision/photo.ts';
 import { judge, QUESTIONS, type Question, VisionError } from '../src/vision/typesafe.ts';
 import { connect } from './client.ts';
 import { FakePrinter } from './fake-printer.ts';
@@ -18,6 +18,18 @@ const FINE = { loose: 0.1, tangle: 0.05, strand: 0.2, blob: 0.1, visible: 0.9 };
 function photo(width = 640, height = 480): Uint8Array<ArrayBuffer> {
   const data = Buffer.alloc(width * height * 4, 0);
   data.fill(255, 0, (width * height * 4) / 4);
+  return new Uint8Array(encode({ data, width, height }, 90).data);
+}
+
+/** Dark lines across a bright picture, with soft edges of that many rows. */
+function stripes(soft: number, width = 640, height = 480): Uint8Array<ArrayBuffer> {
+  const data = Buffer.alloc(width * height * 4, 255);
+  for (let y = 0; y < height; y++) {
+    const distance = Math.abs((y % 40) - 20) - 10;
+    const share = soft ? Math.min(1, Math.max(0, distance / soft + 0.5)) : distance > 0 ? 1 : 0;
+    for (let x = 0; x < width; x++)
+      data.fill(40 + share * 180, (y * width + x) * 4, (y * width + x) * 4 + 3);
+  }
   return new Uint8Array(encode({ data, width, height }, 90).data);
 }
 
@@ -224,16 +236,16 @@ describe('the monitoring', () => {
   test('pauses for parts that came loose, with the answers of a real failure', async () => {
     const paused = () => printer.commands.filter(({ method }) => method === 'set');
     change({ pause: true });
-    // The highest answers on good prints.
-    const good = { ...FINE, loose: 0.51, tangle: 0.22, strand: 0.3 };
+    // About the highest answers on good prints.
+    const good = { ...FINE, loose: 0.67, tangle: 0.36, strand: 0.43, blob: 0.52 };
     answers = [good, good];
     await inspections.look();
     expect(paused()).toEqual([]);
     expect(asked).toHaveLength(1);
 
     answers = [
-      { loose: 0.47, tangle: 0.5, strand: 0.24, blob: 0.14, visible: 0.84 },
-      { loose: 0.5, tangle: 0.54, strand: 0.36, blob: 0.22, visible: 0.86 },
+      { ...FINE, loose: 0.75, tangle: 0.6 },
+      { ...FINE, loose: 0.74, tangle: 0.56 },
     ];
     later(1);
     await inspections.look();
@@ -347,6 +359,22 @@ describe('the monitoring', () => {
     }
   });
 
+  test('takes nine pictures and sends the three sharpest', async () => {
+    const [sharp, blurred] = [stripes(0), stripes(6)];
+    const pictures = [blurred, sharp, blurred, blurred, sharp, blurred, blurred, sharp, blurred];
+    let taken = 0;
+    server.core.printers.photo = async () => pictures[taken++] ?? blurred;
+    const { id } = await asOwner(() => inspections.lookNow('Ender'));
+    expect(taken).toBe(9);
+    const sent = await Promise.all(
+      ['0', '1', '2'].map(async (name) =>
+        Bun.file(await asOwner(() => inspections.photoFile(id, name))).bytes(),
+      ),
+    );
+    const best = await preparePhoto(sharp, 30);
+    expect(sent.map((one) => Bun.deepEquals(one, best))).toEqual([true, true, true]);
+  });
+
   test('counts missed problems and false alarms apart, from what the owner sees', async () => {
     const bad = { ...FINE, blob: 0.9 };
     const rate = async (
@@ -388,7 +416,7 @@ describe('the monitoring', () => {
     const { id } = await asOwner(() => server.core.inspections.lookNow('Ender'));
     const listed = await server.call('get_checks', { printer: 'Ender' });
     expect(listed).toMatchObject({
-      sure: { loose: 0.7, tangle: 0.35 },
+      sure: { loose: 0.7, tangle: 0.5 },
       entries: [{ id, answers: FINE, raw: null }],
     });
     expect((await server.call('get_checks', { printer: 'Other' })).entries).toEqual([]);
@@ -447,13 +475,13 @@ describe('TypeSafe', () => {
     });
     // A part that lies diagonally on the plate is not loose.
     expect(questions.loose.criteria).toEqual({
-      true: expect.stringContaining('A gap or a shadow'),
+      true: expect.stringContaining('a gap or a shadow'),
       false: expect.stringContaining('at any angle'),
     });
     expect(questions.blob).not.toHaveProperty('criteria');
   });
 
-  test('counts a problem only when two photos show it, but a tangle from one on', async () => {
+  test('one photo is enough for a loose part or a tangle, but not for a strand or a lump', async () => {
     const judged = async (...values: number[]) => {
       let next = 0;
       const { answers } = await judge(
@@ -466,11 +494,11 @@ describe('TypeSafe', () => {
           return Response.json({ ...reply, answers: Object.fromEntries(each) });
         },
       );
-      return [answers.loose, answers.visible, answers.tangle];
+      return [answers.loose, answers.tangle, answers.visible, answers.strand, answers.blob];
     };
-    expect(await judged(0.2, 0.9, 0.3)).toEqual([0.3, 0.9, 0.9]);
-    expect(await judged(0.8, 0.1, 0.9)).toEqual([0.8, 0.9, 0.9]);
-    expect(await judged(0.8)).toEqual([0.8, 0.8, 0.8]);
+    expect(await judged(0.2, 0.9, 0.3)).toEqual([0.9, 0.9, 0.9, 0.3, 0.3]);
+    expect(await judged(0.8, 0.1, 0.9)).toEqual([0.9, 0.9, 0.9, 0.8, 0.8]);
+    expect(await judged(0.8)).toEqual([0.8, 0.8, 0.8, 0.8, 0.8]);
   });
 
   test('explains a failure without the key', async () => {
@@ -496,6 +524,13 @@ describe('TypeSafe', () => {
       expect(error?.message).not.toContain(KEY);
     }
   });
+});
+
+test('a smeared picture is less sharp, and the room above does not count', async () => {
+  const [sharp, soft] = await Promise.all([sharpness(stripes(0), 30), sharpness(stripes(8), 30)]);
+  expect(sharp).toBeGreaterThan(soft * 3);
+  // White above and black below, and the edge lies in the part that is cut off.
+  expect(await sharpness(photo(), 60)).toBeLessThan(5);
 });
 
 test('a photo is made smaller and loses its upper part', async () => {

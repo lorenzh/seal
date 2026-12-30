@@ -61,8 +61,9 @@ const REFRESH_MS = 15_000;
     <div class="scroll-area">
       <div class="mx-auto grid max-w-4xl grid-cols-[minmax(0,1fr)] px-4 py-5">
         <p class="max-w-prose text-muted-foreground">
-          Seal asks about each photo on its own, and a problem counts when two photos show it. For loose strands one is
-          enough, because only a sharp photo shows them. {{ limits() }} Every photo is also sent as two enlarged halves.
+          Seal takes nine photos, keeps the three sharpest and asks about each one on its own. For a loose part or
+          loose strands one photo is enough. A single strand or a lump has to show in two. {{ limits() }} Every
+          photo is also sent as two enlarged halves.
         </p>
         <p class="mt-3 max-w-prose text-muted-foreground">
           Help to find out how good it is: look at the photos and say what you see. "Needs fixing" means that you
@@ -177,7 +178,7 @@ export class ChecksPage {
     const percent = (value: number) => `${Math.round(value * 100)} %`;
     return (
       sure &&
-      `A yes starts at ${percent(sure.tangle)} for them and at ${percent(sure.loose)} for the rest.`
+      `A yes starts at ${percent(sure.loose)} for a loose part, ${percent(sure.tangle)} for loose strands and ${percent(sure.strand)} for the rest.`
     );
   });
   protected readonly checks = computed(() => this.entries().map((check) => this.describe(check)));

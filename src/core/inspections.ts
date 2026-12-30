@@ -4,7 +4,7 @@ import { and, desc, eq, isNotNull, lt } from 'drizzle-orm';
 import type { Db } from '../db/database.ts';
 import { followedPrints, inspections } from '../db/schema.ts';
 import { PrinterError, type PrinterStatus } from '../printer/printer.ts';
-import { preparePhoto } from '../vision/photo.ts';
+import { preparePhoto, sharpness } from '../vision/photo.ts';
 import { judge as askTypeSafe, QUESTIONS, VisionError } from '../vision/typesafe.ts';
 import { currentActor, requireOwner } from './actor.ts';
 import type { Guard } from './guard.ts';
@@ -14,10 +14,10 @@ import { RequestError } from './request-error.ts';
 import type { Monitoring, ProblemKind, Settings } from './settings.ts';
 
 /**
- * From here on it counts as a yes. What lies below stays visible to the owner. A tangle on a real failure got 0.5,
- * and 0.22 was the most on a good print. See docs/monitoring.md.
+ * From here on it counts as a yes. What lies below stays visible to the owner. Chosen from the answers on good
+ * prints and on a real failure, see docs/monitoring.md.
  */
-const SURE: Record<ProblemKind, number> = { loose: 0.7, tangle: 0.35, strand: 0.7, blob: 0.7 };
+const SURE: Record<ProblemKind, number> = { loose: 0.7, tangle: 0.5, strand: 0.7, blob: 0.7 };
 /** What counts as the first layers when a printer does not know its layer. */
 const FIRST_MS = 20 * 60_000;
 const PAGE = 30;
@@ -34,7 +34,9 @@ const PROBLEMS: [ProblemKind, string][] = [
 ];
 
 export type Timing = { tickMs: number; betweenPhotosMs: number; secondLookMs: number };
-const TIMING: Timing = { tickMs: 10_000, betweenPhotosMs: 4_000, secondLookMs: 15_000 };
+const TIMING: Timing = { tickMs: 10_000, betweenPhotosMs: 1_200, secondLookMs: 15_000 };
+/** The plate moves, so most pictures are blurred. It takes some more and sends the sharpest ones. */
+const TAKEN = 9;
 const PHOTOS = 3;
 /** How often it looks again to confirm a problem. */
 const SECOND_LOOKS = 3;
@@ -355,11 +357,7 @@ export class Inspections {
       ...{ problem: null, reported: false, trouble: null },
     };
     try {
-      const photos: Uint8Array[] = [];
-      for (let i = 0; i < PHOTOS; i++) {
-        if (i > 0) await Bun.sleep(this.timing.betweenPhotosMs);
-        photos.push(await preparePhoto(await this.printers.photo(printer), cutPercent));
-      }
+      const photos = await this.sharpest(printer, cutPercent);
       await mkdir(join(this.dir, id), { recursive: true });
       await Promise.all(photos.map((photo, i) => Bun.write(join(this.dir, id, `${i}.jpg`), photo)));
       entry.photos = photos.length;
@@ -376,6 +374,19 @@ export class Inspections {
     this.db.insert(inspections).values(entry).run();
     await this.prune();
     return entry;
+  }
+
+  /** The sharpest of some pictures, in the order they were taken. */
+  private async sharpest(printer: string, cutPercent: number): Promise<Uint8Array[]> {
+    const taken: { photo: Uint8Array; sharp: number }[] = [];
+    for (let i = 0; i < TAKEN; i++) {
+      if (i > 0) await Bun.sleep(this.timing.betweenPhotosMs);
+      const photo = await this.printers.photo(printer);
+      taken.push({ photo, sharp: await sharpness(photo, cutPercent) });
+    }
+    const best = taken.toSorted((a, b) => b.sharp - a.sharp).slice(0, PHOTOS);
+    const chosen = taken.filter((one) => best.includes(one));
+    return Promise.all(chosen.map(({ photo }) => preparePhoto(photo, cutPercent)));
   }
 
   private async alone<T>(printer: string, task: () => Promise<T>): Promise<T> {

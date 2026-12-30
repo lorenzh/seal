@@ -10,8 +10,9 @@ help against that. They are separate on purpose, and both are off until the owne
 | Turned on | For each print again | In the settings, for all prints |
 | Code | `src/core/guard.ts` | `src/core/inspections.ts`, `src/vision/` |
 
-**Not tried on the real printer yet:** the emergency pause, and the stop after it. The monitoring runs with a
-real key since 2026-12-29. It missed both real problems so far, see below.
+An agent used the emergency pause on the real printer on 2026-12-30, and it paused the print. **Not tried there yet:** a
+pause by the monitoring, and the stop after 10 minutes. The monitoring runs with a real key since 2026-12-29. It missed
+both real problems, and was changed after that, see "A real failure".
 
 ## Emergency pause
 
@@ -32,17 +33,17 @@ real key since 2026-12-29. It missed both real problems so far, see below.
 
 ## Print monitoring
 
-Seal takes three photos, four seconds apart, and asks five questions about them: did a part come off, are there loose
+Seal takes nine photos, a bit more than a second apart, keeps the three sharpest, and asks five questions about them: did a part come off, are there loose
 strands, does a single strand stick up, is there a lump at the nozzle, and can the part be seen at all. Every answer is a number from 0 to 1.
 Each photo is a request of its own. A problem counts when two of the three photos show it, so the second highest answer
-is the one of the check. For loose strands and to see the part, one photo is enough.
+is the one of the check. For a loose part, for loose strands and to see the part, one photo is enough.
 
 - **How often** is up to the owner: every x minutes up to a layer, then every y minutes. A printer that does not tell its
   layer counts the first 20 minutes as the first layers.
 - **It starts with the first layer.** Before that the printer reports `printing` while it heats up, levels and cleans
   its nozzle, and the plate is empty. The KE reports layer 0 until the first layer begins, and 1 from then on. For a
   printer that never tells its layer, it starts at 1 percent.
-- **From 0.7 on** an answer counts as a yes, for loose strands from 0.35 on, see "A real failure". Seal then looks again every 15 seconds, up to three times, each time with
+- **From 0.7 on** an answer counts as a yes, for loose strands from 0.5 on, see "A real failure". Seal then looks again every 15 seconds, up to three times, each time with
   new photos. The print head may hide the place in one of them. Only when one of these looks finds the same problem, it
   sends a notification. It does that once for each kind of problem and print, also when
   the server started again in between. After three failed checks in a row it says that
@@ -137,12 +138,32 @@ the three photos:
 was sharp. The blurred ones of the same parts got 0.32 and 0.33 for `loose`. Two photos never agreed, and no answer
 reached 0.7.
 
-Only `tangle` keeps a clear distance to good prints. So one photo is enough for it, and a yes starts at 0.35. With that,
-the check at 20:25 is a yes. Seal still looks again before it does something. In the 193 older checks, which asked about all
-photos at once, `tangle` never got above 0.22 either.
+Four things changed after that:
 
-- **This rests on one failure.** A part that comes off without loose strands is still easy to miss.
-- At 20:20 some parts had already moved, and no answer shows it.
+- Seal takes nine photos and sends the three sharpest.
+- One photo is enough for a loose part, like for loose strands.
+- The question about loose parts says more about what a yes means: parts across each other, tilted, broken in pieces, or
+  over the edge of the plate.
+- Loose strands count from 0.5 on.
+
+Then all 266 stored checks were asked again, each with its three old photos:
+
+| | 262 good checks, the highest | 20:25 | 20:30 |
+| --- | --- | --- | --- |
+| `loose`, yes from 0.7 on | 0.73, then 0.67 | 0.75 | 0.74 |
+| `tangle`, yes from 0.5 on | 0.36 | 0.60 | 0.56 |
+| `strand`, yes from 0.7 on | 0.43 | | |
+| `blob`, yes from 0.7 on | 0.52 | | |
+
+Both checks of the failure are a yes now, and one good check of 262 is. Five minutes later the same print got 0.23. The
+answers move a little each time: in four rounds the failure got 0.71 to 0.79 for `loose` and 0.39 to 0.61 for `tangle`,
+and the good check 0.67 to 0.78.
+
+- **This rests on one failure**, and the question was written with its photos at hand. The distance for `loose` is small.
+- The clump could be seen from 20:15 on, and no question that was tried found it in the photos of 20:15 and 20:20.
+- The old checks have only three photos, so the choice from nine was not measured on a failure.
+- Larger close-ups, an earlier photo to compare with, and a general question whether the print failed did not help, or
+  gave many false alarms.
 
 ### What leaves the house
 

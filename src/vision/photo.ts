@@ -31,6 +31,29 @@ export async function preparePhoto(
   return write({ width: whole.width, height: whole.height - top, data });
 }
 
+const SHARPNESS_WIDTH = 640;
+/** The lowest part of the picture shows the frame of the printer, which never moves. */
+const SHARPNESS_SHARE = 0.75;
+
+/**
+ * How sharp the plate is, to compare pictures of the same camera. The plate moves towards the camera and
+ * back, and that smears lines that go across. So this is how hard the hardest one in a hundred steps from one
+ * row to the next is.
+ */
+export async function sharpness(photo: Uint8Array, cutPercent: number): Promise<number> {
+  const picture = new Bun.Image(photo, { maxPixels: MOST_PIXELS });
+  const size = await picture.metadata();
+  const high = Math.round((size.height * SHARPNESS_WIDTH) / size.width);
+  const { width, height, data } = await read(picture, SHARPNESS_WIDTH, high);
+  const top = Math.round((height * cutPercent) / 100);
+  const bottom = Math.min(height - 1, top + Math.round((height - top) * SHARPNESS_SHARE));
+  const steps: number[] = [];
+  for (let i = top * width; i < bottom * width; i++) {
+    steps.push(Math.abs((data[i * 4 + 1] ?? 0) - (data[(i + width) * 4 + 1] ?? 0)));
+  }
+  return steps.sort((a, b) => b - a)[Math.floor(steps.length / 100)] ?? 0;
+}
+
 export type Views = Record<'overview' | 'left' | 'right', Uint8Array<ArrayBuffer>>;
 
 /**

@@ -32,9 +32,9 @@ export type Question = keyof typeof QUESTIONS;
  */
 const CRITERIA: Partial<Record<Question, { true: string; false: string }>> = {
   loose: {
-    true: 'A gap or a shadow shows under a part that should lie flat, an edge or a corner curls up, a part leans on or lies across another one, hangs on the print head, or its upper layers are offset from the lower ones. Or a part changed its place compared to the other parts on the plate.',
+    true: 'A part crosses or covers another part, is tilted out of the plane of the plate, broken in pieces, hangs over the edge or on the print head. Or a gap or a shadow shows under a part that should lie flat, or a corner curls up.',
     false:
-      'All parts lie flat on the plate. They may lie at any angle to its edge and to each other, and have any shape. The same parts at another place in the next photo are fine when all of them moved together with the plate.',
+      'All parts lie flat on the plate. They may lie at any angle to its edge and to each other, and have any shape. The same parts at another place in the next photo are fine when all of them moved together with the plate. Free space is around every part.',
   },
   strand: {
     true: 'A strand stands up from the plate or a part, or forms a loop or an arch above it, clearly higher than the printed parts next to it. Or several strands lie or hang in a pile.',
@@ -102,12 +102,12 @@ export async function judge(
 }
 
 /**
- * A problem has to show in two photos, so the second highest answer counts. To see the part, one is enough. So
- * it is for a tangle: on a real failure only the sharp photo showed it, and good prints never came close.
+ * One photo is enough to see the part, a loose part or a tangle: on a real failure only the sharpest photo
+ * showed them. A strand or a lump has to show in two, so there the second highest answer counts.
  */
 function combine(name: Question, values: number[]): number {
   const [highest = 0, second = highest] = values.toSorted((a, b) => b - a);
-  return name === 'visible' || name === 'tangle' ? highest : second;
+  return name === 'strand' || name === 'blob' ? second : highest;
 }
 
 async function ask(

@@ -238,22 +238,36 @@ export type Calibration = CalibrationRequest & {
 export type Guard = {
   printer: string;
   file: string;
+  /** False when only the monitoring paused it. */
+  forAgents: boolean;
   /** Set once someone used it. slicer stops the print at `stopsAt` when nobody answers. */
   paused?: { at: string; by: string; reason: string; stopsAt: string };
 };
 
 export type Monitoring = {
   on: boolean;
+  /** Whether it may pause a print when two checks agree. */
+  pause: boolean;
   hasKey: boolean;
   cutPercent: number;
   firstLayers: number;
   firstMinutes: number;
   laterMinutes: number;
 };
-export type Settings = { developer: boolean; monitoring: Monitoring };
+/** Which notifications the devices of the owner get. */
+export type NoticeChoice = Record<
+  'requests' | 'finished' | 'help' | 'emergency' | 'checks',
+  boolean
+>;
+export type Settings = {
+  developer: boolean;
+  monitoring: Monitoring;
+  notifications: NoticeChoice;
+};
 export type SettingsChange = {
   developer?: boolean;
   monitoring?: Partial<Omit<Monitoring, 'hasKey'>> & { key?: string };
+  notifications?: Partial<NoticeChoice>;
 };
 
 /** What the model answered about a print, from 0 for no to 1 for yes. */

@@ -3,6 +3,7 @@ import { CALIBRATION_TESTS } from './core/calibration-tests.ts';
 import type { Core } from './core/core.ts';
 import { isMarkdown } from './core/library.ts';
 import { RequestError } from './core/request-error.ts';
+import { NOTICE_KINDS } from './core/settings.ts';
 import { PLATES } from './orca/plates.ts';
 import { CONNECTIONS } from './printer/connections.ts';
 import { CONTROLS } from './printer/printer.ts';
@@ -51,6 +52,7 @@ const settingsChange = z.strictObject({
   monitoring: z
     .strictObject({
       on: z.boolean(),
+      pause: z.boolean(),
       key: z.string().trim().max(300),
       cutPercent: z.number().int().min(0).max(60),
       firstLayers: z.number().int().min(0).max(100),
@@ -59,6 +61,7 @@ const settingsChange = z.strictObject({
     })
     .partial()
     .optional(),
+  notifications: z.partialRecord(z.enum(NOTICE_KINDS), z.boolean()).optional(),
 });
 
 const calibrationRequest = z.strictObject({

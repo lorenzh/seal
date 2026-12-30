@@ -53,8 +53,7 @@ const REFRESH_MS = 15_000;
     <div class="scroll-area">
       <div class="mx-auto grid max-w-4xl grid-cols-[minmax(0,1fr)] px-4 py-5">
         <p class="max-w-prose text-muted-foreground">
-          What TypeSafe answered about your prints. {{ sure() }} % or more counts as a yes. slicer only tells
-          you about it, the print goes on. Every photo is also sent as two enlarged halves.
+          What TypeSafe answered about your prints. {{ sure() }} % or more counts as a yes. {{ pauses() ? 'When a second check agrees, slicer pauses the print.' : 'slicer only tells you about it, the print goes on.' }} Every photo is also sent as two enlarged halves.
         </p>
         <p class="mt-3 max-w-prose text-muted-foreground">
           Help to find out how good it is: look at the photos and say whether there is a problem. Say Yes when you
@@ -168,6 +167,7 @@ export class ChecksPage {
   protected readonly loaded = computed(() => !!this.facts());
   protected readonly sure = computed(() => Math.round((this.facts()?.sure ?? 0.7) * 100));
   protected readonly checks = computed(() => this.entries().map((check) => this.describe(check)));
+  protected readonly pauses = computed(() => !!this.slicer.settings()?.monitoring.pause);
   protected readonly score = computed(() => scoreText(this.facts()?.score));
 
   constructor() {

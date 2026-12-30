@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { actAs } from '../src/core/actor.ts';
 import { Audit } from '../src/core/audit.ts';
-import { type PrintNews, PrintWatch } from '../src/core/print-watch.ts';
+import { type PrintEnd, PrintWatch } from '../src/core/print-watch.ts';
 import { Printers } from '../src/core/printers.ts';
 import { type Db, openDatabase } from '../src/db/database.ts';
 import { printers as table } from '../src/db/schema.ts';
@@ -29,7 +29,7 @@ let other: FakePrinter;
 let db: Db;
 let printers: Printers;
 let watch: PrintWatch;
-let news: PrintNews[];
+let news: PrintEnd[];
 
 /** Opens everything on the same data, like after a restart. */
 const open = () => {
@@ -125,6 +125,7 @@ test('tells once that a print is finished, also after a restart', async () => {
     {
       ...{ printer: 'Ender', file: FILE, title: 'Bracket is finished' },
       body: 'Ender. Take it off the build plate.',
+      finished: true,
     },
   ]);
 });
@@ -140,6 +141,7 @@ test.each([
   await see(status);
   await see({});
   expect(news.map(({ title }) => title)).toEqual(titles);
+  expect(news.some(({ finished }) => finished)).toBe(false);
 });
 
 test('a printer that is off for a while has no news', async () => {

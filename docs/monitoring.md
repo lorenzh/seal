@@ -6,7 +6,7 @@ help against that. They are separate on purpose, and both are off until the owne
 | | Emergency pause | Print monitoring |
 | --- | --- | --- |
 | Who looks | An agent like Claude, over MCP | slicer, with a model by TypeSafe |
-| What it may do | Pause one print | Send a notification |
+| What it may do | Pause one print | Send a notification, and pause when the owner allows it |
 | Turned on | For each print again | In the settings, for all prints |
 | Code | `src/core/guard.ts` | `src/core/inspections.ts`, `src/vision/` |
 
@@ -37,11 +37,16 @@ strands, does a single strand stick up, is there a lump at the nozzle, and can t
 
 - **How often** is up to the owner: every x minutes up to a layer, then every y minutes. A printer that does not tell its
   layer counts the first 20 minutes as the first layers. It does not look while the nozzle heats up.
-- **From 0.7 on** an answer counts as a yes. slicer then looks a second time after 15 seconds, and sends one
-  notification for each kind of problem and print when both agree. After three failed checks in a row it says that
+- **From 0.7 on** an answer counts as a yes. slicer then looks again every 15 seconds, up to three times, each time with
+  new photos. The print head may hide the place in one of them. Only when one of these looks finds the same problem, it
+  sends a notification. It does that once for each kind of problem and print. After three failed checks in a row it says that
   nobody looks.
-- **It never touches the printer.** On the page "Checks" the owner says whether the photos show a problem, and slicer
-  counts noticed problems and false alarms apart. "Cannot tell" does not count. Only when enough of those show that it is good, it makes sense to talk about a pause.
+- **It pauses the print only when "Pause the print when a second check confirms the problem" is on.** Off at first. The
+  pause goes through `src/core/guard.ts`, so the owner has 10 minutes to answer, and then slicer stops the print. It
+  works for every checked print and does not let agents pause anything. After a resume the same kind of problem does
+  not pause that print again.
+- **How good is it?** On the page "Checks" the owner says whether the photos show a problem, and slicer
+  counts noticed problems and false alarms apart. "Cannot tell" does not count. 
 - **Close-ups.** Every photo goes out as an overview and as its two halves, enlarged and brightened. On the first real print
   a strand stood up from a part, and with overviews alone the model answered 0.06. The strand was about 60 of 1920
   pixels wide.

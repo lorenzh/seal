@@ -135,7 +135,9 @@ export const watchedPrints = sqliteTable('watched_prints', {
 export const guardedPrints = sqliteTable('guarded_prints', {
   printer: text().primaryKey(),
   file: text().notNull(),
-  /** Set once an agent used it. */
+  /** False when only the print monitoring paused it, and the owner never let agents do that. */
+  forAgents: integer('for_agents', { mode: 'boolean' }).notNull().default(true),
+  /** Set once someone used it. */
   pausedAt: text('paused_at'),
   pausedBy: text('paused_by'),
   reason: text(),

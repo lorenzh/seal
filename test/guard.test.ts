@@ -113,7 +113,7 @@ test('an answer of the owner keeps the print', async () => {
   await owner.json('POST', '/api/printers/Ender/control', resume);
   later(2);
   await server.core.guard.look();
-  expect(server.core.guard.list()).toEqual([{ printer: 'Ender', file }]);
+  expect(server.core.guard.list()).toEqual([{ printer: 'Ender', file, forAgents: true }]);
   // A pause of its own, much later, is not the one that nobody answered.
   await owner.json('POST', '/api/printers/Ender/control', { action: 'pause', file });
   later(30);
@@ -174,4 +174,54 @@ test('no agent turns it on, reads the settings or starts a check', async () => {
     'Only the owner',
   );
   expect(server.core.guard.list()).toEqual([]);
+});
+
+test('the owner chooses what the notifications are about', async () => {
+  const { core } = server;
+  const choose = async (notifications: object) =>
+    (await owner.json('PATCH', '/api/settings', { notifications })).body.notifications;
+  const everything = { requests: true, finished: true, help: true, emergency: true, checks: true };
+  const news = { printer: 'Ender', file: 'a.gcode', body: 'x' };
+  const asked = { id: 'r', agent: 'Tester', expiresAt: new Date(Date.now() + 60_000).toJSON() };
+  /** Lets every part of slicer tell something, and returns what arrives. */
+  const arrives = async () => {
+    notices = [];
+    core.controlRequests.onAsked({ ...asked, title: 'Pause' } as never);
+    core.printWatch.onNews({ ...news, title: 'finished', finished: true });
+    core.printWatch.onNews({ ...news, title: 'help', finished: false });
+    core.guard.onNews({ ...news, title: 'emergency' });
+    core.inspections.onNews({ ...news, title: 'checks' });
+    await Bun.sleep(5);
+    return notices.map(({ title }) => title);
+  };
+  const asks = 'Tester wants to use your printer';
+  expect(await arrives()).toEqual([asks, 'finished', 'help', 'emergency', 'checks']);
+  expect(await choose({ finished: false })).toEqual({ ...everything, finished: false });
+  expect(await arrives()).toEqual([asks, 'help', 'emergency', 'checks']);
+  expect(await choose({ requests: false, emergency: false, finished: true })).toEqual({
+    ...{ ...everything, requests: false, emergency: false },
+  });
+  expect(await arrives()).toEqual(['finished', 'help', 'checks']);
+  expect(await choose({ help: false, checks: false, finished: false })).toMatchObject({
+    help: false,
+  });
+  expect(await arrives()).toEqual([]);
+
+  expect((await owner.json('PATCH', '/api/settings', { notifications: { x: true } })).status).toBe(
+    400,
+  );
+  const change = { notifications: { finished: true } };
+  expect((await server.api('PATCH', '/settings', change)).status).toBe(403);
+  const log = core.audit.list().entries.map(({ subject }) => subject);
+  expect(log).toContain('Notifications about the emergency pause off');
+});
+
+test('an emergency pause still ends in a stop when its notification is off', async () => {
+  await owner.json('PATCH', '/api/settings', { notifications: { emergency: false } });
+  await turn(true);
+  await pause();
+  later(11);
+  await server.core.guard.look();
+  expect(sent()).toEqual([{ pause: 1 }, { stop: 1 }]);
+  expect(notices).toEqual([]);
 });

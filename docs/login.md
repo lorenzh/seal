@@ -67,6 +67,11 @@ They come when an agent asks for a print or for control of a printer, when a pri
 [printing](printing.md), and when someone used the emergency pause or a check found something, see
 [monitoring](monitoring.md).
 
+Under "Notifications" the owner chooses which of these arrive, for all devices at once. All are on at first.
+`src/auth/open.ts` gives every notification a kind and asks `src/core/settings.ts` before it sends one. The app
+still shows everything, and turning a kind off changes nothing else: an emergency pause still ends in a stop
+after 10 minutes, also when nobody was told.
+
 `src/push/` sends them through the push service of the browser maker, encrypted for the device. The service
 sees when one is sent, but not what it says. The server sends only to the services of Google, Mozilla, Apple
 and Microsoft. Signing out turns them off on that device.

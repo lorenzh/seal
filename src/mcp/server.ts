@@ -301,7 +301,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
         const guards = core.guard.list();
         return (await core.printers.list()).map((printer) => {
           const guard = guards.find(({ printer: name }) => name === printer.name);
-          return { ...printer, emergencyPause: { on: !!guard, ...guard?.paused } };
+          return { ...printer, emergencyPause: { on: !!guard?.forAgents, ...guard?.paused } };
         });
       }),
   );

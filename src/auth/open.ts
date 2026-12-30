@@ -1,7 +1,8 @@
 import type { Core } from '../core/core.ts';
 import type { Asked } from '../core/requests.ts';
+import type { NoticeKind } from '../core/settings.ts';
 import type { Login } from '../login.ts';
-import { Push } from '../push/push.ts';
+import { type Notice, Push } from '../push/push.ts';
 import { Agents } from './agents.ts';
 import { authSecret } from './auth.ts';
 import { Owner } from './owner.ts';
@@ -34,23 +35,30 @@ export async function openLogin(
     printRequests.withdraw(id);
     controlRequests.withdraw(id);
   };
+  /** Only what the owner wants to hear about. */
+  const send = (kind: NoticeKind, notice: Notice) => {
+    if (core.settings.get().notifications[kind]) push.send(notice);
+  };
   const notify =
     (wants: string, page: string) =>
     ({ id, agent, title, expiresAt }: Asked) => {
       const seconds = Math.round((Date.parse(expiresAt) - Date.now()) / 1000);
-      push.send({ title: `${agent} ${wants}`, body: title, path: `${page}/${id}`, id, seconds });
+      const path = `${page}/${id}`;
+      send('requests', { title: `${agent} ${wants}`, body: title, path, id, seconds });
     };
   printRequests.onAsked = notify('wants to print', '/prints');
   controlRequests.onAsked = notify('wants to use your printer', '/controls');
-  core.printWatch.onNews = ({ printer, file, title, body }) => {
-    push.send({ title, body, path: '/printer', id: `${printer}/${file}`, seconds: NEWS_SECONDS });
+  core.printWatch.onNews = ({ printer, file, title, body, finished }) => {
+    const notice = { title, body, path: '/printer', id: `${printer}/${file}` };
+    send(finished ? 'finished' : 'help', { ...notice, seconds: NEWS_SECONDS });
   };
   core.guard.onNews = ({ printer, file, title, body }) => {
-    push.send({ title, body, path: '/printer', id: `${printer}/${file}`, seconds: NEWS_SECONDS });
+    const notice = { title, body, path: '/printer', id: `${printer}/${file}` };
+    send('emergency', { ...notice, seconds: NEWS_SECONDS });
   };
   core.inspections.onNews = ({ printer, file, title, body }) => {
     const id = `checks/${printer}/${file}`;
-    push.send({ title, body, path: '/printer/checks', id, seconds: NEWS_SECONDS });
+    send('checks', { title, body, path: '/printer/checks', id, seconds: NEWS_SECONDS });
   };
   return { core, owner, agents, push };
 }

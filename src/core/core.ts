@@ -48,7 +48,7 @@ export async function openCore(
   orcaHome: string,
   dataDir: string,
   open: (access: Access) => Printer = openPrinter,
-  judge?: ConstructorParameters<typeof Inspections>[4],
+  judge?: ConstructorParameters<typeof Inspections>[5],
 ): Promise<Core> {
   const system = await SystemProfiles.load(join(orcaHome, 'system-profiles.json'));
   const db = await openDatabase(dataDir);
@@ -75,7 +75,14 @@ export async function openCore(
   await jobs.open();
   const settings = new Settings(db, audit);
   const guard = new Guard(db, printers, audit);
-  const inspections = new Inspections(db, join(dataDir, 'inspections'), printers, settings, judge);
+  const inspections = new Inspections(
+    db,
+    join(dataDir, 'inspections'),
+    printers,
+    settings,
+    guard,
+    judge,
+  );
   const prints = new Prints(jobs, printers, profiles, spools, audit, guard);
   const printRequests = new PrintRequests(prints, audit);
   const controlRequests = new ControlRequests(printers, prints, audit);

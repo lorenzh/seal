@@ -323,7 +323,9 @@ test('the emergency pause is on only for the print that the owner chose it for',
   const chosen = await ask();
   const content = { id: chosen.id, proof: { password: PASSWORD }, guarded: true };
   const { body } = await owner.json('POST', '/api/security/prints/confirm', content);
-  expect(server.core.guard.list()).toEqual([{ printer: 'Ender', file: body.file }]);
+  expect(server.core.guard.list()).toEqual([
+    { printer: 'Ender', file: body.file, forAgents: true },
+  ]);
 
   // The same job again has the same file name. What an agent says about it does not count.
   printer.status = idle;

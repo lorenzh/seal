@@ -140,8 +140,9 @@ A part that comes off the plate can end as a lump around the nozzle. Two things 
   the camera may then pause this one print without asking. You get a notification. When you do not answer within 10
   minutes, slicer stops the print. Ask your agent to "watch the print" to use it.
 - **Print monitoring.** slicer sends photos of a running print to a model by [TypeSafe](https://typesafe.ai) and tells
-  you when something looks wrong. You choose how often. It needs an API key, which you enter in the settings. It
-  never pauses a print, because nobody knows yet how often it is right. "Checks" shows every photo and answer.
+  you when something looks wrong. You choose how often. It needs an API key, which you enter in the settings. If
+  you allow it there, it also pauses the print when a second check confirms the problem. Nobody knows yet how often it
+  is right. "Checks" shows every photo and answer.
 
 Neither one replaces a look at the printer. See [monitoring](docs/monitoring.md).
 

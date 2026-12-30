@@ -7,6 +7,8 @@ import { RequestError } from './request-error.ts';
 export type Monitoring = {
   /** Whether slicer looks at every print by itself. */
   on: boolean;
+  /** Whether it may pause a print when a second check confirms a problem. */
+  pause: boolean;
   /** API key of TypeSafe. It never leaves the server, except to them. */
   key: string;
   /** How much of a photo to cut off at the top before it is sent, in percent. */
@@ -17,25 +19,50 @@ export type Monitoring = {
   /** Between two looks after that. */
   laterMinutes: number;
 };
-export type StoredSettings = { developer: boolean; monitoring: Monitoring };
+
+/** What a notification can be about, with the words for the activity log. */
+const NOTICES = {
+  requests: 'when an agent asks',
+  finished: 'when a print is finished',
+  help: 'when a print needs help',
+  emergency: 'about the emergency pause',
+  checks: 'when a check finds something',
+};
+export type NoticeKind = keyof typeof NOTICES;
+export const NOTICE_KINDS = Object.keys(NOTICES) as NoticeKind[];
+/** Which ones the devices of the owner get. */
+export type Notifications = Record<NoticeKind, boolean>;
+
+export type StoredSettings = {
+  developer: boolean;
+  monitoring: Monitoring;
+  notifications: Notifications;
+};
 
 /** What the owner sees. Not the key, only whether there is one. */
 export type ShownSettings = {
   developer: boolean;
   monitoring: Omit<Monitoring, 'key'> & { hasKey: boolean };
+  notifications: Notifications;
 };
-export type SettingsChange = { developer?: boolean; monitoring?: Partial<Monitoring> };
+export type SettingsChange = {
+  developer?: boolean;
+  monitoring?: Partial<Monitoring>;
+  notifications?: Partial<Notifications>;
+};
 
 const DEFAULTS: StoredSettings = {
   developer: false,
   monitoring: {
     on: false,
+    pause: false,
     key: '',
     cutPercent: 30,
     firstLayers: 3,
     firstMinutes: 1,
     laterMinutes: 5,
   },
+  notifications: { requests: true, finished: true, help: true, emergency: true, checks: true },
 };
 
 /** What the owner chooses for the whole server. */
@@ -52,18 +79,22 @@ export class Settings {
     return {
       developer: (stored.developer as boolean | undefined) ?? DEFAULTS.developer,
       monitoring: { ...DEFAULTS.monitoring, ...(stored.monitoring as Partial<Monitoring>) },
+      notifications: {
+        ...DEFAULTS.notifications,
+        ...(stored.notifications as Partial<Notifications>),
+      },
     };
   }
 
   show(): ShownSettings {
     requireOwner();
-    const { developer, monitoring } = this.get();
+    const { developer, monitoring, notifications } = this.get();
     const { key, ...rest } = monitoring;
-    return { developer, monitoring: { ...rest, hasKey: key !== '' } };
+    return { developer, monitoring: { ...rest, hasKey: key !== '' }, notifications };
   }
 
   /** Changes the given details. An empty key removes it, and turns the monitoring off. */
-  change({ developer, monitoring }: SettingsChange): ShownSettings {
+  change({ developer, monitoring, notifications }: SettingsChange): ShownSettings {
     requireOwner();
     const before = this.get();
     if (developer !== undefined && developer !== before.developer) {
@@ -78,8 +109,18 @@ export class Settings {
       }
       if (!Bun.deepEquals(after, before.monitoring)) {
         this.save('monitoring', after);
+        const state = after.on ? (after.pause ? 'on, may pause prints' : 'on') : 'off';
         const key = after.key === before.monitoring.key ? '' : ', another API key';
-        this.audit.add('settings-changed', `Print monitoring ${after.on ? 'on' : 'off'}${key}`);
+        this.audit.add('settings-changed', `Print monitoring ${state}${key}`);
+      }
+    }
+    if (notifications) {
+      const after = { ...before.notifications, ...notifications };
+      const changed = NOTICE_KINDS.filter((kind) => after[kind] !== before.notifications[kind]);
+      if (changed.length > 0) this.save('notifications', after);
+      for (const kind of changed) {
+        const state = after[kind] ? 'on' : 'off';
+        this.audit.add('settings-changed', `Notifications ${NOTICES[kind]} ${state}`);
       }
     }
     return this.show();

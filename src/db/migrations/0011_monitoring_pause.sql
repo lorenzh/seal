@@ -1,0 +1,1 @@
+ALTER TABLE `guarded_prints` ADD `for_agents` integer DEFAULT true NOT NULL;

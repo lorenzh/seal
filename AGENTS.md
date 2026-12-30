@@ -74,8 +74,8 @@ Example: a new `duplicate_profile` tool gets its rule and test in `src/core/`, a
   something needs `requireOwner` in the core, and the proof of the owner when an agent asked.
 - The emergency pause is the one exception. While the owner turned it on for a print, an agent may pause exactly
   that print, and slicer stops it when nobody answers. `src/core/guard.ts` decides. Never let it start, resume or
-  move anything, never turn it on by default, and never let the checks of `src/core/inspections.ts` use it
-  without a new decision of the owner.
+  move anything, and never turn it on by default. The checks of `src/core/inspections.ts` pause through it too, only
+  while the owner allows that in the settings and only when a second check with new photos agrees.
 - The API key of the monitoring is a secret like that of a printer. It goes to TypeSafe and nowhere else.
 - The secret of a printer never leaves the server, except to that printer. No API answer, MCP tool, log or error
   contains it, and none that an agent reads contains an address: `reasonOf` in `src/printer/printer.ts` cuts it out. Say with which real printers a connection was tested, in `testedWith`, and nothing more.

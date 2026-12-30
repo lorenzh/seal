@@ -130,7 +130,7 @@ import { goesOn, problemOf, STATES } from './states';
             }
             @if (printer.guard?.paused; as paused) {
               <div role="alert" class="mx-4 mb-4 grid grid-cols-[minmax(0,1fr)] gap-1 rounded-xl bg-muted p-4">
-                <h3 class="font-medium text-destructive wrap-anywhere">{{ paused.by }} used the emergency pause</h3>
+                <h3 class="font-medium text-destructive wrap-anywhere">{{ paused.by }} paused this print</h3>
                 <p class="wrap-anywhere">{{ paused.reason }}</p>
                 <p class="text-muted-foreground">
                   Look at the printer. slicer stops the print at {{ time(paused.stopsAt) }} if you do not
@@ -183,7 +183,7 @@ import { goesOn, problemOf, STATES } from './states';
                 }
                 @if (!printer.guard?.paused) {
                   <app-guard-choice
-                    [on]="!!printer.guard"
+                    [on]="!!printer.guard?.forAgents"
                     [disabled]="!!busy()"
                     (onChange)="guard(printer.name, $event, status.file)"
                   />

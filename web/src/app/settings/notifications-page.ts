@@ -1,21 +1,46 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { HlmButton } from '@spartan-ng/helm/button';
+import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { Notifications } from '../api/notifications';
-import { showError } from '../api/slicer';
+import { Slicer, showError } from '../api/slicer';
+import type { NoticeChoice } from '../api/types';
 import { SettingsPane } from './settings-pane';
 
-/** Turns on notifications on this device, and offers to install slicer. */
+const KINDS: { name: keyof NoticeChoice; label: string; help: string }[] = [
+  {
+    name: 'requests',
+    label: 'An agent asks for something',
+    help: 'A print, or control of your printer. Without your answer nothing happens.',
+  },
+  { name: 'finished', label: 'A print is finished', help: 'Time to take it off the plate.' },
+  {
+    name: 'help',
+    label: 'A print needs help',
+    help: 'It failed, paused by itself or is not printing any more.',
+  },
+  {
+    name: 'emergency',
+    label: 'Emergency pause',
+    help: 'A print was paused because something looked wrong. Without your answer slicer stops it after 10 minutes.',
+  },
+  {
+    name: 'checks',
+    label: 'Print monitoring found something',
+    help: 'Also when slicer cannot check a print.',
+  },
+];
+
+/** Turns on notifications on this device, chooses what they are about, and offers to install slicer. */
 @Component({
   selector: 'app-notifications-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmButton, SettingsPane],
+  imports: [HlmButton, HlmCheckbox, SettingsPane],
   host: { class: 'contents' },
   template: `
     <app-settings-pane name="Notifications">
         <p class="text-muted-foreground">
           @switch (notifications.state()) {
-            @case ('on') { On. This device tells you when an agent needs your answer, when a print ends or stops, and when
-              something looks wrong. }
+            @case ('on') { On. This device tells you what you choose below. }
             @case ('insecure') { To turn them on, open slicer on its HTTPS address. }
             @case ('install-first') {
               Add slicer to your home screen first: tap Share, then "Add to Home Screen". Open it from
@@ -23,8 +48,7 @@ import { SettingsPane } from './settings-pane';
             }
             @case ('unsupported') { This browser has no notifications. }
             @case ('blocked') { Your browser blocks them. Allow them in its settings for this site. }
-            @default { Hear on this device when an agent needs your answer, when a print ends or stops, and when
-              something looks wrong. }
+            @default { Off on this device. Turn them on to hear what you choose below. }
           }
         </p>
       <div class="flex flex-wrap gap-2 empty:hidden">
@@ -46,13 +70,43 @@ import { SettingsPane } from './settings-pane';
           </button>
         }
       </div>
+      @if (choice(); as choice) {
+        <section class="grid grid-cols-[minmax(0,1fr)] gap-3 border-t pt-5" aria-labelledby="about">
+          <div>
+            <h2 id="about" class="text-lg tracking-tight">What to tell you</h2>
+            <p class="text-muted-foreground">For all your devices. slicer itself always shows everything.</p>
+          </div>
+          @for (kind of kinds; track kind.name) {
+            <label class="flex min-h-11 items-center gap-3">
+              <hlm-checkbox
+                [checked]="choice[kind.name]"
+                [disabled]="busy()"
+                (checkedChange)="choose(kind.name, $event)"
+              />
+              <span class="min-w-0 flex-1">
+                {{ kind.label }}
+                <span class="block text-sm text-muted-foreground">{{ kind.help }}</span>
+              </span>
+            </label>
+          }
+        </section>
+      }
     </app-settings-pane>
   `,
 })
 export class NotificationsPage {
+  private readonly slicer = inject(Slicer);
   protected readonly notifications = inject(Notifications);
+  protected readonly kinds = KINDS;
+  protected readonly choice = computed(() => this.slicer.settings()?.notifications);
   protected readonly wrapping = 'h-auto min-h-11 max-w-full whitespace-normal lg:min-h-9';
   protected readonly busy = signal(false);
+
+  protected async choose(name: keyof NoticeChoice, on: boolean): Promise<void> {
+    this.busy.set(true);
+    await this.slicer.changeSettings({ notifications: { [name]: on } }).catch(showError);
+    this.busy.set(false);
+  }
 
   protected async run(on: boolean): Promise<void> {
     this.busy.set(true);

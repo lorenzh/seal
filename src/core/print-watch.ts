@@ -7,6 +7,8 @@ import { fileTitle, type Printers } from './printers.ts';
 const LOOK_MS = 30_000;
 
 export type PrintNews = { printer: string; file: string; title: string; body: string };
+/** `finished` when all went well. */
+export type PrintEnd = PrintNews & { finished: boolean };
 
 type Watched = typeof watchedPrints.$inferSelect;
 
@@ -15,7 +17,7 @@ type Watched = typeof watchedPrints.$inferSelect;
  * printer itself. What the owner did in slicer is no news.
  */
 export class PrintWatch {
-  onNews: (news: PrintNews) => void = () => {};
+  onNews: (news: PrintEnd) => void = () => {};
 
   constructor(
     private readonly db: Db,
@@ -64,7 +66,8 @@ export class PrintWatch {
       return;
     }
     if (!before) return;
-    if (state === 'finished') this.tell(before, 'is finished', 'Take it off the build plate.');
+    if (state === 'finished')
+      this.tell(before, 'is finished', 'Take it off the build plate.', true);
     else if (state === 'failed' || problem) {
       const why = problem ? `The printer reports: ${problem}.` : 'Look at the printer.';
       this.tell(before, 'failed', why);
@@ -78,10 +81,11 @@ export class PrintWatch {
     this.forget(printer);
   }
 
-  private tell({ printer, file }: Watched, what: string, more: string): void {
+  private tell({ printer, file }: Watched, what: string, more: string, finished = false): void {
     this.onNews({
       printer,
       file,
+      finished,
       title: `${fileTitle(file)} ${what}`,
       body: `${printer}. ${more}`,
     });

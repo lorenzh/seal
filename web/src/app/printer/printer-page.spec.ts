@@ -41,7 +41,9 @@ async function open(state: string, guards: Guard[]) {
 
 it('turns the emergency pause on for the print that is shown', async () => {
   // It belonged to an earlier print, so it is off for this one.
-  const { page, http } = await open('printing', [{ printer: 'Ender', file: 'old.gcode' }]);
+  const { page, http } = await open('printing', [
+    { printer: 'Ender', file: 'old.gcode', forAgents: true },
+  ]);
   const box = page.querySelector('app-guard-choice [role="checkbox"]') as HTMLElement;
   expect(box.getAttribute('aria-checked')).toBe('false');
   box.click();
@@ -51,10 +53,10 @@ it('turns the emergency pause on for the print that is shown', async () => {
 
 it('shows who used the emergency pause and why, and lets the owner keep the print', async () => {
   const { page, http, button } = await open('paused', [
-    { printer: 'Ender', file: FILE, paused: PAUSED },
+    { printer: 'Ender', file: FILE, forAgents: true, paused: PAUSED },
   ]);
   const alert = page.querySelector('[role="alert"]')?.textContent;
-  expect(alert).toContain('Claude used the emergency pause');
+  expect(alert).toContain('Claude paused this print');
   expect(alert).toContain('Strands everywhere');
   expect(button('Resume')).toBeDefined();
   button('Leave it paused')?.click();

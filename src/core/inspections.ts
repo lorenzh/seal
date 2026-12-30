@@ -7,6 +7,7 @@ import { PrinterError, type PrinterStatus } from '../printer/printer.ts';
 import { preparePhoto } from '../vision/photo.ts';
 import { judge as askTypeSafe, QUESTIONS, type Question, VisionError } from '../vision/typesafe.ts';
 import { currentActor, requireOwner } from './actor.ts';
+import type { Guard } from './guard.ts';
 import type { PrintNews } from './print-watch.ts';
 import { fileTitle, type Printers } from './printers.ts';
 import { RequestError } from './request-error.ts';
@@ -31,6 +32,8 @@ const PROBLEMS: [Question, string][] = [
 export type Timing = { tickMs: number; betweenPhotosMs: number; secondLookMs: number };
 const TIMING: Timing = { tickMs: 10_000, betweenPhotosMs: 4_000, secondLookMs: 15_000 };
 const PHOTOS = 3;
+/** How often it looks again to confirm a problem. */
+const SECOND_LOOKS = 3;
 
 export type Inspection = typeof inspections.$inferSelect;
 
@@ -45,7 +48,8 @@ type Followed = {
 
 /**
  * Looks at running prints with a model that understands pictures, and tells the owner when something
- * seems wrong. It never touches the printer: nobody knows yet how often it is right.
+ * seems wrong. It pauses a print only when the owner allows that and two checks agree, and only through
+ * `Guard`.
  */
 export class Inspections {
   onNews: (news: PrintNews) => void = () => {};
@@ -57,6 +61,7 @@ export class Inspections {
     private readonly dir: string,
     private readonly printers: Printers,
     private readonly settings: Settings,
+    private readonly guard: Pick<Guard, 'pauseByMonitoring'>,
     private readonly judge: typeof askTypeSafe = askTypeSafe,
     private readonly timing = TIMING,
   ) {}
@@ -203,20 +208,43 @@ export class Inspections {
       return;
     }
     print.failures = 0;
-    if (!seen(first).length) return;
-    // Something that only passes by, like a blurred cable, is gone in the next pictures.
-    await Bun.sleep(this.timing.secondLookMs);
-    const second = await this.inspect(printer, status);
-    const both = seen(second).filter(([name]) => seen(first).some(([other]) => other === name));
-    for (const [name, words] of both) {
-      const told = this.tell(
-        printer,
-        print,
-        name,
-        'may have a problem',
-        `It looks like ${words}. slicer did not pause it, so look at the camera`,
-      );
-      if (told) this.change(second.id, { reported: true });
+    const found = seen(first).filter(([name]) => !print.told.has(name));
+    // Something that only passes by, like a blurred cable, is gone in the next pictures. A real problem
+    // can be hidden behind the print head, so one look without it does not settle the matter.
+    for (let i = 0; i < SECOND_LOOKS && found.length; i++) {
+      await Bun.sleep(this.timing.secondLookMs);
+      const next = await this.inspect(printer, status);
+      const both = seen(next).filter(([name]) => found.some(([other]) => other === name));
+      if (!both.length) continue;
+      this.change(next.id, { reported: true });
+      await this.report(printer, print, both);
+      return;
+    }
+  }
+
+  /** Two checks agree. Pauses the print when the owner allows it, and tells them in any case. */
+  private async report(
+    printer: string,
+    print: Followed,
+    problems: [Question, string][],
+  ): Promise<void> {
+    const words = problems.map(([, text]) => text).join(' and ');
+    // Once for each kind and print: when the owner resumes it, they know about it.
+    if (this.settings.get().monitoring.pause) {
+      try {
+        const reason = `${words}, in two checks`;
+        // It does not print right now. The next check looks again.
+        if (!(await this.guard.pauseByMonitoring(printer, print.file, reason))) return;
+      } catch (error) {
+        // The owner knows already that the pause failed.
+        if (!(error instanceof PrinterError)) throw error;
+      }
+      for (const [name] of problems) print.told.add(name);
+      return;
+    }
+    for (const [name, text] of problems) {
+      const more = `It looks like ${text}. slicer did not pause it, so look at the camera`;
+      this.tell(printer, print, name, 'may have a problem', more);
     }
   }
 
@@ -227,8 +255,8 @@ export class Inspections {
     kind: string,
     what: string,
     more: string,
-  ): boolean {
-    if (told.has(kind)) return false;
+  ): void {
+    if (told.has(kind)) return;
     told.add(kind);
     this.onNews({
       printer,
@@ -236,7 +264,6 @@ export class Inspections {
       title: `${fileTitle(file)} ${what}`,
       body: `${printer}. ${more}.`,
     });
-    return true;
   }
 
   /** Takes the photos, asks and remembers the answer. A failure is an entry too. */

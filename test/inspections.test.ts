@@ -51,9 +51,10 @@ describe('the monitoring', () => {
         ...{ model: 'jev-test', answers: FINE, tokens: 900, raw: { usage: 900 } },
       }),
     );
-    const { db, printers, settings } = server.core;
+    const { db, printers, settings, guard } = server.core;
+    guard.onNews = ({ title }) => news.push(title);
     inspections = new Inspections(
-      ...([db, join(dir, 'photos'), printers, settings] as const),
+      ...([db, join(dir, 'photos'), printers, settings, guard] as const),
       async (photos, about, key) => {
         asked.push({ photos: photos.length, about, key });
         const next = answers.shift() ?? FINE;
@@ -117,9 +118,9 @@ describe('the monitoring', () => {
 
   test('tells the owner once, only after a second look, and never touches the printer', async () => {
     const bad = { ...FINE, tangle: 0.95 };
-    answers = [bad, FINE];
+    answers = [bad, FINE, { ...FINE, loose: 0.9 }, FINE];
     await inspections.look();
-    expect(asked).toHaveLength(2);
+    expect(asked).toHaveLength(4);
     expect(news).toEqual([]);
 
     answers = [bad, bad];
@@ -132,6 +133,84 @@ describe('the monitoring', () => {
     await inspections.look();
     expect(news).toHaveLength(1);
     expect(printer.commands.filter(({ method }) => method === 'set')).toEqual([]);
+  });
+
+  test('pauses when the owner allows it and a later check agrees, once for each problem', async () => {
+    const bad = { ...FINE, strand: 0.8 };
+    const paused = () => printer.commands.filter(({ method }) => method === 'set');
+    change({ pause: true });
+    answers = [bad, FINE, FINE, FINE];
+    await inspections.look();
+    expect(paused()).toEqual([]);
+
+    // The print head was in the way in the second look.
+    answers = [bad, { ...FINE, visible: 0.1 }, bad];
+    later(1);
+    await inspections.look();
+    expect(paused().map(({ params }) => params)).toEqual([{ pause: 1 }]);
+    expect(news).toEqual([expect.stringContaining('is paused')]);
+    const reason = 'a strand that sticks up, in two checks';
+    expect(server.core.guard.list()).toMatchObject([
+      { forAgents: false, paused: { by: 'slicer', reason } },
+    ]);
+    expect(server.core.audit.list().entries[0]).toMatchObject({
+      ...{ agent: 'slicer', action: 'guard-paused' },
+    });
+    // That gives agents nothing.
+    expect((await server.call('list_printers', {}))[0].emergencyPause.on).toBe(false);
+
+    // The owner looked at it and goes on.
+    const [{ file } = { file: '' }] = server.core.guard.list();
+    await asOwner(() => server.core.printers.control('Ender', 'resume', file));
+    layer(1);
+    later(2);
+    await server.core.guard.look();
+    expect(server.core.guard.list()).toEqual([]);
+    const pause = server.call('emergency_pause', { printer: 'Ender', reason: 'x' });
+    await expect(pause).rejects.toThrow('off for this print');
+    answers = [bad, bad];
+    await inspections.look();
+    expect(paused()).toHaveLength(2);
+  });
+
+  test('stops a print that the monitoring paused when nobody answers', async () => {
+    const bad = { ...FINE, blob: 0.9 };
+    change({ pause: true });
+    answers = [bad, bad];
+    await inspections.look();
+    later(11);
+    await server.core.guard.look();
+    expect(printer.commands.at(-1)).toMatchObject({ params: { stop: 1 } });
+    expect(news.at(-1)).toContain('is stopped');
+  });
+
+  test('says so when the printer is gone at the moment of the pause', async () => {
+    const bad = { ...FINE, blob: 0.9 };
+    change({ pause: true });
+    let checks = 0;
+    answers.shift = () => {
+      if (++checks === 2) printer.stop();
+      return bad;
+    };
+    await inspections.look();
+    expect(news).toEqual([expect.stringMatching(/^Look at .* now$/)]);
+    expect(server.core.guard.list()).toEqual([]);
+  });
+
+  test('looks again later when the print was not running at the moment of the pause', async () => {
+    const bad = { ...FINE, blob: 0.9 };
+    change({ pause: true });
+    let checks = 0;
+    answers.shift = () => {
+      if (++checks === 2) printer.status = { ...recorded, state: 5 };
+      return bad;
+    };
+    await inspections.look();
+    expect([news, server.core.guard.list()]).toEqual([[], []]);
+    layer(1);
+    later(1);
+    await inspections.look();
+    expect(news).toEqual([expect.stringContaining('is paused')]);
   });
 
   test('says so when nobody looks any more', async () => {
@@ -208,7 +287,7 @@ describe('the monitoring', () => {
   test('the key stays on the server', async () => {
     const shown = change({ cutPercent: 40 });
     expect(shown.monitoring).toEqual({
-      ...{ on: true, hasKey: true, cutPercent: 40 },
+      ...{ on: true, pause: false, hasKey: true, cutPercent: 40 },
       ...{ firstLayers: 3, firstMinutes: 1, laterMinutes: 5 },
     });
     expect(JSON.stringify(server.core.audit.list())).not.toContain(KEY);

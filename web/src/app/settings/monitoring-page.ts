@@ -38,7 +38,7 @@ const NUMBERS: { name: NumberName; label: string; min: number; max: number }[] =
         <p>
           slicer takes photos of a running print and asks a model by
           <a class="text-blue underline underline-offset-3" href="https://typesafe.ai" target="_blank" rel="noreferrer">TypeSafe</a>
-          whether something went wrong. It only tells you, it never pauses the print.
+          whether something went wrong, and tells you.
         </p>
         <p class="text-muted-foreground">
           Nobody knows yet how often it is right, so do not rely on it. The photos leave your home: TypeSafe
@@ -66,6 +66,16 @@ const NUMBERS: { name: NumberName; label: string; min: number; max: number }[] =
           <label class="flex min-h-11 items-center gap-3">
             <hlm-checkbox [checked]="on()" (checkedChange)="on.set($event)" />
             Check every print
+          </label>
+          <label class="flex min-h-11 items-center gap-3">
+            <hlm-checkbox [checked]="pause()" (checkedChange)="pause.set($event)" />
+            <span class="min-w-0 flex-1">
+              Pause the print when a second check confirms the problem
+              <span class="block text-sm text-muted-foreground">
+                After a find, slicer looks up to three more times with new photos. When you do not answer
+                within 10 minutes after the pause, it stops the print.
+              </span>
+            </span>
           </label>
           <fieldset class="grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] items-end gap-4">
             <legend class="mb-2 basis-full text-muted-foreground">{{ rhythm() }}</legend>
@@ -151,6 +161,8 @@ export class MonitoringPage {
   protected readonly monitoring = computed(() => this.slicer.settings()?.monitoring);
   private readonly saved = computed(() => this.monitoring()?.on ?? false);
   protected readonly on = linkedSignal(() => this.saved());
+  private readonly savedPause = computed(() => this.monitoring()?.pause ?? false);
+  protected readonly pause = linkedSignal(() => this.savedPause());
   /** What was typed but not saved yet. */
   private readonly typed = signal<Partial<Pick<Monitoring, NumberName>>>({});
   protected readonly rhythm = computed(() => {
@@ -180,7 +192,7 @@ export class MonitoringPage {
     const key = values('key').trim();
     const form = event.target as HTMLFormElement;
     const done = await this.change({
-      ...{ on: this.on(), ...(key && { key }) },
+      ...{ on: this.on(), pause: this.pause(), ...(key && { key }) },
       ...{ firstLayers: Number(values('firstLayers')), cutPercent: Number(values('cutPercent')) },
       firstMinutes: Number(values('firstMinutes')),
       laterMinutes: Number(values('laterMinutes')),

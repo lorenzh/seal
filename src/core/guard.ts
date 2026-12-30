@@ -19,16 +19,20 @@ const LONGEST_REASON = 200;
 export const SLICER: Agent = { id: 'slicer', name: 'slicer' };
 
 type Stored = typeof guardedPrints.$inferSelect;
+type Print = Pick<Stored, 'printer' | 'file'>;
 export type Guarded = {
   printer: string;
   file: string;
+  /** Whether agents may pause it. Otherwise it is here because the monitoring paused it. */
+  forAgents: boolean;
   /** Set once someone used it. */
   paused?: { at: string; by: string; reason: string; stopsAt: string };
 };
 
 /**
  * The emergency pause. The owner turns it on for one print. From then on an agent may pause exactly this
- * print without asking. It can do nothing else with it, and a later print needs a new yes.
+ * print without asking. It can do nothing else with it, and a later print needs a new yes. The print
+ * monitoring pauses through here too, when the owner allows that in the settings.
  */
 export class Guard {
   onNews: (news: PrintNews) => void = () => {};
@@ -42,8 +46,8 @@ export class Guard {
   ) {}
 
   list(): Guarded[] {
-    return this.stored().map(({ printer, file, pausedAt, pausedBy, reason }) => ({
-      ...{ printer, file },
+    return this.stored().map(({ printer, file, forAgents, pausedAt, pausedBy, reason }) => ({
+      ...{ printer, file, forAgents },
       ...(pausedAt && {
         paused: {
           ...{ at: pausedAt, by: pausedBy ?? '', reason: reason ?? '' },
@@ -66,12 +70,7 @@ export class Guard {
   /** For a print that has just started. */
   begin(printer: string, file: string): void {
     requireOwner();
-    const print = { printer, file, pausedAt: null, pausedBy: null, reason: null };
-    this.db
-      .insert(guardedPrints)
-      .values(print)
-      .onConflictDoUpdate({ target: guardedPrints.printer, set: print })
-      .run();
+    this.put({ printer, file, forAgents: true });
     this.audit.add('guard-on', `${fileTitle(file)} on ${printer}`);
   }
 
@@ -81,7 +80,8 @@ export class Guard {
     const print = this.find(printer);
     if (!print) return;
     this.forget(printer);
-    this.audit.add('guard-off', `${fileTitle(print.file)} on ${printer}`);
+    if (print.forAgents || print.pausedAt)
+      this.audit.add('guard-off', `${fileTitle(print.file)} on ${printer}`);
   }
 
   /** Pauses the print at once. Only while the owner allows it for this print. */
@@ -93,7 +93,7 @@ export class Guard {
     const { device } = await this.printers.get(printer);
     const status = await device.status();
     const print = this.find(printer);
-    if (!print || print.file !== status.file) {
+    if (!print?.forAgents || print.file !== status.file) {
       throw new RequestError(
         'Nothing was paused. The emergency pause is off for this print, and only the user can turn it on. Tell them at once what you see, and ask with control_printer',
       );
@@ -104,29 +104,48 @@ export class Guard {
       throw new RequestError('The print is paused already');
     }
 
+    await this.halt(print, agent, reason);
+    return {
+      ...{ printer, file: print.file, forAgents: true },
+      ...this.list().find((g) => g.printer === printer),
+    };
+  }
+
+  /**
+   * For the print monitoring, which the owner lets pause prints in the settings. The print does not need
+   * the emergency pause for that. Does nothing when it is not running any more.
+   */
+  async pauseByMonitoring(printer: string, file: string, reason: string): Promise<boolean> {
+    const { device } = await this.printers.get(printer);
+    const status = await device.status().catch((error) => {
+      this.tellNotPaused({ printer, file }, SLICER, reason, error);
+      throw error;
+    });
+    if (status.file !== file || status.state !== 'printing') return false;
+    const known = this.find(printer);
+    const forAgents = known?.file === file && known.forAgents;
+    await this.halt(this.put({ printer, file, forAgents }), SLICER, reason);
+    return true;
+  }
+
+  private async halt(print: Stored, by: Agent, reason: string): Promise<void> {
+    const { printer, file } = print;
     // Before the command: a printer that answers late still has to be stopped later.
-    const pausedAt = new Date().toISOString();
-    this.change(printer, { pausedAt, pausedBy: agent.name, reason });
-    const title = fileTitle(print.file);
+    this.change(printer, { pausedAt: new Date().toISOString(), pausedBy: by.name, reason });
+    const title = fileTitle(file);
     try {
-      await this.printers.halt(printer, 'pause', print.file);
+      await this.printers.halt(printer, 'pause', file);
     } catch (error) {
-      const problem = error instanceof PrinterError ? error.message : 'The pause failed';
-      this.tell(
-        print,
-        `Look at ${title} now`,
-        `${agent.name} sees: ${reason}. slicer could not pause it. ${problem}`,
-      );
+      this.tellNotPaused(print, by, reason, error);
       throw error;
     }
-    this.audit.add('guard-paused', `${title} on ${printer}: ${reason}`);
+    actAs(by, () => this.audit.add('guard-paused', `${title} on ${printer}: ${reason}`));
     const minutes = ANSWER_MS / 60_000;
     this.tell(
       print,
       `${title} is paused`,
-      `${agent.name} sees: ${reason}. slicer stops the print in ${minutes} minutes when you do not answer.`,
+      `${by.name} sees: ${reason}. slicer stops the print in ${minutes} minutes when you do not answer.`,
     );
-    return { printer, file: print.file, ...this.list().find((g) => g.printer === printer) };
   }
 
   /** Looks again and again, one look after the other. */
@@ -163,7 +182,9 @@ export class Guard {
     if (!print.pausedAt) return;
     const since = Date.now() - Date.parse(print.pausedAt);
     if (state === 'printing' && since > RESUMED_MS) {
-      this.change(print.printer, { pausedAt: null, pausedBy: null, reason: null });
+      // The owner resumed it. That does not let agents pause it.
+      if (print.forAgents) this.put(print);
+      else this.forget(print.printer);
     }
     if (state === 'paused' && since >= ANSWER_MS) await this.stop(print);
   }
@@ -187,12 +208,36 @@ export class Guard {
     this.tell(print, `${title} is stopped`, `Nobody answered. The reason was: ${print.reason}.`);
   }
 
-  private tell({ printer, file }: Stored, title: string, more: string): void {
+  private tellNotPaused(print: Print, by: Agent, reason: string, error: unknown): void {
+    const problem = error instanceof PrinterError ? error.message : 'The pause failed';
+    this.tell(
+      print,
+      `Look at ${fileTitle(print.file)} now`,
+      `${by.name} sees: ${reason}. slicer could not pause it. ${problem}`,
+    );
+  }
+
+  private tell({ printer, file }: Print, title: string, more: string): void {
     this.onNews({ printer, file, title, body: `${printer}. ${more}` });
   }
 
   private stored(): Stored[] {
     return this.db.select().from(guardedPrints).all();
+  }
+
+  /** Remembers a print that nobody paused yet. */
+  private put({
+    printer,
+    file,
+    forAgents,
+  }: Pick<Stored, 'printer' | 'file' | 'forAgents'>): Stored {
+    const print = { printer, file, forAgents, pausedAt: null, pausedBy: null, reason: null };
+    this.db
+      .insert(guardedPrints)
+      .values(print)
+      .onConflictDoUpdate({ target: guardedPrints.printer, set: print })
+      .run();
+    return print;
   }
 
   private find(printer: string): Stored | undefined {

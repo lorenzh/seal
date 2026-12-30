@@ -1,40 +1,38 @@
 // The texts of the page. Everything here has to be true for the version on `main`.
-export const headline = 'Print what your coding agent designs.';
+export const headline = 'Let your coding agent slice, print and calibrate.';
 export const lead =
-  'With Seal, Claude Code or Codex can slice a model and ask you to print it. You start the print on your phone. Seal runs on your own computer.';
+  'Seal connects Claude Code or Codex to your 3D printer. Your agent slices the model, asks you before it prints and helps you calibrate your filament from photos. Seal runs on your own computer.';
 
-// A real print from December 28, 2026. The request was German.
+// How a print goes. The time and the filament are from the laptop stand of December 28, 2026.
 export const run = {
-  prompt: 'Can you make the outside fuzzy? […] But only the side facing out.',
+  prompt: 'Print the laptop stand in white PLA.',
   steps: [
-    ['Claude', 'Sliced it again and checked that the cable openings stay smooth.'],
     [
-      'Seal',
-      'Asked me on my phone whether to print it. That takes 11 hours and 359 g of filament.',
+      'Your agent',
+      'Slices the stand with your profile for white PLA. The print takes 11 hours and 359 g of filament.',
     ],
-    ['Me', 'Started the print at 9:50 pm.'],
+    ['Seal', 'Shows you the part on your phone and asks if it may print.'],
+    ['You', 'Confirm it, and the printer starts.'],
   ],
-  source: 'The stand for my laptop, on December 28. I asked in German.',
 };
 
 export const examples = [
   {
+    label: 'Slice',
+    prompt: 'Slice this bracket with 40% infill. Pause at 12 mm so I can put a nut in.',
+    result:
+      'Your agent slices the bracket and tells you how long it takes and how much filament it needs. The printer stops at 12 mm and waits for you.',
+  },
+  {
+    label: 'Calibrate',
+    prompt: 'Calibrate my new PLA with me.',
+    result:
+      'You print three tests, for the temperature, pressure advance and flow. Your agent reads the values from your photos and saves them in the profile.',
+  },
+  {
     label: 'Add spools',
     prompt: 'Here are photos of my spools. Read the labels and add them.',
-    result:
-      'Claude read nine labels and added seven spools. It couldn’t see the color of the other two and asked me.',
-  },
-  {
-    label: 'Calibrate a filament',
-    prompt: 'This is a photo of the pressure advance test. Which value is right?',
-    result:
-      'The corner was sharpest between 16 and 20 mm. Claude saved 0.038, before that it was 0.048.',
-  },
-  {
-    label: 'Clean up',
-    prompt: 'Can you clean up my jobs a bit?',
-    result:
-      'Agents aren’t allowed to delete. I got a list of four jobs I’d never printed, with a reason for each.',
+    result: 'Claude read nine labels for me. It couldn’t see the color of two spools, so it asked.',
   },
 ];
 

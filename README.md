@@ -2,12 +2,14 @@
 
 # Seal
 
-**Print what your coding agent designs.** With Seal, Claude Code or Codex can slice a model and ask you to print it. You
-start the print on your phone. Seal runs on your own computer, and there's a [page about it](https://seal.losoft.dev).
+**Let your coding agent slice, print and calibrate.** Seal connects Claude Code or Codex to your 3D printer. Your agent
+slices the model, asks you before it prints and helps you calibrate your filament from photos. Seal runs on your own
+computer, and there's a [page about it](https://seal.losoft.dev).
 
 - Your agent uploads an STL, slices it and asks for the print. You confirm it.
 - In the browser you look at the layers first, on your computer or your phone.
-- Your agent keeps track of your spools and calibrates a filament with you, from photos of the test prints.
+- For a new filament, your agent slices the test prints, reads the values from your photos and saves them in the profile.
+- It keeps track of your spools too.
 - Every change of a profile is a Git commit with its reason.
 
 <p>

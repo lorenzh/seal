@@ -16,7 +16,7 @@ import {
 process.chdir(fileURLToPath(new URL('.', import.meta.url)));
 const repo = 'https://github.com/lorenzh/seal';
 const site = 'https://seal.losoft.dev/';
-const title = 'Seal: print what your coding agent designs';
+const title = 'Seal: let your coding agent slice, print and calibrate';
 
 // The page names the version of OrcaSlicer, so it has to follow the Dockerfile.
 const orca = /ORCA_VERSION=(\S+)/.exec(readFileSync('../Dockerfile', 'utf8'))?.[1];
@@ -84,21 +84,19 @@ ${family.join('\n')}
 <div class="p-actions"><a class="p-button is-main" href="#install">Install</a><a class="p-button" href="${repo}">Seal on GitHub</a></div></div>
 <div class="p-stage"><img class="p-animal" src="brand/seal.webp" alt="Seal, a harbor seal made of printed layers, with a coral bandana" width="664" height="820">
 <div class="p-card"><p class="p-bubble">${run.prompt}</p>
-<ul class="p-steps">${run.steps.map(([who, did]) => `<li><b>${who}</b><p>${did}</p></li>`).join('')}</ul>
-<p class="p-source">${run.source}</p></div></div>
+<ul class="p-steps">${run.steps.map(([who, did]) => `<li><b>${who}</b><p>${did}</p></li>`).join('')}</ul></div></div>
 </div></div>
 
 <section class="p-wrap section story"><h2>I was copying profiles by hand</h2>
 <p>Whenever I changed a slicer profile, I had to copy it to my other computers. Now all profiles are on one computer at home, and every change is a Git commit.</p>
-<p>Claude Code and Codex slice with the same profiles as I do. When Claude designs a part for me, I can print it without opening a slicer.</p></section>
+<p>Claude Code and Codex slice with these profiles. When Claude designs a part for me, I can print it without opening a slicer.</p></section>
 
-<section class="p-wrap section" id="examples"><h2>What I asked for</h2>
-<p class="intro">These are from my first two days with Seal. I’ve translated and shortened the prompts.</p>
+<section class="p-wrap section" id="examples"><h2>What you can ask for</h2>
 <div class="examples">${examples
   .map(
     ({ label, prompt, result }) =>
       `<article class="example"><h3>${label}</h3><blockquote>${prompt}</blockquote>${copyButton(`Copy the prompt: ${label}`)}
-<div class="came-back"><strong>What came back</strong><p>${result}</p></div></article>`,
+<div class="came-back"><strong>What happens</strong><p>${result}</p></div></article>`,
   )
   .join('\n')}</div></section>
 

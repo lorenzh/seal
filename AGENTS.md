@@ -79,7 +79,7 @@ Example: a new `duplicate_profile` tool gets its rule and test in `src/core/`, a
 - The emergency pause is the one exception. While the owner turned it on for a print, an agent may pause exactly
   that print, and Seal stops it when nobody answers. `src/core/guard.ts` decides. Never let it start, resume or
   move anything, and never turn it on by default. The checks of `src/core/inspections.ts` pause through it too, only
-  while the owner allows that in the settings and only when a second check with new photos agrees.
+  while the owner allows that for this print or in the settings, and only when a second check with new photos agrees.
 - The API key of the monitoring is a secret like that of a printer. It goes to TypeSafe and nowhere else.
 - The secret of a printer never leaves the server, except to that printer. No API answer, MCP tool, log or error
   contains it, and none that an agent reads contains an address: `reasonOf` in `src/printer/printer.ts` cuts it out. Say with which real printers a connection was tested, in `testedWith`, and nothing more.

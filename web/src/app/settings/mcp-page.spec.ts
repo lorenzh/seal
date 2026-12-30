@@ -16,14 +16,20 @@ const tools = (pause: boolean) => [
   { topic: 'Help', tools: [{ name: 'read_guide', about: 'Read a guide', on: true }] },
 ];
 
-async function open(component: typeof McpPage | typeof GuardChoice, pause: boolean) {
+async function open(
+  component: typeof McpPage | typeof GuardChoice,
+  pause: boolean,
+  checks = false,
+) {
   TestBed.configureTestingModule({
     providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
   });
   const fixture = TestBed.createComponent<McpPage | GuardChoice>(component);
   const http = TestBed.inject(HttpTestingController);
   TestBed.tick();
-  http.expectOne('/api/settings').flush({ tools: tools(pause) });
+  http
+    .expectOne('/api/settings')
+    .flush({ tools: tools(pause), monitoring: { on: checks, pauseFor: ['loose'] } });
   await new Promise((done) => setTimeout(done));
   fixture.detectChanges();
   const page = fixture.nativeElement as HTMLElement;
@@ -54,6 +60,10 @@ it('turns a whole topic on when one of its tools is off', async () => {
 
 it('says that the emergency pause does nothing without its tool', async () => {
   expect((await open(GuardChoice, false)).page.textContent).toContain('Does nothing now');
+  TestBed.resetTestingModule();
+  expect((await open(GuardChoice, false, true)).page.textContent).toContain(
+    'The print monitoring may pause',
+  );
   TestBed.resetTestingModule();
   expect((await open(GuardChoice, true)).page.textContent).toContain('Agents may pause');
 });

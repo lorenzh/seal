@@ -85,12 +85,12 @@ const CAUSES: { kind: ProblemKind; label: string }[] = [
             <span class="min-w-0 flex-1">
               Pause the print when a second check confirms the problem
               <span class="block text-sm text-muted-foreground">
-                After a find, Seal looks up to three more times with new photos. When you do not answer
+                For all prints. Without this, only a print with the emergency pause is paused. After a find, Seal looks up to three more times with new photos. When you do not answer
                 within 10 minutes after the pause, it stops the print.
               </span>
             </span>
           </label>
-          @if (pause()) {
+          @if (on()) {
             <fieldset class="grid grid-cols-[minmax(0,1fr)] pl-7">
               <legend class="mb-1 text-muted-foreground">Pause for these. You only hear about the others.</legend>
               @for (cause of causes; track cause.kind) {

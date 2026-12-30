@@ -31,8 +31,8 @@ export type Guarded = {
 
 /**
  * The emergency pause. The owner turns it on for one print. From then on an agent may pause exactly this
- * print without asking. It can do nothing else with it, and a later print needs a new yes. The print
- * monitoring pauses through here too, when the owner allows that in the settings.
+ * print without asking, and so may the print monitoring. They can do nothing else with it, and a later print
+ * needs a new yes. The owner can also let the monitoring pause every print, in the settings.
  */
 export class Guard {
   onNews: (news: PrintNews) => void = () => {};
@@ -55,6 +55,12 @@ export class Guard {
         },
       }),
     }));
+  }
+
+  /** Whether the owner turned the emergency pause on for this print. */
+  isOn(printer: string, file: string): boolean {
+    const print = this.find(printer);
+    return !!print?.forAgents && print.file === file;
   }
 
   /** `file` is the print that the owner sees. */
@@ -112,8 +118,8 @@ export class Guard {
   }
 
   /**
-   * For the print monitoring, which the owner lets pause prints in the settings. The print does not need
-   * the emergency pause for that. Does nothing when it is not running any more.
+   * For the print monitoring, which knows whether the owner lets it pause this print. Does nothing when the
+   * print is not running any more.
    */
   async pauseByMonitoring(printer: string, file: string, reason: string): Promise<boolean> {
     const { device } = await this.printers.get(printer);

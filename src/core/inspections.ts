@@ -67,8 +67,8 @@ type Followed = {
 
 /**
  * Looks at running prints with a model that understands pictures, and tells the owner when something
- * seems wrong. It pauses a print only when the owner allows that and two checks agree, and only through
- * `Guard`.
+ * seems wrong. It pauses a print only when the owner allows that, for all prints or for this one, and two checks
+ * agree, and only through `Guard`.
  */
 export class Inspections {
   onNews: (news: PrintNews) => void = () => {};
@@ -80,7 +80,7 @@ export class Inspections {
     private readonly dir: string,
     private readonly printers: Printers,
     private readonly settings: Settings,
-    private readonly guard: Pick<Guard, 'pauseByMonitoring'>,
+    private readonly guard: Pick<Guard, 'isOn' | 'pauseByMonitoring'>,
     private readonly judge: typeof askTypeSafe = askTypeSafe,
     private readonly timing = TIMING,
   ) {}
@@ -291,7 +291,7 @@ export class Inspections {
       return;
     }
     print.failures = 0;
-    const found = seen(first).filter(([name]) => !print.told.has(name));
+    const found = seen(first).filter(([name]) => !this.isDone(printer, print, name));
     // Something that only passes by, like a blurred cable, is gone in the next pictures. A real problem
     // can be hidden behind the print head, so one look without it does not settle the matter.
     for (let i = 0; i < SECOND_LOOKS && found.length; i++) {
@@ -305,6 +305,17 @@ export class Inspections {
     }
   }
 
+  /** Whether it may pause this print for this kind of problem. */
+  private mayPause(printer: string, file: string, kind: ProblemKind): boolean {
+    const { pause, pauseFor } = this.settings.get().monitoring;
+    return pauseFor.includes(kind) && (pause || this.guard.isOn(printer, file));
+  }
+
+  /** Whether the owner knows about it. When they allow the pause only after that, it still pauses once. */
+  private isDone(printer: string, print: Followed, kind: ProblemKind): boolean {
+    return print.told.has(this.mayPause(printer, print.file, kind) ? pausedFor(kind) : kind);
+  }
+
   /** Two checks agree. Pauses the print for the problems that the owner chose, and tells them in any case. */
   private async report(
     printer: string,
@@ -313,8 +324,7 @@ export class Inspections {
   ): Promise<void> {
     const words = problems.map(([, text]) => text).join(' and ');
     // Once for each kind and print: when the owner resumes it, they know about it.
-    const { pause, pauseFor } = this.settings.get().monitoring;
-    if (pause && problems.some(([name]) => pauseFor.includes(name))) {
+    if (problems.some(([name]) => this.mayPause(printer, print.file, name))) {
       try {
         const reason = `${words}, in two checks`;
         // It does not print right now. The next check looks again.
@@ -323,12 +333,12 @@ export class Inspections {
         // The owner knows already that the pause failed.
         if (!(error instanceof PrinterError)) throw error;
       }
-      for (const [name] of problems) print.told.add(name);
+      for (const [name] of problems) print.told.add(name).add(pausedFor(name));
       this.remember(printer, print);
       return;
     }
     for (const [name, text] of problems) {
-      const more = `It looks like ${text}. Seal did not pause it, so look at the camera`;
+      const more = `It looks like ${text}. Seal may not pause it for that, so look at the camera`;
       this.tell(printer, print, name, 'may have a problem', more);
     }
   }
@@ -429,6 +439,11 @@ function hasBegun({ nozzle, layer, totalLayers, progressPercent }: PrinterStatus
 function aboutLayer(layer: number, total?: number): string {
   if (!layer) return '';
   return total ? `It prints layer ${layer} of ${total}.` : `It prints layer ${layer}.`;
+}
+
+/** Remembers that it paused for this, next to the kinds that the owner heard about. */
+function pausedFor(kind: ProblemKind): string {
+  return `paused for ${kind}`;
 }
 
 /** The problems that it is sure to see. */

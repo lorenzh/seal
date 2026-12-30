@@ -233,6 +233,38 @@ describe('the monitoring', () => {
     expect(paused()).toHaveLength(2);
   });
 
+  test('pauses when the owner ticked the emergency pause for this print, and only this one', async () => {
+    const paused = () => printer.commands.filter(({ method }) => method === 'set');
+    const bad = { ...FINE, loose: 0.9 };
+    answers = [bad, bad];
+    await inspections.look();
+    expect(paused()).toEqual([]);
+    expect(news).toEqual([expect.stringContaining('may have a problem')]);
+
+    // They heard about it, and allow the pause now.
+    const file = entries()[0]?.file ?? '';
+    await asOwner(() => server.core.guard.turnOn('Ender', file));
+    // A single strand only sends a message, as chosen in the settings.
+    const strand = { ...FINE, strand: 0.9 };
+    answers = [strand, strand];
+    later(1);
+    await inspections.look();
+    expect(paused()).toEqual([]);
+    answers = [bad, bad];
+    later(1);
+    await inspections.look();
+    expect(paused().map(({ params }) => params)).toEqual([{ pause: 1 }]);
+    expect(server.core.guard.isOn('Ender', 'other.gcode')).toBe(false);
+
+    // Resumed. The same problem does not pause it again.
+    await asOwner(() => server.core.printers.control('Ender', 'resume', file));
+    layer(1);
+    answers = [bad, bad];
+    later(2);
+    await inspections.look();
+    expect(paused()).toHaveLength(2);
+  });
+
   test('pauses for parts that came loose, with the answers of a real failure', async () => {
     const paused = () => printer.commands.filter(({ method }) => method === 'set');
     change({ pause: true });

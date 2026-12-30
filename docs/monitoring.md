@@ -52,12 +52,12 @@ is the one of the check. For a loose part, for loose strands and to see the part
   sends a notification. It does that once for each kind of problem and print, also when
   the server started again in between. After three failed checks in a row it says that
   nobody looks.
-- **It pauses the print only when "Pause the print when a second check confirms the problem" is on.** Off at first. The
-  pause goes through `src/core/guard.ts`, so the owner has 10 minutes to answer, and then Seal stops the print. It
-  works for every checked print and does not let agents pause anything. The owner chooses which problems pause: at first a
+- **It pauses a print only when the owner ticked "Emergency pause" for it**, or for all prints when "Pause the print when a
+  second check confirms the problem" is on in the settings. Both are off at first. The pause goes through `src/core/guard.ts`, so the owner has 10 minutes to answer, and then Seal stops the print. It
+  does not let agents pause anything. The owner chooses which problems pause: at first a
   part that came off, many loose strands and a lump at the nozzle. A single strand only sends a notification, because it
   can be cut off later. When a part comes off after that, Seal still pauses. After a resume the same kind of problem does
-  not pause that print again.
+  not pause that print again. When the owner allows the pause only after they heard about a problem, it still pauses.
 - **How good is it?** On the page "Checks" the owner says what the photos show: nothing, something harmless, or
   something that needs fixing. Seal counts noticed problems and false alarms apart. An alarm about something harmless is
   a false one, and "Cannot tell" does not count.

@@ -1,6 +1,8 @@
 node_modules/
 dist/
 data/
+.orca/
+.orca.new/
 .env
 *.gcode
 *.3mf

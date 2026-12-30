@@ -5,7 +5,7 @@ import { Audit } from './core/audit.ts';
 import { RequestError } from './core/request-error.ts';
 import { openDatabase } from './db/database.ts';
 
-// Manages who may use the server, for whoever can run commands in its container.
+// Manages who may use the server, for whoever can run commands where it runs.
 const USAGE = `bun src/access-cli.ts key add <name>                create a key for an agent
 bun src/access-cli.ts key list                      list the agents
 bun src/access-cli.ts key remove <name>             refuse an agent from now on

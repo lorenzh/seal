@@ -27,7 +27,10 @@ import { BalancingSeal } from '../mascot/balancing-seal';
         } @else if (login.state() === 'closed') {
           <p>There is no user yet, but this server is in use. Choose the password on the server itself:</p>
           <p class="font-mono text-sm wrap-anywhere select-all">
-            docker compose exec seal bun src/access-cli.ts password
+            bun src/access-cli.ts password
+          </p>
+          <p class="text-sm text-muted-foreground">
+            With Docker, put <span class="font-mono">docker compose exec seal</span> in front of it.
           </p>
         } @else {
           <form class="grid grid-cols-[minmax(0,1fr)] gap-4" (submit)="submit($event)">

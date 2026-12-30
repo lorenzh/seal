@@ -7,10 +7,10 @@ services:
     environment:
       # The address other computers use, for example http://192.0.2.10:8765. Several are separated by
       # commas, the main one first: https://seal.example.org,http://192.0.2.10:8765
-      SEAL_URL: ${SEAL_URL:-http://localhost:8765}
+      SEAL_URL: ${SEAL_URL:-http://localhost:${SEAL_PORT:-8765}}
     ports:
       # Only this computer by default. SEAL_BIND=0.0.0.0 opens it to the home network.
-      - "${SEAL_BIND:-127.0.0.1}:8765:8765"
+      - "${SEAL_BIND:-127.0.0.1}:${SEAL_PORT:-8765}:8765"
     volumes:
       - ./data:/data
     cap_drop: [ALL]

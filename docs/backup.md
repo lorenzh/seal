@@ -15,6 +15,9 @@ A backup in another place, like a private Git repository, should hold no secrets
 The login, agents, devices, the activity, jobs with their G-code, checks and all photos stay out of it too.
 `src/db/backup.ts` decides.
 
+[Without Docker](without-docker.md) the commands here are `bun src/backup-cli.ts export` and the like. Start and stop the
+server the way you do it there.
+
 ## Restore
 
 Use the version of Seal that wrote the backup, or a newer one. Start with an empty `data/`, in the folder of

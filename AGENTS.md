@@ -1,6 +1,6 @@
 # Agent Instructions
 
-Seal runs OrcaSlicer in a container and offers slicing and shared profiles over MCP and in a
+Seal runs OrcaSlicer in a container, or directly on Linux, and offers slicing and shared profiles over MCP and in a
 web interface.
 Read [docs/plan.md](docs/plan.md) before the first change: it holds the design, milestones and risks.
 
@@ -30,6 +30,8 @@ called, [docs/printing.md](docs/printing.md) before changing how the printer is 
 | `bun run db:auth` | Write `src/db/auth-schema.ts` again after a Better Auth upgrade or option. Then run `db:generate` |
 | `bun run dev` | The server with real slicing, a simulated printer and throwaway data on port 8790 |
 | `bun run build` | Build the `seal` image |
+| `bun run setup <AppImage>` | Prepare `.orca/` and the web interface to run without Docker |
+| `bun start` | Run the server without Docker |
 | `docker compose up -d --build` | Run the server on port 8765 |
 
 Run `bun run test:orca` after every change to `src/orca/`, `src/core/`, `scripts/` or the `Dockerfile`.

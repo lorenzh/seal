@@ -50,6 +50,8 @@ export async function openCore(
   open: (access: Access) => Printer = openPrinter,
   judge?: ConstructorParameters<typeof Inspections>[5],
 ): Promise<Core> {
+  const versionFile = Bun.file(join(orcaHome, 'version'));
+  const orcaVersion = (await versionFile.exists()) ? (await versionFile.text()).trim() : 'unknown';
   const system = await SystemProfiles.load(join(orcaHome, 'system-profiles.json'));
   const db = await openDatabase(dataDir);
   const audit = new Audit(db);
@@ -119,7 +121,7 @@ export async function openCore(
     guard,
     inspections,
     settings,
-    diagnostics: new Diagnostics(db, dataDir, Bun.env.ORCA_VERSION ?? 'unknown'),
+    diagnostics: new Diagnostics(db, dataDir, orcaVersion),
     calibrations,
     cleanup,
   };

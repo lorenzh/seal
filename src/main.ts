@@ -3,13 +3,28 @@ import { openLogin } from './auth/open.ts';
 import { openCore } from './core/core.ts';
 import { createFetchHandler } from './http.ts';
 
-const PORT = 8765;
-const { ORCA_HOME, SEAL_DATA = 'data', SEAL_URL = '' } = Bun.env;
+const {
+  // Where `bun run setup` puts it. The image brings its own.
+  ORCA_HOME = join(import.meta.dir, '../.orca'),
+  SEAL_DATA = 'data',
+  SEAL_URL = '',
+  // Only this computer, until the owner opens it to others.
+  SEAL_BIND = '127.0.0.1',
+  SEAL_PORT = '8765',
+} = Bun.env;
+const PORT = Number(SEAL_PORT);
 const WEB_DIR = join(import.meta.dir, '../web/dist/web/browser');
 const [url = `http://localhost:${PORT}`, ...otherUrls] = SEAL_URL.split(',')
   .map((address) => address.trim())
   .filter(Boolean);
-if (!ORCA_HOME) throw new Error('ORCA_HOME is not set. Run this in the container');
+if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65_535) {
+  console.error(`SEAL_PORT is "${SEAL_PORT}", which is no port`);
+  process.exit(1);
+}
+if (!(await Bun.file(join(ORCA_HOME, 'system-profiles.json')).exists())) {
+  console.error('OrcaSlicer is not set up yet. Run: bun run setup <OrcaSlicer.AppImage>');
+  process.exit(1);
+}
 
 const core = await openCore(ORCA_HOME, SEAL_DATA);
 const login = await openLogin(core, SEAL_DATA);
@@ -19,6 +34,7 @@ core.inspections.start();
 core.cleanup.start();
 const server = Bun.serve({
   port: PORT,
+  hostname: SEAL_BIND,
   fetch: createFetchHandler(login, [url, ...otherUrls], WEB_DIR),
   maxRequestBodySize: 512 * 1024 * 1024,
   // Longer than get_job waits for a running job.

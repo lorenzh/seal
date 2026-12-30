@@ -1,6 +1,6 @@
 # Seal
 
-One OrcaSlicer for every computer at home. The server runs in a single container, keeps all
+One OrcaSlicer for every computer at home. The server runs in a container or directly on Linux, and keeps all
 printer, process and filament profiles in one place. Coding agents use it over MCP, people in the browser.
 
 **Status:** milestone 5 of [the plan](docs/plan.md). Upload an STL, slice it, look at its layers, manage
@@ -12,22 +12,38 @@ profiles and spools, calibrate a filament, and print, over MCP or in the web int
 
 ## Run it
 
+Seal brings no OrcaSlicer along. With Docker, your computer downloads it while it builds the image. Without Docker you
+download it yourself. There is no finished image.
+
+**With Docker:**
+
 ```bash
 mkdir -p data
 docker compose up -d --build
 ```
 
-This listens on this computer only. To open it to the home network, create a `.env` file with the
-address of this computer and start it again:
+**Without Docker,** on Linux with an x86-64 processor. You need [Bun](https://bun.sh), Git and the AppImage of
+[OrcaSlicer 2.5.5](https://github.com/OrcaSlicer/OrcaSlicer/releases/tag/v2.5.5):
+
+```bash
+bun run setup ~/Downloads/OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.5.5.AppImage
+bun start
+```
+
+The setup leaves an OrcaSlicer that you already use alone. See [without Docker](docs/without-docker.md) for missing
+libraries, updates and starting it with the computer.
+
+Both listen on <http://localhost:8765> and on this computer only. To open it to the home network, create a `.env` file
+with the address of this computer and start it again:
 
 ```bash
 SEAL_BIND=0.0.0.0
 SEAL_URL=http://192.0.2.10:8765
 ```
 
-Then open the address and choose a password. This works once, for the first visitor. As soon as there is a
+`SEAL_PORT` chooses another port. Then open the address and choose a password. This works once, for the first visitor. As soon as there is a
 user, a printer or a profile of your own, nobody can register any more. On such a server choose the password
-with this command:
+with this command. Without Docker, leave out `docker compose exec seal` here and in all other commands:
 
 ```bash
 docker compose exec seal bun src/access-cli.ts password

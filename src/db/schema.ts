@@ -171,8 +171,11 @@ export const inspections = sqliteTable('inspections', {
   problem: text(),
   /** Whether the owner got a notification. */
   reported: integer({ mode: 'boolean' }).notNull(),
-  /** Whether the owner sees a problem on the photos. Null until they say it. */
-  trouble: text({ enum: ['yes', 'no', 'unclear'] }),
+  /**
+   * What the owner sees on the photos: something to fix, something harmless like a fine string, nothing,
+   * or they cannot tell. Null until they say it.
+   */
+  trouble: text({ enum: ['yes', 'harmless', 'no', 'unclear'] }),
 });
 
 /** What the owner chose for the whole server. The API key in it is only for its service. */

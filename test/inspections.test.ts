@@ -329,7 +329,10 @@ describe('the monitoring', () => {
 
   test('counts missed problems and false alarms apart, from what the owner sees', async () => {
     const bad = { ...FINE, blob: 0.9 };
-    const rate = async (answer: typeof FINE | Error, trouble: 'yes' | 'no' | 'unclear') => {
+    const rate = async (
+      answer: typeof FINE | Error,
+      trouble: 'yes' | 'harmless' | 'no' | 'unclear',
+    ) => {
       answers = [answer];
       const { id } = await asOwner(() => inspections.lookNow('Ender'));
       expect(asOwner(() => inspections.rate(id, trouble)).trouble).toBe(trouble);
@@ -339,11 +342,12 @@ describe('the monitoring', () => {
     await rate(bad, 'no');
     await rate(FINE, 'no');
     await rate(FINE, 'no');
+    await rate({ ...FINE, strand: 0.9 }, 'harmless');
     await rate(FINE, 'unclear');
     // Without an answer there is nothing to count.
     await rate(new VisionError('overloaded'), 'yes');
     const { score } = asOwner(() => inspections.list({ limit: 1 }));
-    expect(score).toEqual({ problems: 2, noticed: 1, fine: 3, falseAlarms: 1 });
+    expect(score).toEqual({ problems: 2, noticed: 1, fine: 4, falseAlarms: 2 });
   });
 
   test('asks again about the same photos without changing the check', async () => {
@@ -411,6 +415,12 @@ describe('TypeSafe', () => {
     expect(names).toHaveLength(6);
     expect(names.sort()).toEqual(Object.keys(assets).sort());
     expect(Object.keys(questions)).toEqual(Object.keys(QUESTIONS));
+    // Only a strand that matters is a yes. The other questions say enough on their own.
+    expect(questions.strand.criteria).toEqual({
+      true: expect.stringContaining('clearly higher'),
+      false: expect.stringContaining('fine strings'),
+    });
+    expect(questions.loose).not.toHaveProperty('criteria');
   });
 
   test('explains a failure without the key', async () => {

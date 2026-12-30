@@ -298,8 +298,8 @@ export type Check = {
   problem: string | null;
   /** Whether the owner got a notification. */
   reported: boolean;
-  /** Whether the owner sees a problem on the photos. */
-  trouble: 'yes' | 'no' | 'unclear' | null;
+  /** What the owner sees on the photos. `yes` needs fixing, `harmless` can stay. */
+  trouble: 'yes' | 'harmless' | 'no' | 'unclear' | null;
 };
 /** All checks of one job, in short. `file` is empty for checks without a print. */
 export type CheckedPrint = {

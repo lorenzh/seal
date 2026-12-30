@@ -61,9 +61,9 @@ const REFRESH_MS = 15_000;
           {{ sure() }} % or more counts as a yes. Every photo is also sent as two enlarged halves.
         </p>
         <p class="mt-3 max-w-prose text-muted-foreground">
-          Help to find out how good it is: look at the photos and say whether there is a problem. Say Yes when you
+          Help to find out how good it is: look at the photos and say what you see. "Needs fixing" means that you
           would go to the printer now, because a part is loose, plastic sticks up or a lump hangs at the nozzle.
-          Flat marks on the plate are fine.
+          Fine strings between the parts and flat marks on the plate are harmless.
         </p>
         <ul class="mt-2 divide-y">
           @for (check of checks(); track check.id) {
@@ -90,12 +90,13 @@ const REFRESH_MS = 15_000;
               }
               @if (check.answers.length) {
                 <ng-container [ngTemplateOutlet]="bars" [ngTemplateOutletContext]="{ $implicit: check.answers }" />
-                <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Is there a problem on the photos?">
-                  <span class="mr-1 text-muted-foreground">Is there a problem?</span>
+                <div class="flex flex-wrap items-center gap-2" role="group" aria-label="What do you see on the photos?">
+                  <span class="basis-full text-muted-foreground">What do you see?</span>
                   @for (option of options; track option.name) {
                     <button
                       hlmBtn
-                      [variant]="check.trouble === option.trouble ? 'secondary' : 'ghost'"
+                      class="px-3"
+                      [variant]="check.trouble === option.trouble ? 'secondary' : 'outline'"
                       [attr.aria-pressed]="check.trouble === option.trouble"
                       (click)="rate(check.id, check.trouble === option.trouble ? null : option.trouble)"
                     >
@@ -153,8 +154,9 @@ export class ChecksPage {
 
   protected readonly slicer = inject(Slicer);
   protected readonly options = [
-    { name: 'Yes', trouble: 'yes' },
-    { name: 'No', trouble: 'no' },
+    { name: 'Nothing', trouble: 'no' },
+    { name: 'Harmless', trouble: 'harmless' },
+    { name: 'Needs fixing', trouble: 'yes' },
     { name: 'Cannot tell', trouble: 'unclear' },
   ] as const;
   /** Everything that was loaded so far, the newest first. */

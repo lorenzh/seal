@@ -427,9 +427,10 @@ function seen({ answers }: Pick<Inspection, 'answers'>): [ProblemKind, string][]
  * a single number would look good even when every problem was missed.
  */
 function scoreOf(entries: Pick<Inspection, 'answers' | 'trouble'>[]) {
-  const rated = (trouble: Inspection['trouble']) =>
-    entries.filter((entry) => entry.answers && entry.trouble === trouble);
-  const [problems, fine] = [rated('yes'), rated('no')];
+  const rated = (...troubles: Inspection['trouble'][]) =>
+    entries.filter((entry) => entry.answers && troubles.includes(entry.trouble));
+  // An alarm about something harmless is a false one too.
+  const [problems, fine] = [rated('yes'), rated('no', 'harmless')];
   const noticed = (some: typeof entries) => some.filter((entry) => seen(entry).length).length;
   return {
     ...{ problems: problems.length, noticed: noticed(problems) },

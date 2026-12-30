@@ -5,13 +5,13 @@ import type { Db } from '../db/database.ts';
 import { inspections } from '../db/schema.ts';
 import { PrinterError, type PrinterStatus } from '../printer/printer.ts';
 import { preparePhoto } from '../vision/photo.ts';
-import { judge as askTypeSafe, QUESTIONS, type Question, VisionError } from '../vision/typesafe.ts';
+import { judge as askTypeSafe, QUESTIONS, VisionError } from '../vision/typesafe.ts';
 import { currentActor, requireOwner } from './actor.ts';
 import type { Guard } from './guard.ts';
 import type { PrintNews } from './print-watch.ts';
 import { fileTitle, type Printers } from './printers.ts';
 import { RequestError } from './request-error.ts';
-import type { Monitoring, Settings } from './settings.ts';
+import type { Monitoring, ProblemKind, Settings } from './settings.ts';
 
 /** From here on it counts as a yes. What lies below stays visible to the owner. */
 const SURE = 0.7;
@@ -23,7 +23,7 @@ const KEPT = 3000;
 /** After this many failures in a row the owner hears that nobody looks. */
 const MOST_FAILURES = 3;
 
-const PROBLEMS: [Question, string][] = [
+const PROBLEMS: [ProblemKind, string][] = [
   ['loose', 'a part came off the plate'],
   ['tangle', 'loose filament strands'],
   ['strand', 'a strand that sticks up'],
@@ -272,15 +272,16 @@ export class Inspections {
     }
   }
 
-  /** Two checks agree. Pauses the print when the owner allows it, and tells them in any case. */
+  /** Two checks agree. Pauses the print for the problems that the owner chose, and tells them in any case. */
   private async report(
     printer: string,
     print: Followed,
-    problems: [Question, string][],
+    problems: [ProblemKind, string][],
   ): Promise<void> {
     const words = problems.map(([, text]) => text).join(' and ');
     // Once for each kind and print: when the owner resumes it, they know about it.
-    if (this.settings.get().monitoring.pause) {
+    const { pause, pauseFor } = this.settings.get().monitoring;
+    if (pause && problems.some(([name]) => pauseFor.includes(name))) {
       try {
         const reason = `${words}, in two checks`;
         // It does not print right now. The next check looks again.
@@ -392,7 +393,7 @@ function aboutLayer(layer: number, total?: number): string {
 }
 
 /** The problems that it is sure to see. */
-function seen({ answers }: Pick<Inspection, 'answers'>): [Question, string][] {
+function seen({ answers }: Pick<Inspection, 'answers'>): [ProblemKind, string][] {
   return PROBLEMS.filter(([name]) => (answers?.[name] ?? 0) >= SURE);
 }
 

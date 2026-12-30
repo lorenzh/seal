@@ -13,7 +13,7 @@ import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { errorText, Slicer } from '../api/slicer';
-import type { Monitoring } from '../api/types';
+import type { Monitoring, ProblemKind } from '../api/types';
 import { valuesOf } from './question-form';
 import { SettingsPane } from './settings-pane';
 
@@ -23,6 +23,14 @@ const NUMBERS: { name: NumberName; label: string; min: number; max: number }[] =
   { name: 'firstLayers', label: 'Up to layer', min: 0, max: 100 },
   { name: 'firstMinutes', label: 'Check every … minutes', min: 1, max: 120 },
   { name: 'laterMinutes', label: 'After that every … minutes', min: 1, max: 120 },
+];
+
+/** What can pause a print, in the order of the server. */
+const CAUSES: { kind: ProblemKind; label: string }[] = [
+  { kind: 'loose', label: 'A part came off the plate' },
+  { kind: 'tangle', label: 'Many loose strands' },
+  { kind: 'strand', label: 'A single strand sticks up' },
+  { kind: 'blob', label: 'A lump at the nozzle' },
 ];
 
 /** Whether and how often slicer lets a model look at the prints. */
@@ -77,6 +85,17 @@ const NUMBERS: { name: NumberName; label: string; min: number; max: number }[] =
               </span>
             </span>
           </label>
+          @if (pause()) {
+            <fieldset class="grid grid-cols-[minmax(0,1fr)] pl-7">
+              <legend class="mb-1 text-muted-foreground">Pause for these. You only hear about the others.</legend>
+              @for (cause of causes; track cause.kind) {
+                <label class="flex min-h-11 items-center gap-3">
+                  <hlm-checkbox [checked]="pauseFor().includes(cause.kind)" (checkedChange)="choose(cause.kind, $event)" />
+                  <span class="min-w-0 flex-1">{{ cause.label }}</span>
+                </label>
+              }
+            </fieldset>
+          }
           <fieldset class="grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] items-end gap-4">
             <legend class="mb-2 basis-full text-muted-foreground">{{ rhythm() }}</legend>
             @for (field of numbers; track field.name) {
@@ -158,11 +177,17 @@ export class MonitoringPage {
   private readonly slicer = inject(Slicer);
   private readonly router = inject(Router);
   protected readonly numbers = NUMBERS;
+  protected readonly causes = CAUSES;
   protected readonly monitoring = computed(() => this.slicer.settings()?.monitoring);
   private readonly saved = computed(() => this.monitoring()?.on ?? false);
   protected readonly on = linkedSignal(() => this.saved());
   private readonly savedPause = computed(() => this.monitoring()?.pause ?? false);
   protected readonly pause = linkedSignal(() => this.savedPause());
+  /** As text, so that a refresh with the same choice keeps what is not saved yet. */
+  private readonly savedCauses = computed(() => this.monitoring()?.pauseFor.join() ?? '');
+  protected readonly pauseFor = linkedSignal(() =>
+    CAUSES.map(({ kind }) => kind).filter((kind) => this.savedCauses().split(',').includes(kind)),
+  );
   /** What was typed but not saved yet. */
   private readonly typed = signal<Partial<Pick<Monitoring, NumberName>>>({});
   protected readonly rhythm = computed(() => {
@@ -180,6 +205,12 @@ export class MonitoringPage {
   protected readonly looking = signal('');
   protected readonly failure = signal('');
 
+  protected choose(kind: ProblemKind, on: boolean): void {
+    this.pauseFor.update((kinds) =>
+      on ? [...kinds.filter((other) => other !== kind), kind] : kinds.filter((k) => k !== kind),
+    );
+  }
+
   protected type(name: NumberName, event: Event): void {
     const { valueAsNumber } = event.target as HTMLInputElement;
     if (Number.isFinite(valueAsNumber)) {
@@ -193,6 +224,7 @@ export class MonitoringPage {
     const form = event.target as HTMLFormElement;
     const done = await this.change({
       ...{ on: this.on(), pause: this.pause(), ...(key && { key }) },
+      pauseFor: this.pauseFor(),
       ...{ firstLayers: Number(values('firstLayers')), cutPercent: Number(values('cutPercent')) },
       firstMinutes: Number(values('firstMinutes')),
       laterMinutes: Number(values('laterMinutes')),

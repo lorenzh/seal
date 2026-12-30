@@ -46,7 +46,9 @@ strands, does a single strand stick up, is there a lump at the nozzle, and can t
   nobody looks.
 - **It pauses the print only when "Pause the print when a second check confirms the problem" is on.** Off at first. The
   pause goes through `src/core/guard.ts`, so the owner has 10 minutes to answer, and then slicer stops the print. It
-  works for every checked print and does not let agents pause anything. After a resume the same kind of problem does
+  works for every checked print and does not let agents pause anything. The owner chooses which problems pause: at first a
+  part that came off, many loose strands and a lump at the nozzle. A single strand only sends a notification, because it
+  can be cut off later. When a part comes off after that, slicer still pauses. After a resume the same kind of problem does
   not pause that print again.
 - **How good is it?** On the page "Checks" the owner says whether the photos show a problem, and slicer
   counts noticed problems and false alarms apart. "Cannot tell" does not count. 

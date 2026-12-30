@@ -13,6 +13,7 @@ import { Login, type Proof } from './login';
 import type {
   AskedControls,
   AskedPrints,
+  BuiltInCamera,
   Calibration,
   CalibrationRequest,
   CameraInput,
@@ -214,9 +215,17 @@ export class Seal {
     return this.change(this.http.delete(`/api/cameras/${id}`));
   }
 
-  /** Takes a photo with a camera. Without an address it is the saved one of the camera `id`. */
-  async testCamera(url: string, id?: string): Promise<Blob> {
-    const content = { ...(url && { url }), ...(id !== undefined && { id }) };
+  /** Which part of the pictures of the camera in a printer the monitoring sends, and the live view shows. */
+  changeBuiltInCamera(
+    printer: string,
+    details: Partial<Pick<BuiltInCamera, 'area' | 'areaLive'>>,
+  ): Promise<unknown> {
+    const path = `/api/printers/${encodeURIComponent(printer)}/built-in-camera`;
+    return this.change(this.http.patch(path, details));
+  }
+
+  /** Takes a photo from an address, with the saved camera `id`, or with the one in a printer. */
+  async testCamera(content: { url?: string; id?: string; printer?: string }): Promise<Blob> {
     const options = { responseType: 'blob' as const };
     try {
       return await firstValueFrom(this.http.post('/api/cameras/test', content, options));

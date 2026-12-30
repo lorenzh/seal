@@ -20,7 +20,7 @@ Seal can send photos of the print to a model by [TypeSafe](https://typesafe.ai).
 The photos leave your home, without your name and without the name of the print.
 
 1. Open Settings, then "Print monitoring", and enter the API key.
-2. Set how much to cut off at the top of each photo. The camera may see your room there.
+2. Open Settings, then Cameras, and [choose the area](cameras.md#choose-what-the-monitoring-sees) of the picture that Seal may send. The camera may see your room.
 3. Choose "Check" with the name of your printer to try it once.
 4. Turn on "Check every print".
 5. Choose how often Seal looks. The first layers can get their own rhythm, because parts often come loose there.

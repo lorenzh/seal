@@ -2,6 +2,7 @@ import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { z } from 'zod';
 import { RequestError } from '../core/request-error.ts';
 import type { StoredSettings } from '../core/settings.ts';
+import { areaBelow } from '../vision/area.ts';
 import type { Db } from './database.ts';
 import {
   calibrations,
@@ -21,11 +22,32 @@ import {
 const TABLES = { folders, files, spools, spoolPrints, calibrations, cameras, printers, settings };
 type Name = keyof typeof TABLES;
 
+type Row = Record<string, unknown>;
+
+/** Brings what an older Seal wrote into the shape of today. What is odd stays, and is refused after that. */
+function upgrade(content: unknown): unknown {
+  // From before there were cameras.
+  const tables: Record<string, Row[]> = { cameras: [], ...(content as object) };
+  if (!Object.values(tables).every(Array.isArray)) return tables;
+  // From when the monitoring only cut off the top: for each camera, and for all printers at once.
+  const areaOf = (row: Row, cut = row?.cutPercent) =>
+    typeof cut === 'number' && !row.area ? { ...row, area: areaBelow(cut) } : row;
+  const monitoring = tables.settings?.find((row) => row?.name === 'monitoring');
+  const { cutPercent, ...value } = (monitoring?.value ?? {}) as Row;
+  return {
+    ...tables,
+    cameras: (tables.cameras ?? []).map((row) => areaOf(row)),
+    ...(tables.printers && { printers: tables.printers.map((row) => areaOf(row, cutPercent)) }),
+    ...(tables.settings && {
+      settings: tables.settings.map((row) => (row === monitoring ? { ...row, value } : row)),
+    }),
+  };
+}
+
 const backup = z.strictObject({
   version: z.literal(1),
   tables: z.preprocess(
-    // A backup from before there were cameras.
-    (tables) => ({ cameras: [], ...(tables as object) }),
+    upgrade,
     z.record(
       z.enum(Object.keys(TABLES) as [Name, ...Name[]]),
       z.array(z.record(z.string(), z.unknown())),

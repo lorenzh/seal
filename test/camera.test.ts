@@ -6,8 +6,9 @@ import { join } from 'node:path';
 import { drizzle } from 'drizzle-orm/bun-sqlite';
 import { migrate } from 'drizzle-orm/bun-sqlite/migrator';
 import { openDatabase } from '../src/db/database.ts';
-import { inspections, printers } from '../src/db/schema.ts';
+import { cameras, inspections, printers, settings } from '../src/db/schema.ts';
 import { takePhoto } from '../src/printer/camera.ts';
+import { type Area, areaBelow } from '../src/vision/area.ts';
 import { preparePhoto } from '../src/vision/photo.ts';
 import { Browser } from './browser.ts';
 import { connect, URL_BASE } from './client.ts';
@@ -28,6 +29,7 @@ const PRUSA = {
   ...{ name: 'Prusa', connection: 'prusalink', host: '192.0.2.5', profile: 'MK4S' },
   ...{ plate: 'Cool Plate', secret: PASSWORD },
 };
+const LEFT = { x: 0, y: 25, width: 50, height: 60 };
 const BUILT_IN = 'From the printer';
 const FINE = { loose: 0.1, tangle: 0.1, strand: 0.1, blob: 0.1, visible: 0.9 };
 
@@ -68,8 +70,8 @@ afterEach(async () => {
 });
 
 const add = (printer: object) => owner.json('POST', '/api/printers', printer);
-const addCamera = async (name: string, { url }: FakeCamera, cutPercent?: number): Promise<string> =>
-  (await owner.json('POST', '/api/cameras', { name, url, cutPercent })).body.id;
+const addCamera = async (name: string, { url }: FakeCamera, area?: Area): Promise<string> =>
+  (await owner.json('POST', '/api/cameras', { name, url, area })).body.id;
 const choose = async (printer: string, ...cameras: string[]) => {
   const { status } = await owner.json('PUT', `/api/printers/${printer}/cameras`, { cameras });
   expect(status).toBe(200);
@@ -238,9 +240,22 @@ test('refuses a choice that cannot be, and a name that is taken', async () => {
   }
   expect((await owner.json('PATCH', `/api/cameras/${b}`, { name: 'A' })).status).toBe(400);
   expect((await owner.json('PATCH', `/api/cameras/${b}`, { name: 'b' })).status).toBe(200);
-  for (const cutPercent of [-1, 61, 2.5]) {
-    const { status } = await owner.json('PATCH', `/api/cameras/${b}`, { cutPercent });
-    expect(status).toBe(400);
+  const whole = { x: 0, y: 0, width: 100, height: 100 };
+  for (const wrong of [
+    { x: -1 },
+    { x: 1 },
+    { y: 1 },
+    { width: 19 },
+    { height: 19 },
+    { width: 20.5 },
+  ]) {
+    const area = { ...whole, ...wrong };
+    for (const [method, path, content] of [
+      ['PATCH', `/api/cameras/${b}`, { area }],
+      ['PATCH', '/api/printers/Ender/built-in-camera', { area }],
+    ] as const) {
+      expect([wrong, (await owner.json(method, path, content)).status]).toEqual([wrong, 400]);
+    }
   }
 });
 
@@ -249,9 +264,9 @@ test('nobody gets the address back, and only the owner sets, tests or assigns a 
   const url = camera.url.replace('//', '//me:my-password@');
   const { body: added } = await owner.json('POST', '/api/cameras', { name: 'Top', url });
   const { host } = new URL(camera.url);
-  expect(added).toMatchObject({ name: 'Top', cutPercent: 30, place: host, printers: [] });
+  expect(added).toMatchObject({ name: 'Top', area: areaBelow(30), place: host, printers: [] });
   await choose('Prusa', added.id);
-  await owner.json('PATCH', `/api/cameras/${added.id}`, { cutPercent: 10 });
+  await owner.json('PATCH', `/api/cameras/${added.id}`, { area: areaBelow(10) });
   camera.mode = 'page';
   const seen = [
     ...[added, (await owner.json('GET', '/api/printers/Prusa')).body],
@@ -275,11 +290,14 @@ test('nobody gets the address back, and only the owner sets, tests or assigns a 
   for (const [method, path, content] of [
     ['GET', '/cameras', undefined],
     ['POST', '/cameras', { name: 'Mine', url: camera.url }],
-    ['PATCH', `/cameras/${added.id}`, { cutPercent: 0 }],
+    ['PATCH', `/cameras/${added.id}`, { area: areaBelow(0) }],
     ['DELETE', `/cameras/${added.id}`, undefined],
     ['POST', '/cameras/test', { url: camera.url }],
     ['POST', '/cameras/test', { id: added.id }],
     ['PUT', '/printers/Prusa/cameras', { cameras: [] }],
+    ['GET', '/cameras/built-in', undefined],
+    ['POST', '/cameras/test', { printer: 'Prusa' }],
+    ['PATCH', '/printers/Prusa/built-in-camera', { areaLive: true }],
   ] as const) {
     expect([path, (await server.api(method, path, content)).status]).toEqual([path, 403]);
   }
@@ -332,7 +350,8 @@ describe('the monitoring', () => {
     ender.photo = grayPhoto(150);
     const heat = { nozzleTemp: '220', targetNozzleTemp: 220 };
     ender.status = { ...recorded, ...heat, layer: 1, TotalLayer: 15 };
-    const monitoring = { on: true, key: 'key', cutPercent: 20, photos: 3 };
+    await owner.json('PATCH', '/api/printers/Ender/built-in-camera', { area: areaBelow(20) });
+    const monitoring = { on: true, key: 'key', photos: 3 };
     await owner.json('PATCH', '/api/settings', { monitoring });
   });
   afterEach(() => {
@@ -342,11 +361,11 @@ describe('the monitoring', () => {
   const later = () => setSystemTime(new Date(Date.now() + 10 * 60_000));
   const latest = async () => (await owner.json('GET', '/api/inspections')).body.entries[0];
 
-  test('asks about each camera on its own, with its cut and the right words', async () => {
+  test('asks about each camera on its own, with its area and the right words', async () => {
     const second = new FakeCamera(grayPhoto(200));
     try {
-      const top = await addCamera('Top', camera, 0);
-      const side = await addCamera('Side', second, 50);
+      const top = await addCamera('Top', camera, areaBelow(0));
+      const side = await addCamera('Side', second, LEFT);
       await choose('Ender', side, 'printer', top);
       const { body } = await owner.json('POST', '/api/inspections', { printer: 'Ender' });
       expect(body).toMatchObject({
@@ -358,9 +377,9 @@ describe('the monitoring', () => {
         ],
       });
       const expected = [
-        await preparePhoto(second.photo, 50),
-        await preparePhoto(ender.photo as Uint8Array, 20),
-        await preparePhoto(camera.photo, 0),
+        await preparePhoto(second.photo, LEFT),
+        await preparePhoto(ender.photo as Uint8Array, areaBelow(20)),
+        await preparePhoto(camera.photo, areaBelow(0)),
       ];
       for (const [i, own] of [true, false, true].entries()) {
         const { photos = [] } =
@@ -442,7 +461,10 @@ describe('the monitoring', () => {
   });
 
   test('three cameras with five photos each are fifteen photos', async () => {
-    const [top, side] = [await addCamera('Top', camera, 0), await addCamera('Side', camera, 50)];
+    const [top, side] = [
+      await addCamera('Top', camera, areaBelow(0)),
+      await addCamera('Side', camera, LEFT),
+    ];
     await choose('Ender', 'printer', top, side);
     await owner.json('PATCH', '/api/settings', { monitoring: { photos: 5 } });
     const { body } = await owner.json('POST', '/api/inspections', { printer: 'Ender' });
@@ -451,7 +473,7 @@ describe('the monitoring', () => {
       cameras: [{ photos: 5 }, { photos: 5 }, { photos: 5 }],
     });
     const last = await server.request(`/api/inspections/${body.id}/photos/14`);
-    const expected = await preparePhoto(camera.photo, 50);
+    const expected = await preparePhoto(camera.photo, LEFT);
     expect(Bun.deepEquals(new Uint8Array(await last.arrayBuffer()), expected)).toBe(true);
     expect((await server.request(`/api/inspections/${body.id}/photos/15`)).status).toBe(400);
     const { content } = await server.client.callTool({
@@ -492,20 +514,77 @@ describe('the monitoring', () => {
   });
 });
 
-test('printers from before the cameras stay as they are', async () => {
-  const [from, old, data] = [
-    join(import.meta.dir, '../src/db/migrations'),
-    join(dir, 'migrations'),
-    join(dir, 'before'),
-  ];
-  await cp(from, old, { recursive: true });
+test('the camera in a printer has an area too, also while it is not ticked', async () => {
+  await add(ENDER);
+  await add(PRUSA);
+  const list = async () => (await owner.json('GET', '/api/cameras/built-in')).body;
+  const shown = { printer: 'Ender', area: areaBelow(30), areaLive: false, used: true };
+  const path = '/api/printers/Ender/built-in-camera';
+  ender.photo = grayPhoto(150);
+  // The Prusa says that it has none.
+  expect(await list()).toEqual([shown]);
+  expect((await owner.json('PATCH', path, { area: LEFT })).status).toBe(200);
+  await choose('Ender');
+  expect(await list()).toEqual([{ ...shown, area: LEFT, used: false }]);
+  const picture = await owner.fetch('POST', '/api/cameras/test', { printer: 'Ender' });
+  expect(Bun.deepEquals(new Uint8Array(await picture.arrayBuffer()), ender.photo)).toBe(true);
+  // The rest of the printer does not touch it.
+  await owner.json('PATCH', '/api/printers/Ender', { name: 'Workshop' });
+  expect((await owner.json('GET', '/api/printers/Workshop')).body.area).toEqual(LEFT);
+  expect(server.core.audit.list().entries.map(({ subject }) => subject)).toContain(
+    'Ender, area of its camera',
+  );
+});
+
+/** A database as an older version left it. */
+async function databaseUntil(last: number, data: string): Promise<Database> {
+  const old = join(dir, `migrations-${last}`);
+  await cp(join(import.meta.dir, '../src/db/migrations'), old, { recursive: true });
   const journal = join(old, 'meta/_journal.json');
   const { entries, ...rest } = await Bun.file(journal).json();
-  const earlier = entries.filter(({ idx }: { idx: number }) => idx <= 13);
+  const earlier = entries.filter(({ idx }: { idx: number }) => idx <= last);
   await Bun.write(journal, JSON.stringify({ ...rest, entries: earlier }));
   await Bun.write(join(data, 'keep'), '');
   const client = new Database(join(data, 'seal.db'), { create: true });
   migrate(drizzle({ client }), { migrationsFolder: old });
+  return client;
+}
+
+test('the live view hears which part to show, and agents still get the whole picture', async () => {
+  await add(ENDER);
+  ender.photo = grayPhoto(150);
+  const id = await addCamera('Top', camera, LEFT);
+  await choose('Ender', 'printer', id);
+  const status = async () => (await owner.json('GET', '/api/printers')).body[0].status;
+  expect(await status()).not.toHaveProperty('liveAreas');
+  await owner.json('PATCH', `/api/cameras/${id}`, { areaLive: true });
+  expect((await status()).liveAreas).toEqual({ Top: LEFT });
+  await owner.json('PATCH', '/api/printers/Ender/built-in-camera', { areaLive: true });
+  expect((await status()).liveAreas).toEqual({ [BUILT_IN]: areaBelow(30), Top: LEFT });
+  const response = await server.request('/api/printers/Ender/photo?camera=Top');
+  expect(Bun.deepEquals(new Uint8Array(await response.arrayBuffer()), camera.photo)).toBe(true);
+});
+
+test('what was cut off at the top becomes the area', async () => {
+  const data = join(dir, 'cut');
+  const client = await databaseUntil(14, data);
+  client.run(
+    "INSERT INTO printers (name, connection, host, profile, plate) VALUES ('Old', 'creality', '192.0.2.9', 'KE', 'Cool Plate')",
+  );
+  client.run("INSERT INTO cameras (id, name, url, cut_percent) VALUES ('c', 'Top', 'x', 10)");
+  client.run(
+    `INSERT INTO settings (name, value) VALUES ('monitoring', '{"on":true,"key":"k","cutPercent":42}')`,
+  );
+  client.close();
+  const db = await openDatabase(data);
+  expect(db.select().from(printers).get()?.area).toEqual(areaBelow(42));
+  expect(db.select().from(cameras).get()).toMatchObject({ url: 'x', area: areaBelow(10) });
+  expect(db.select().from(settings).get()?.value as unknown).toEqual({ on: true, key: 'k' });
+});
+
+test('printers from before the cameras stay as they are', async () => {
+  const data = join(dir, 'before');
+  const client = await databaseUntil(13, data);
   client.run(
     "INSERT INTO printers (name, connection, host, secret, profile, plate) VALUES ('Old', 'prusalink', '192.0.2.9', 'x', 'MK4S', 'Cool Plate')",
   );
@@ -516,7 +595,7 @@ test('printers from before the cameras stay as they are', async () => {
 
   const db = await openDatabase(data);
   expect(db.select().from(printers).all()).toMatchObject([
-    { name: 'Old', host: '192.0.2.9', secret: 'x', cameras: ['printer'] },
+    { name: 'Old', host: '192.0.2.9', secret: 'x', cameras: ['printer'], area: areaBelow(30) },
   ]);
   expect(db.select().from(inspections).all()).toMatchObject([
     { id: 'old', photos: 3, answers: { loose: 0.1 }, cameras: null },

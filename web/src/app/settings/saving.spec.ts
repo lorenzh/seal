@@ -9,7 +9,7 @@ import { CleanupPage } from './cleanup-page';
 import { MonitoringPage } from './monitoring-page';
 
 const MONITORING = {
-  ...{ on: true, pause: false, pauseFor: ['loose', 'tangle'], hasKey: true, cutPercent: 30 },
+  ...{ on: true, pause: false, pauseFor: ['loose', 'tangle'], hasKey: true },
   ...{ firstLayers: 3, firstMinutes: 1, laterMinutes: 5, photos: 2 },
 };
 const SETTINGS = { monitoring: MONITORING, cleanup: { afterDays: 30 }, developer: false };

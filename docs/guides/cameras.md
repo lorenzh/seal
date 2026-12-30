@@ -12,7 +12,7 @@ how it went.
 2. Give it a name, like "Left side". Agents see that name, but never the address.
 3. Enter the address of its picture. It has to lead to a JPEG or an MJPEG stream.
 4. Choose "Test camera". You see the picture before you save.
-5. Set how much to cut off at the top for the monitoring, if the camera sees your room there.
+5. In that picture, choose the area that the print monitoring may see. More on that below.
 
 <p>
 <img src="../../site/shots/guides/cameras-desktop.webp" alt="The Cameras page in the settings, with two cameras" width="640">
@@ -31,7 +31,24 @@ Open Printers, then "Edit printer", and tick the camera under "Cameras". The one
 <img src="../../site/shots/guides/camera-picks-phone.webp" alt="The cameras of a printer on a phone" width="195">
 </p>
 
-If there is more than one, you switch between them above the picture.
+If there is more than one, you switch between them below the picture.
+
+## Choose what the monitoring sees
+
+The camera in your printer is on the Cameras page too. Open it, or one of your own, and you see its picture.
+
+1. Drag the corners, or draw a new area outside of the old one.
+2. Leave in the whole plate and the print head. Leave out your room.
+
+<p>
+<img src="../../site/shots/guides/camera-area-desktop.webp" alt="The picture of a camera with the area for the monitoring, the rest is dark" width="640">
+<img src="../../site/shots/guides/camera-area-phone.webp" alt="Choosing the area on a phone" width="195">
+</p>
+
+The dark part never goes to TypeSafe. If you only want to see that part yourself too, tick "Show only this part in the live view too".
+Your agent always gets the whole picture.
+
+For the camera in the printer everything is saved at once, for your own choose "Save". When you move the camera, choose the area again.
 
 ## With the print monitoring
 

@@ -3,6 +3,7 @@ import type { Db } from '../db/database.ts';
 import { cameras, printers } from '../db/schema.ts';
 import { cameraPlace, isCameraUrl, takePhoto } from '../printer/camera.ts';
 import { PrinterError } from '../printer/printer.ts';
+import type { Area } from '../vision/area.ts';
 import { requireOwner } from './actor.ts';
 import type { Audit } from './audit.ts';
 import { RequestError } from './request-error.ts';
@@ -36,12 +37,14 @@ export class Shutter {
 type Stored = typeof cameras.$inferSelect;
 
 /** What the owner sees. Of the address only the host, because a password can be anywhere else in it. */
-export type Camera = Pick<Stored, 'id' | 'name' | 'cutPercent'> & {
+export type Camera = Pick<Stored, 'id' | 'name' | 'area' | 'areaLive'> & {
   place: string;
   /** The names of the printers that it watches. */
   printers: string[];
 };
-export type NewCamera = { name: string; url: string; cutPercent?: number };
+/** What the monitoring sees of a camera, and whether the live view shows only that too. */
+export type Watched = { area: Area; areaLive: boolean };
+export type NewCamera = { name: string; url: string } & Partial<Watched>;
 
 /** Cameras next to the printers, like a webcam. Only the owner sees or changes them. */
 export class Cameras {
@@ -60,13 +63,13 @@ export class Cameras {
     return rows.map((row) => this.shown(row));
   }
 
-  add({ name, url, cutPercent }: NewCamera): Camera {
+  add({ name, url, area, areaLive }: NewCamera): Camera {
     requireOwner();
     checkUrl(url);
     this.checkName(name);
     const [row] = this.db
       .insert(cameras)
-      .values({ id: crypto.randomUUID(), name, url, cutPercent })
+      .values({ id: crypto.randomUUID(), name, url, area, areaLive })
       .returning()
       .all();
     this.audit.add('camera-added', name);
@@ -117,8 +120,10 @@ export class Cameras {
   }
 
   /** For the server itself. */
-  find(id: string): Pick<Stored, 'name' | 'cutPercent'> | undefined {
-    return this.db.select().from(cameras).where(eq(cameras.id, id)).get();
+  find(id: string): Pick<Stored, 'name' | 'area' | 'areaLive'> | undefined {
+    const { name, area, areaLive } = cameras;
+    const wanted = this.db.select({ name, area, areaLive }).from(cameras);
+    return wanted.where(eq(cameras.id, id)).get();
   }
 
   private get(id: string): Stored {
@@ -146,8 +151,8 @@ export class Cameras {
     return rows.filter((printer) => printer.cameras.includes(id)).map(({ name }) => name);
   }
 
-  private shown({ id, name, cutPercent, url }: Stored): Camera {
-    return { id, name, cutPercent, place: cameraPlace(url), printers: this.printersWith(id) };
+  private shown({ id, name, area, areaLive, url }: Stored): Camera {
+    return { id, name, area, areaLive, place: cameraPlace(url), printers: this.printersWith(id) };
   }
 }
 

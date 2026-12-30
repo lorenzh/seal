@@ -4,6 +4,7 @@ import { and, desc, eq, isNotNull, lt } from 'drizzle-orm';
 import type { Db } from '../db/database.ts';
 import { followedPrints, inspections } from '../db/schema.ts';
 import { PrinterError, type PrinterStatus } from '../printer/printer.ts';
+import type { Area } from '../vision/area.ts';
 import { preparePhoto, sharpness } from '../vision/photo.ts';
 import {
   judge as askTypeSafe,
@@ -415,7 +416,9 @@ export class Inspections {
         .views(printer)
         .filter(({ own, name }) => own || status.cameras.includes(name));
       if (!views.length) throw new PrinterError(`${printer} has no camera that Seal can use`);
-      const looks = await Promise.all(views.map((view) => this.through(printer, view, monitoring)));
+      const looks = await Promise.all(
+        views.map((view) => this.through(printer, view, monitoring.photos)),
+      );
       const photos = looks.flatMap((look) => look.photos);
       entry.photos = photos.length;
       if (photos.length) await mkdir(join(this.dir, id), { recursive: true });
@@ -442,10 +445,10 @@ export class Inspections {
   }
 
   /** The photos of one camera, or why there are none. The other cameras go on without it. */
-  private async through(printer: string, view: View, usual: Monitoring): Promise<Look> {
-    const { name, own, cutPercent = usual.cutPercent } = view;
+  private async through(printer: string, view: View, wanted: number): Promise<Look> {
+    const { name, own, area } = view;
     try {
-      return { name, own, photos: await this.sharpest(printer, name, cutPercent, usual.photos) };
+      return { name, own, photos: await this.sharpest(printer, name, area, wanted) };
     } catch (error) {
       return { name, own, photos: [], problem: reasonFor(error) };
     }
@@ -465,7 +468,7 @@ export class Inspections {
   private async sharpest(
     printer: string,
     camera: string,
-    cutPercent: number,
+    area: Area,
     wanted: number,
   ): Promise<Uint8Array[]> {
     const taken: { photo: Uint8Array; sharp: number }[] = [];
@@ -475,11 +478,11 @@ export class Inspections {
       if (i >= wanted && performance.now() - began > LONGEST_MS) break;
       if (i > 0) await Bun.sleep(this.timing.betweenPhotosMs);
       const photo = await this.printers.photo(printer, camera);
-      taken.push({ photo, sharp: await sharpness(photo, cutPercent) });
+      taken.push({ photo, sharp: await sharpness(photo, area) });
     }
     const best = taken.toSorted((a, b) => b.sharp - a.sharp).slice(0, wanted);
     const chosen = taken.filter((one) => best.includes(one));
-    return Promise.all(chosen.map(({ photo }) => preparePhoto(photo, cutPercent)));
+    return Promise.all(chosen.map(({ photo }) => preparePhoto(photo, area)));
   }
 
   private async alone<T>(printer: string, task: () => Promise<T>): Promise<T> {

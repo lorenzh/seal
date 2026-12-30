@@ -9,6 +9,33 @@ export function grayPhoto(gray: number, width = 640, height = 480): Uint8Array<A
   );
 }
 
+type Color = [red: number, green: number, blue: number];
+
+/** A drawn printer in a room, to work on the web interface. `shift` moves the plate, for another angle. */
+export function scenePhoto(shift = 0, width = 1280, height = 720): Uint8Array<ArrayBuffer> {
+  const inside = (x: number, y: number, [left, top, right, bottom]: number[]) =>
+    x >= (left ?? 0) && x < (right ?? 0) && y >= (top ?? 0) && y < (bottom ?? 0);
+  const colorAt = (x: number, y: number): Color => {
+    // The part, the nozzle, the beam of the printer and the plate, then the room.
+    const at = x - shift;
+    if (inside(at, y, [0.42, 0.56, 0.6, 0.72])) return [232, 112, 95];
+    if (inside(at, y, [0.47, 0.36, 0.55, 0.53])) return [70, 74, 82];
+    if (inside(at, y, [0.5, 0.53, 0.52, 0.56])) return [196, 160, 84];
+    if (inside(x, y, [0, 0.38, 1, 0.43])) return [48, 52, 60];
+    const edge = 0.24 - (y - 0.62) * 0.35;
+    if (y > 0.62 && y < 0.92 && at > edge && at < 1 - edge) return [62, 66, 72];
+    if (y > 0.62) return [120, 104, 88];
+    if (inside(x, y, [0.08, 0.05, 0.3, 0.3])) return [196, 220, 234];
+    if (inside(x, y, [0.7, 0.1, 0.92, 0.34])) return [146, 102, 70];
+    return [206, 196, 180];
+  };
+  const data = Buffer.alloc(width * height * 4, 255);
+  for (let i = 0; i < width * height; i++) {
+    data.set(colorAt((i % width) / width, Math.floor(i / width) / height), i * 4);
+  }
+  return new Uint8Array(encode({ data, width, height }, 90).data);
+}
+
 type Mode = 'jpeg' | 'stream' | 'stream without lengths' | 'page' | 'redirect' | 'silent' | 'huge';
 
 /** Stands in for a webcam in the network, and for everything else that can be at its address. */

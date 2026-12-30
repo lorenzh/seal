@@ -1,14 +1,13 @@
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { encode } from 'jpeg-js';
 import { openLogin } from '../src/auth/open.ts';
 import { actAs } from '../src/core/actor.ts';
 import { openCore } from '../src/core/core.ts';
 import { createFetchHandler } from '../src/http.ts';
 import type { Access } from '../src/printer/connections.ts';
 import { certificates, FakeBambu } from './fake-bambu.ts';
-import { FakeCamera, grayPhoto } from './fake-camera.ts';
+import { FakeCamera, scenePhoto } from './fake-camera.ts';
 import { FakeElegoo } from './fake-elegoo.ts';
 import { FakeMoonraker } from './fake-moonraker.ts';
 import { FakePrinter } from './fake-printer.ts';
@@ -33,9 +32,7 @@ function open({ connection, secret, serial }: Access) {
   if (connection === 'elegoo') return elegoo.connect();
   return printer.connect();
 }
-const size = { width: 1280, height: 720 };
-const gray = Buffer.alloc(size.width * size.height * 4, 120);
-printer.photo = new Uint8Array(encode({ data: gray, ...size }, 80).data);
+printer.photo = scenePhoto();
 /** Every third check finds something. */
 let checks = 0;
 const core = await openCore(ORCA_HOME, dataDir, open, async () => {
@@ -86,7 +83,7 @@ console.log(
   `Open ${DEV_URL}, the password is seal-development. /dev/printing and /dev/idle switch the simulated printer.`,
 );
 console.log(
-  `Simulated cameras to add in the settings: ${[90, 190].map((gray) => new FakeCamera(grayPhoto(gray)).url).join(' ')}`,
+  `Simulated cameras to add in the settings: ${[-0.12, 0.1].map((shift) => new FakeCamera(scenePhoto(shift)).url).join(' ')}`,
 );
 process.on('SIGTERM', () => process.exit(0));
 process.on('SIGINT', () => process.exit(0));

@@ -10,6 +10,7 @@ import { PLATES } from './orca/plates.ts';
 import { CONNECTIONS } from './printer/connections.ts';
 import { CONTROLS } from './printer/printer.ts';
 import { sliceInput } from './slice-input.ts';
+import { isArea, LEAST_PERCENT } from './vision/area.ts';
 
 /** The JSON routes of the web interface. Like the MCP tools they only translate requests into core calls. */
 
@@ -21,7 +22,10 @@ const spoolDetails = z.strictObject({
   color: z.string().optional(),
   note: z.string().optional(),
 });
-const cutPercent = z.number().int().min(0).max(60);
+const percent = z.number().int().min(0).max(100);
+const area = z
+  .strictObject({ x: percent, y: percent, width: percent, height: percent })
+  .refine(isArea, `The area has to be at least ${LEAST_PERCENT} % wide and high, in the picture`);
 const printerDetails = z.strictObject({
   name: z.string().trim().min(1).max(60),
   host: z.string().trim().min(1).max(253),
@@ -34,11 +38,15 @@ const printerDetails = z.strictObject({
 const cameraDetails = z.strictObject({
   name: z.string().trim().min(1).max(60),
   url: z.string().trim().max(1000),
-  cutPercent: cutPercent.optional(),
+  area: area.optional(),
+  areaLive: z.boolean().optional(),
 });
+const builtInDetails = cameraDetails.pick({ area: true, areaLive: true });
 const cameraAccess = z.strictObject({
   url: cameraDetails.shape.url.optional(),
   id: z.string().optional(),
+  /** Instead of the others, for the camera in a printer. */
+  printer: z.string().optional(),
 });
 const cameraChoice = z.strictObject({ cameras: z.array(z.string()).max(MOST_CAMERAS) });
 const printerAccess = printerDetails
@@ -68,7 +76,6 @@ const settingsChange = z.strictObject({
       pause: z.boolean(),
       pauseFor: z.array(z.enum(PROBLEM_KINDS)).max(PROBLEM_KINDS.length),
       key: z.string().trim().max(300),
-      cutPercent,
       photos: z.number().int().min(1).max(5),
       firstLayers: z.number().int().min(0).max(100),
       firstMinutes: z.number().int().min(1).max(120),
@@ -131,6 +138,10 @@ const ROUTES: Route[] = [
     core.printers.chooseCameras(id, (await body(request, cameraChoice)).cameras);
     return {};
   }),
+  route('PATCH', '/printers/:id/built-in-camera', async ({ core, id, request }) => {
+    core.printers.changeBuiltIn(id, await body(request, builtInDetails));
+    return {};
+  }),
 
   // Cameras next to the printers.
   route('GET', '/cameras', ({ core }) => core.cameras.list()),
@@ -138,9 +149,14 @@ const ROUTES: Route[] = [
     core.cameras.add(await body(request, cameraDetails)),
   ),
   route('POST', '/cameras/test', async ({ core, request }) => {
-    const { url, id } = await body(request, cameraAccess);
-    return picture(await core.cameras.test(url, id));
+    const { url, id, printer } = await body(request, cameraAccess);
+    return picture(
+      printer === undefined
+        ? await core.cameras.test(url, id)
+        : await core.printers.testBuiltIn(printer),
+    );
   }),
+  route('GET', '/cameras/built-in', ({ core }) => core.printers.builtInCameras()),
   route('PATCH', '/cameras/:id', async ({ core, id, request }) =>
     core.cameras.change(id, await body(request, cameraDetails.partial())),
   ),

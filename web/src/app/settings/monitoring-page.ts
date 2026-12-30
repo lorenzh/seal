@@ -16,7 +16,7 @@ import { errorText, Seal } from '../api/seal';
 import type { Monitoring, ProblemKind } from '../api/types';
 import { SettingsPane } from './settings-pane';
 
-type NumberName = 'firstLayers' | 'firstMinutes' | 'laterMinutes' | 'photos' | 'cutPercent';
+type NumberName = 'firstLayers' | 'firstMinutes' | 'laterMinutes' | 'photos';
 /** The limits are the ones of the server. */
 const NUMBERS: { name: NumberName; label: string; min: number; max: number }[] = [
   { name: 'firstLayers', label: 'Up to layer', min: 0, max: 100 },
@@ -53,7 +53,7 @@ const CAUSES: { kind: ProblemKind; label: string }[] = [
         </p>
         <p class="text-muted-foreground">
           The photos leave your home: TypeSafe
-          gets what the camera sees, without your name and without the name of the print.
+          gets the part of the picture that you choose, without your name and without the name of the print.
         </p>
       </div>
       @if (monitoring(); as monitoring) {
@@ -148,31 +148,10 @@ const CAUSES: { kind: ProblemKind; label: string }[] = [
               also decides about strands and lumps.
             </p>
           </div>
-          <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
-            <label hlmLabel for="cutPercent">Cut off at the top of each photo, in percent</label>
-            <input
-              hlmInput
-              id="cutPercent"
-              name="cutPercent"
-              type="number"
-              inputmode="numeric"
-              class="max-w-40"
-              min="0"
-              max="60"
-              step="1"
-              required
-              aria-describedby="cut-help"
-              enterkeyhint="done"
-              [value]="monitoring.cutPercent"
-              (input)="type('cutPercent', $any($event.target))"
-              (change)="saveNumber('cutPercent', $any($event.target))"
-            />
-            <p id="cut-help" class="text-sm text-muted-foreground">
-              Of the camera in a printer, which sees the room behind it there. That part is never sent.
-              <a class="text-coral underline underline-offset-3" routerLink="/settings/cameras">Other cameras</a>
-              have a value of their own.
-            </p>
-          </div>
+          <p class="text-muted-foreground">
+            You choose which part of the picture leaves your home, for each camera, under
+            <a class="text-coral underline underline-offset-3" routerLink="/settings/cameras">Cameras</a>.
+          </p>
           @if (problem(); as text) {
             <p role="alert" class="text-destructive">{{ text }}</p>
           }

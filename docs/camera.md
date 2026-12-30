@@ -60,8 +60,11 @@ that in its settings.
 can give other answers. These things help:
 
 - It stands still, sees the whole plate from the front and a bit from above, and has light.
-- Little of the room is in the picture. Set for each camera how much to cut off at the top. That part is never sent, and
-  "Test camera" shows it faded. For the camera in a printer the settings of the monitoring count.
+- Little of the room is in the picture. Choose for each camera which area of it the monitoring may see, on its page in the
+  settings. The rest is never sent. The camera in a printer has such a page too, and nothing else can be changed there.
+  A tick there crops the live view in the same way. The server still sends the whole picture, and agents get it.
+- The area has the whole plate and the print head in it, and is at least 20 % wide and high. At first it is everything
+  but the top 30 %. How much a tight area helps or hurts was not measured. When the camera moves, it has to be chosen again.
 - "Try it" in the settings of the monitoring makes one check. Look at some checks of good prints before you let it pause.
 
 The model hears that such a camera can stand anywhere, and for a camera in the printer that it sits at the front.

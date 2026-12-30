@@ -197,8 +197,8 @@ measured. Both failures had the same parts and the same camera, and one of the 7
 
 ### What leaves the house
 
-- The photos, without their upper part. The camera of the KE sees the room there. The owner chooses how much to cut off,
-  in the settings for the cameras in the printers, and for each other camera.
+- The part of each photo that the owner chose, for every camera on its own. At first that is everything but the top 30 %,
+  where the camera of the KE sees the room.
 - The number of the layer and some words about how the camera stands. No name of the print, the printer or the owner.
 - According to their terms, TypeSafe deletes requests at once only in a custom plan.
 

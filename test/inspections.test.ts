@@ -2,11 +2,12 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bu
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { encode } from 'jpeg-js';
+import { decode, encode } from 'jpeg-js';
 import { actAs } from '../src/core/actor.ts';
 import { Inspections } from '../src/core/inspections.ts';
 import type { Monitoring } from '../src/core/settings.ts';
 import { settings } from '../src/db/schema.ts';
+import { areaBelow } from '../src/vision/area.ts';
 import { preparePhoto, sharpness, viewsOf } from '../src/vision/photo.ts';
 import { judge, QUESTIONS, type Question, VisionError } from '../src/vision/typesafe.ts';
 import { connect } from './client.ts';
@@ -411,7 +412,7 @@ describe('the monitoring', () => {
         Bun.file(await asOwner(() => inspections.photoFile(id, name))).bytes(),
       ),
     );
-    const best = await preparePhoto(sharp, 30);
+    const best = await preparePhoto(sharp, areaBelow(30));
     expect(sent.map((one) => Bun.deepEquals(one, best))).toEqual([true, true, true]);
   });
 
@@ -428,7 +429,7 @@ describe('the monitoring', () => {
     };
     expect(await look()).toEqual([9, 2, 2]);
     // Settings from before there was a choice.
-    const stored = { on: true, key: KEY, cutPercent: 40 } as Monitoring;
+    const stored = { on: true, key: KEY } as Monitoring;
     server.core.db.update(settings).set({ value: stored }).run();
     expect(await look()).toEqual([9, 2, 2]);
     change({ photos: 1 });
@@ -493,11 +494,11 @@ describe('the monitoring', () => {
   }, 20_000);
 
   test('the key stays on the server', async () => {
-    const shown = change({ cutPercent: 40 });
+    const shown = change({ laterMinutes: 6 });
     expect(shown.monitoring).toEqual({
-      ...{ on: true, pause: false, hasKey: true, cutPercent: 40, photos: 2 },
+      ...{ on: true, pause: false, hasKey: true, photos: 2 },
       pauseFor: ['loose', 'tangle', 'blob'],
-      ...{ firstLayers: 3, firstMinutes: 1, laterMinutes: 5 },
+      ...{ firstLayers: 3, firstMinutes: 1, laterMinutes: 6 },
     });
     expect(JSON.stringify(server.core.audit.list())).not.toContain(KEY);
     expect(change({ key: '' }).monitoring).toMatchObject({ on: false, hasKey: false });
@@ -596,26 +597,59 @@ describe('TypeSafe', () => {
 });
 
 test('a smeared picture is less sharp, and the room above does not count', async () => {
-  const [sharp, soft] = await Promise.all([sharpness(stripes(0), 30), sharpness(stripes(8), 30)]);
+  const [sharp, soft] = await Promise.all([
+    sharpness(stripes(0), areaBelow(30)),
+    sharpness(stripes(8), areaBelow(30)),
+  ]);
   expect(sharp).toBeGreaterThan(soft * 3);
   // White above and black below, and the edge lies in the part that is cut off.
-  expect(await sharpness(photo(), 60)).toBeLessThan(5);
+  expect(await sharpness(photo(), areaBelow(60))).toBeLessThan(5);
 });
 
-test('a photo is made smaller and loses its upper part', async () => {
-  const cut = await preparePhoto(photo(), 30);
-  expect(await new Bun.Image(cut).metadata()).toMatchObject({ width: 640, height: 336 });
-  // The model refuses pictures that are too low.
-  for (const [width, height, percent] of [
-    [1920, 1080, 30],
-    [1600, 400, 60],
-    [640, 480, 0],
+test('only the chosen part of a photo is left, and the model takes every shape', async () => {
+  const size = async (picture: Uint8Array) => {
+    const { width, height } = await new Bun.Image(picture).metadata();
+    return [width, height] as const;
+  };
+  expect(await size(await preparePhoto(photo(), areaBelow(30)))).toEqual([640, 336]);
+  const corner = { x: 75, y: 0, width: 25, height: 20 };
+  expect(await size(await preparePhoto(photo(), corner))).toEqual([160, 96]);
+
+  // Every quarter has a shade of its own, so a wrong one would show.
+  const [width, height] = [640, 480];
+  const data = Buffer.alloc(width * height * 4, 255);
+  for (let i = 0; i < width * height; i++) {
+    const [right, low] = [i % width >= width / 2, i >= (width * height) / 2];
+    data.fill(40 + (right ? 60 : 0) + (low ? 120 : 0), i * 4, i * 4 + 3);
+  }
+  const quarters = new Uint8Array(encode({ data, width, height }, 95).data);
+  for (const [x, y, shade] of [
+    ...[[0, 0, 40] as const, [50, 0, 100] as const],
+    ...[[0, 50, 160] as const, [50, 50, 220] as const],
+  ]) {
+    const part = decode(await preparePhoto(quarters, { x, y, width: 50, height: 50 }));
+    expect([part.width, part.height]).toEqual([320, 240]);
+    for (const at of [0, 319, 239 * 320, 240 * 320 - 1]) {
+      expect(Math.abs((part.data[at * 4] ?? 0) - shade)).toBeLessThan(12);
+    }
+  }
+
+  // It refuses pictures that are too low or too narrow.
+  const narrow = { x: 40, y: 0, width: 20, height: 100 };
+  const low = { x: 0, y: 40, width: 100, height: 20 };
+  for (const [width, height, area] of [
+    [1920, 1080, areaBelow(30)],
+    [1600, 400, areaBelow(60)],
+    [640, 480, areaBelow(0)],
+    [640, 480, narrow],
+    [1080, 1920, narrow],
+    [1920, 1080, low],
   ] as const) {
-    const views = await viewsOf(await preparePhoto(photo(width, height), percent));
+    const views = await viewsOf(await preparePhoto(photo(width, height), area));
     for (const view of Object.values(views)) {
-      const { width, height } = await new Bun.Image(view).metadata();
-      expect(Math.min(width, height)).toBeGreaterThanOrEqual(280);
-      expect(Math.max(width, height)).toBeLessThanOrEqual(1568);
+      const sides = await size(view);
+      expect(Math.min(...sides)).toBeGreaterThanOrEqual(280);
+      expect(Math.max(...sides)).toBeLessThanOrEqual(1568);
     }
   }
 });

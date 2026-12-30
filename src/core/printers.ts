@@ -19,9 +19,17 @@ import {
   PrinterError,
   type PrinterStatus,
 } from '../printer/printer.ts';
+import { type Area, USUAL_AREA } from '../vision/area.ts';
 import { requireOwner } from './actor.ts';
 import type { Audit } from './audit.ts';
-import { Cameras, IN_PRINTER, IN_PRINTER_NAME, type Photo, Shutter } from './cameras.ts';
+import {
+  Cameras,
+  IN_PRINTER,
+  IN_PRINTER_NAME,
+  type Photo,
+  Shutter,
+  type Watched,
+} from './cameras.ts';
 import type { Profiles } from './profiles.ts';
 import { RequestError } from './request-error.ts';
 
@@ -43,7 +51,11 @@ export type NewPrinter = {
 };
 
 /** `camera` tells whether there is any, and `cameras` has the names of all that watch the printer. */
-export type ShownStatus = PrinterStatus & { cameras: string[] };
+export type ShownStatus = PrinterStatus & {
+  cameras: string[];
+  /** By the name of a camera: the only part of its picture that the live view shows. */
+  liveAreas?: Record<string, Area>;
+};
 
 /** One camera of a printer. */
 export type View = {
@@ -51,9 +63,14 @@ export type View = {
   name: string;
   /** Whether it stands next to the printer and is not a part of it. */
   own: boolean;
-  /** Only cameras of the owner have one. For the other one the settings of the monitoring count. */
-  cutPercent?: number;
-};
+} & Watched;
+
+/** A camera that is a part of a printer. The owner only chooses the area for the monitoring. */
+export type BuiltInCamera = {
+  printer: string;
+  /** Whether the owner ticked it at the printer. */
+  used: boolean;
+} & Watched;
 
 /** What came from one camera: a photo, or why there is none. */
 export type Shot = { camera: string } & ({ photo: Uint8Array<ArrayBuffer> } | { problem: string });
@@ -218,12 +235,42 @@ export class Printers {
     if (ids.length > MOST_CAMERAS) {
       throw new RequestError(`A printer can have up to ${MOST_CAMERAS} cameras`);
     }
-    const views = ids.map((id) => this.view(id));
+    const views = ids.map((id) => this.view(id, before));
     if (views.some((view) => !view)) throw new RequestError('This camera is gone');
     if (ids.join() === before.cameras.join()) return;
     this.db.update(printers).set({ cameras: ids }).where(eq(printers.name, name)).run();
     const names = views.map((view) => view?.name).join(', ');
     this.audit.add('printer-changed', `${name}, cameras: ${names || 'none'}`);
+  }
+
+  /** The cameras in the printers, without the printers that say that they have none. */
+  async builtInCameras(): Promise<BuiltInCamera[]> {
+    requireOwner();
+    const all = await Promise.all(
+      this.stored().map(async (stored) => {
+        const { name, area, areaLive, cameras } = stored;
+        const shown = { printer: name, area, areaLive, used: cameras.includes(IN_PRINTER) };
+        return (await this.hasBuiltIn(stored)) ? shown : undefined;
+      }),
+    );
+    return all.filter((camera) => camera !== undefined);
+  }
+
+  /** What the built-in camera sees now, also when the owner did not tick it. */
+  async testBuiltIn(name: string): Promise<Photo> {
+    requireOwner();
+    const { shutter, printer } = this.link(this.find(name));
+    return shutter.take(() => printer.photo());
+  }
+
+  /** Chooses which part of the pictures of the built-in camera the monitoring sends, and who else gets only that. */
+  changeBuiltIn(name: string, details: Partial<Watched>): void {
+    requireOwner();
+    const before = this.find(name);
+    const { area, areaLive } = { ...before, ...details };
+    if (Bun.deepEquals([area, areaLive], [before.area, before.areaLive])) return;
+    this.db.update(printers).set({ area, areaLive }).where(eq(printers.name, name)).run();
+    this.audit.add('printer-changed', `${name}, area of its camera`);
   }
 
   private shoot(stored: Stored, { id, own }: View): Promise<Photo> {
@@ -232,33 +279,39 @@ export class Printers {
     return shutter.take(() => printer.photo());
   }
 
-  private view(id: string): View | undefined {
-    if (id === IN_PRINTER) return { id, name: IN_PRINTER_NAME, own: false };
+  private view(id: string, { area, areaLive }: Watched): View | undefined {
+    if (id === IN_PRINTER) return { id, name: IN_PRINTER_NAME, own: false, area, areaLive };
     const camera = this.cameras.find(id);
-    return camera && { id, name: camera.name, own: true, cutPercent: camera.cutPercent };
+    return camera && { ...camera, id, own: true };
   }
 
-  private viewsOf({ cameras }: Stored): View[] {
-    return cameras.map((id) => this.view(id)).filter((view) => view !== undefined);
+  private viewsOf(stored: Stored): View[] {
+    return stored.cameras.map((id) => this.view(id, stored)).filter((view) => view !== undefined);
   }
 
   /** Without the built-in camera when the printer says that it has none. */
   private async usable(stored: Stored): Promise<View[]> {
     const views = this.viewsOf(stored);
     if (!views.some(({ own }) => own) || views.every(({ own }) => own)) return views;
-    const hasOne = await this.recentStatus(this.link(stored)).then(
+    const hasOne = await this.hasBuiltIn(stored);
+    return views.filter(({ own }) => own || hasOne);
+  }
+
+  private hasBuiltIn(stored: Stored): Promise<boolean> {
+    return this.recentStatus(this.link(stored)).then(
       ({ camera }) => camera,
       // Nobody knows. Then the photo says what is wrong.
       () => true,
     );
-    return views.filter(({ own }) => own || hasOne);
   }
 
   private withCameras(status: PrinterStatus, stored: Stored): ShownStatus {
-    const cameras = this.viewsOf(stored)
-      .filter(({ own }) => own || status.camera)
-      .map(({ name }) => name);
-    return { ...status, camera: cameras.length > 0, cameras };
+    const views = this.viewsOf(stored).filter(({ own }) => own || status.camera);
+    const cropped = views.filter(({ areaLive }) => areaLive).map(({ name, area }) => [name, area]);
+    return {
+      ...{ ...status, camera: views.length > 0, cameras: views.map(({ name }) => name) },
+      ...(cropped.length && { liveAreas: Object.fromEntries(cropped) }),
+    };
   }
 
   /**
@@ -375,6 +428,8 @@ export class Printers {
       ...details,
       ...checkAccess({ connection, host: details.host, secret, serial }),
       cameras: [IN_PRINTER],
+      area: USUAL_AREA,
+      areaLive: false,
     };
     await this.checkProfile(printer);
     this.checkFree(printer);
@@ -399,8 +454,8 @@ export class Printers {
     const after = onlyPlate ? merged : { ...merged, ...checkAccess(merged) };
     if (!onlyPlate) await this.checkProfile(after);
     this.checkFree(after, before);
-    // The owner may have chosen other cameras in the meantime.
-    const { cameras: _, ...row } = after;
+    // The owner may have chosen other cameras or another area in the meantime.
+    const { cameras: _, area: __, areaLive: ___, ...row } = after;
     this.db.update(printers).set(row).where(eq(printers.name, name)).run();
     if (!onlyPlate) this.unlink(name);
     if (plate && plate !== before.plate) this.audit.add('plate-changed', `${after.name}: ${plate}`);

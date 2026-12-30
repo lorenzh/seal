@@ -14,6 +14,7 @@ import type { StoredSettings } from '../core/settings.ts';
 import type { SliceResult, SliceSetup } from '../core/slice.ts';
 import type { Plate } from '../orca/plates.ts';
 import type { Connection } from '../printer/connections.ts';
+import { type Area, USUAL_AREA } from '../vision/area.ts';
 import type { Question } from '../vision/typesafe.ts';
 
 export * from './auth-schema.ts';
@@ -124,6 +125,10 @@ export const printers = sqliteTable('printers', {
   plate: text().$type<Plate>().notNull(),
   /** Ids from `cameras`, and `printer` for the one that is built in. The first one is shown first. */
   cameras: text({ mode: 'json' }).$type<string[]>().notNull().default(['printer']),
+  /** Which part of the pictures of the built-in camera the monitoring sends. */
+  area: text({ mode: 'json' }).$type<Area>().notNull().default(USUAL_AREA),
+  /** Whether the live view shows only that part too. Agents always get all of it. */
+  areaLive: integer('area_live', { mode: 'boolean' }).notNull().default(false),
 });
 
 /** Cameras next to the printers, like a webcam. */
@@ -134,8 +139,10 @@ export const cameras = sqliteTable('cameras', {
   name: text().notNull().unique(),
   /** It may contain a password, so it never leaves the server. Empty after a restore. */
   url: text().notNull(),
-  /** How much of its photos the monitoring cuts off at the top. */
-  cutPercent: integer('cut_percent').notNull().default(30),
+  /** Which part of its pictures the monitoring sends. */
+  area: text({ mode: 'json' }).$type<Area>().notNull().default(USUAL_AREA),
+  /** Whether the live view shows only that part too. Agents always get all of it. */
+  areaLive: integer('area_live', { mode: 'boolean' }).notNull().default(false),
 });
 
 /** Prints that were running at the last look, so that their end is noticed even after a restart. */

@@ -14,6 +14,8 @@ export type PrinterStatus = {
   camera: boolean;
   /** The names of all that watch the printer. */
   cameras: string[];
+  /** By the name of a camera: the only part of its picture that the live view shows. */
+  liveAreas?: Record<string, Area>;
   errorCode: number;
   /** What is wrong, for printers that say it in words. */
   problem?: string;
@@ -54,18 +56,24 @@ export type PrinterInput = Omit<PrinterDetails, 'serial' | 'hasSecret' | 'camera
   secret: string;
   serial: string;
 };
+/** A part of a picture, in percent of its width and height, from the top left corner. */
+export type Area = { x: number; y: number; width: number; height: number };
+/** A camera that is a part of a printer. `used` tells whether it is ticked there. */
+export type BuiltInCamera = { printer: string; area: Area; areaLive: boolean; used: boolean };
 /** A camera next to the printers. Of its address the server only tells the host. */
 export type Camera = {
   id: string;
   name: string;
   /** Empty when a backup came back, because that has no addresses. */
   place: string;
-  /** How much of its photos the monitoring cuts off at the top. */
-  cutPercent: number;
+  /** Which part of its pictures the monitoring sends. */
+  area: Area;
+  /** Whether the live view shows only that part too. */
+  areaLive: boolean;
   /** The names of the printers that it watches. */
   printers: string[];
 };
-export type CameraInput = { name: string; url: string; cutPercent?: number };
+export type CameraInput = { name: string; url: string; area?: Area; areaLive?: boolean };
 export type PrinterAccess = Pick<PrinterInput, 'connection' | 'host'> & {
   secret?: string;
   serial?: string;
@@ -268,7 +276,6 @@ export type Monitoring = {
   /** Which problems pause it. */
   pauseFor: ProblemKind[];
   hasKey: boolean;
-  cutPercent: number;
   /** Of each camera, for each check. */
   photos: number;
   firstLayers: number;

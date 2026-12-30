@@ -4,29 +4,34 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   input,
   linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButton } from '@spartan-ng/helm/button';
+import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { errorText, Seal, showError } from '../api/seal';
-import type { Camera, CameraInput } from '../api/types';
+import type { Area, Camera, CameraInput } from '../api/types';
 import { RemoveButton } from '../ui/remove-button';
+import { sameArea } from './area';
+import { AreaPicker } from './area-picker';
 import { SettingsPane } from './settings-pane';
 
-const USUAL_PERCENT = 30;
-const MOST_PERCENT = 60;
+/** Without the top, as on the server. */
+const USUAL_AREA: Area = { x: 0, y: 30, width: 100, height: 70 };
 
 /** Adds a camera, or changes and deletes one. */
 @Component({
   selector: 'app-camera-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmButton, HlmInput, HlmLabel, RemoveButton, SettingsPane],
+  imports: [AreaPicker, HlmButton, HlmCheckbox, HlmInput, HlmLabel, RemoveButton, SettingsPane],
   host: { class: 'contents' },
   template: `
     <app-settings-pane [name]="saved()?.name ?? 'New camera'" back="/settings/cameras" backLabel="All cameras">
@@ -90,34 +95,23 @@ const MOST_PERCENT = 60;
               <p role="alert" class="text-destructive wrap-anywhere">{{ text }}</p>
             }
             @if (picture(); as picture) {
-              <figure class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
-                <div class="relative overflow-hidden rounded-lg bg-muted">
-                  <img class="block w-full" alt="What the camera sees now" [src]="picture" (error)="broken()" />
-                  <div class="absolute inset-x-0 top-0 bg-background/75" [style.height.%]="shownCut()"></div>
-                </div>
-                <figcaption class="text-sm text-muted-foreground" role="status">
-                  What the camera sees now. The print monitoring never sends the faded part at the top.
-                </figcaption>
-              </figure>
+              <p class="text-sm text-muted-foreground">
+                Choose what the print monitoring may see. Drag the corners, or draw a new area outside of the old one.
+                The dark part never goes to TypeSafe.
+              </p>
+              <app-area-picker [picture]="picture" [(area)]="area" (broken)="broken()" />
+              <label class="flex min-h-11 items-center gap-3">
+            <hlm-checkbox [checked]="live()" (checkedChange)="live.set($event)" />
+            <span class="min-w-0 flex-1">
+              Show only this part in the live view too
+              <span class="block text-sm text-muted-foreground">Your agents still get the whole picture.</span>
+            </span>
+          </label>
+            } @else {
+              <p class="text-sm text-muted-foreground">
+                In its picture you choose which part the print monitoring may see. Until then it leaves out the top.
+              </p>
             }
-          </div>
-          <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
-            <label hlmLabel for="camera-cut">Cut off at the top for the monitoring, in percent</label>
-            <input
-              hlmInput
-              #percent
-              id="camera-cut"
-              type="number"
-              inputmode="numeric"
-              class="max-w-40"
-              min="0"
-              max="60"
-              step="1"
-              aria-describedby="cut-help"
-              [value]="cut()"
-              (input)="cut.set(percent.value)"
-            />
-            <p id="cut-help" class="text-sm text-muted-foreground">0 to 60, for the room behind the printer.</p>
           </div>
           <button hlmBtn type="submit" [class]="wrapping" [disabled]="!changed() || !valid() || saving()">
             {{ id() ? 'Save' : 'Add camera' }}
@@ -156,22 +150,17 @@ export class CameraForm {
 
   protected readonly name = linkedSignal(() => this.saved()?.name ?? '');
   protected readonly url = signal('');
-  protected readonly cut = linkedSignal(() => `${this.saved()?.cutPercent ?? USUAL_PERCENT}`);
-  protected readonly shownCut = computed(() => (this.cutFits() ? Number(this.cut()) : 0));
-  private readonly cutFits = computed(() => {
-    const cut = Number(this.cut());
-    return !!this.cut() && Number.isInteger(cut) && cut >= 0 && cut <= MOST_PERCENT;
-  });
+  protected readonly area = linkedSignal<Area>(() => this.saved()?.area ?? USUAL_AREA);
+  protected readonly live = linkedSignal(() => this.saved()?.areaLive ?? false);
   protected readonly hasAddress = computed(() => !!this.url() || !!this.saved()?.place);
-  protected readonly valid = computed(
-    () => !!this.name().trim() && this.hasAddress() && this.cutFits(),
-  );
+  protected readonly valid = computed(() => !!this.name().trim() && this.hasAddress());
   private readonly edited = computed<Partial<CameraInput>>(() => {
-    const [name, cutPercent, saved] = [this.name().trim(), Number(this.cut()), this.saved()];
+    const [name, area, saved] = [this.name().trim(), this.area(), this.saved()];
     return {
       ...(name !== saved?.name && { name }),
       ...(this.url() && { url: this.url() }),
-      ...(cutPercent !== saved?.cutPercent && { cutPercent }),
+      ...(!(saved && sameArea(area, saved.area)) && { area }),
+      ...(this.live() !== (saved?.areaLive ?? false) && { areaLive: this.live() }),
     };
   });
   protected readonly changed = computed(() => Object.keys(this.edited()).length > 0);
@@ -191,6 +180,10 @@ export class CameraForm {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => URL.revokeObjectURL(this.last));
+    // A saved camera shows its picture at once, because that is where the area is chosen.
+    effect(() => {
+      if (this.saved()?.place) untracked(() => void this.test());
+    });
   }
 
   protected broken(): void {
@@ -199,11 +192,14 @@ export class CameraForm {
   }
 
   protected async test(): Promise<void> {
-    const url = this.url();
+    const [url, id] = [this.url(), this.id()];
     this.testing.set(true);
     this.problem.set('');
     try {
-      const photo = await this.seal.testCamera(url, this.id());
+      const photo = await this.seal.testCamera({
+        ...(url && { url }),
+        ...(id !== undefined && { id }),
+      });
       if (url !== this.url()) return;
       URL.revokeObjectURL(this.last);
       this.last = URL.createObjectURL(photo);

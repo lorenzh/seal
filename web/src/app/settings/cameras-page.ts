@@ -3,10 +3,10 @@ import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { errorText } from '../api/seal';
-import type { Camera } from '../api/types';
+import type { BuiltInCamera, Camera } from '../api/types';
 import { SettingsPane } from './settings-pane';
 
-/** Cameras that are not a part of a printer. */
+/** The cameras in the printers, and those next to them. */
 @Component({
   selector: 'app-cameras-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -18,7 +18,7 @@ import { SettingsPane } from './settings-pane';
       <div class="grid grid-cols-[minmax(0,1fr)] gap-2">
         <p>
           Webcams and other cameras in your network. Add them here, then tick them at a printer. A camera that is built
-          into a printer is there already.
+          into a printer is here already. Open one to choose which part of its picture the monitoring may see.
         </p>
         <p class="text-muted-foreground">
           The print monitoring looks through every camera that is ticked. It was only measured with the camera of an
@@ -30,6 +30,17 @@ import { SettingsPane } from './settings-pane';
       }
       @if (cameras(); as cameras) {
         <ul class="-mx-2 grid grid-cols-[minmax(0,1fr)]">
+          @for (camera of builtIn(); track camera.printer) {
+            <li>
+              <a class="row" [routerLink]="['/settings/cameras/printer', camera.printer]">
+                <span class="min-w-0">
+                  <span class="block font-medium wrap-anywhere">Camera of {{ camera.printer }}</span>
+                  <span class="block text-sm text-muted-foreground">Built into the printer</span>
+                  <span class="block text-sm text-muted-foreground">{{ camera.used ? 'Watches it' : 'Not ticked at the printer' }}</span>
+                </span>
+              </a>
+            </li>
+          }
           @for (camera of cameras; track camera.id) {
             <li>
               <a class="row" [routerLink]="['/settings/cameras', camera.id]">
@@ -43,7 +54,9 @@ import { SettingsPane } from './settings-pane';
               </a>
             </li>
           } @empty {
-            <li class="px-2 text-muted-foreground">No camera yet.</li>
+            @if (!builtIn().length) {
+              <li class="px-2 text-muted-foreground">No camera yet.</li>
+            }
           }
         </ul>
       }
@@ -51,6 +64,10 @@ import { SettingsPane } from './settings-pane';
   `,
 })
 export class CamerasPage {
+  private readonly inPrinters = httpResource<BuiltInCamera[]>(() => '/api/cameras/built-in');
+  protected readonly builtIn = computed(() =>
+    this.inPrinters.hasValue() ? this.inPrinters.value() : [],
+  );
   private readonly resource = httpResource<Camera[]>(() => '/api/cameras');
   protected readonly cameras = computed(() =>
     this.resource.hasValue()
@@ -61,7 +78,7 @@ export class CamerasPage {
       : undefined,
   );
   protected readonly problem = computed(() => {
-    const error = this.resource.error();
+    const error = this.resource.error() ?? this.inPrinters.error();
     return error && errorText(error);
   });
 }

@@ -102,7 +102,7 @@ export class SettingsPage {
       },
       {
         ...{ path: 'cameras', icon: 'lucideVideo', name: 'Cameras', state: '' },
-        about: 'Webcams next to your printers',
+        about: 'What watches your printers',
       },
       {
         ...{ path: 'monitoring', icon: 'lucideScanEye', name: 'Print monitoring' },

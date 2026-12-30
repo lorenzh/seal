@@ -18,8 +18,6 @@ export type Monitoring = {
   pauseFor: ProblemKind[];
   /** API key of TypeSafe. It never leaves the server, except to them. */
   key: string;
-  /** How much of a photo to cut off at the top before it is sent, in percent. */
-  cutPercent: number;
   /** How many photos of each camera it sends for a check. */
   photos: number;
   /** Up to and with this layer it looks more often, because the part has to stick first. */
@@ -80,7 +78,6 @@ const DEFAULTS: StoredSettings = {
     // Not for a single strand: it is common, and can be cut off after the print.
     pauseFor: ['loose', 'tangle', 'blob'],
     key: '',
-    cutPercent: 30,
     photos: 2,
     firstLayers: 3,
     firstMinutes: 1,

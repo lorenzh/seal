@@ -93,6 +93,7 @@ test('takes over nothing when a file is broken, and starts once it is repaired',
 });
 
 const ENDER = { name: 'Ender', host: '192.0.2.1', profile: 'KE', plate: 'Cool Plate' };
+const AREA = { x: 0, y: 40, width: 50, height: 60 };
 const SECOND = { ...ENDER, name: 'Second' };
 
 test('takes over the printers once, also into a database that is in use', async () => {
@@ -105,6 +106,8 @@ test('takes over the printers once, also into a database that is in use', async 
   const added = {
     ...{ connection: 'creality' as const, serial: null, hasSecret: false },
     cameras: ['printer'],
+    area: { x: 0, y: 30, width: 100, height: 70 },
+    areaLive: false,
   };
   expect(list()).toEqual(
     [ENDER, SECOND].map((p) => ({ ...p, ...added })) as ReturnType<typeof list>,
@@ -158,10 +161,12 @@ test('a backup brings everything back except the secrets, and only into a new se
     .run();
   const prusa = { ...SECOND, connection: 'prusalink' as const, secret: 'printer-secret' };
   db.insert(printers)
-    .values({ ...prusa, cameras: ['printer', 'c'] } as typeof printers.$inferInsert)
+    .values({ ...prusa, cameras: ['printer', 'c'], area: AREA } as typeof printers.$inferInsert)
     .run();
   const url = 'http://me:camera-secret@192.0.2.30/shot';
-  db.insert(cameras).values({ id: 'c', name: 'Top', url, cutPercent: 10 }).run();
+  db.insert(cameras)
+    .values({ id: 'c', name: 'Top', url, area: { ...AREA, x: 10 } })
+    .run();
   actAs('owner', () =>
     core.settings.change({ monitoring: { on: true, key: 'ts-key', firstLayers: 7 } }),
   );
@@ -187,10 +192,22 @@ test('a backup brings everything back except the secrets, and only into a new se
   // One from before there were cameras.
   const { version, tables } = JSON.parse(text);
   const { cameras: _, ...older } = tables;
+  older.settings = older.settings.map((row: { name: string; value: object }) =>
+    row.name === 'monitoring' ? { ...row, value: { ...row.value, cutPercent: 40 } } : row,
+  );
   older.printers = older.printers.map(
-    ({ cameras: _, ...printer }: { cameras: unknown }) => printer,
+    ({ cameras: _, area: __, ...printer }: Record<string, unknown>) => printer,
   );
   const second = await openDatabase(join(dir, 'older'));
   expect(restoreBackup(second, { version, tables: older })).toMatchObject({ cameras: 0 });
-  expect(second.select().from(printers).get()?.cameras).toEqual(['printer']);
+  const below = { x: 0, y: 40, width: 100, height: 60 };
+  expect(second.select().from(printers).get()).toMatchObject({ cameras: ['printer'], area: below });
+  expect(JSON.stringify(exportBackup(second))).not.toContain('cutPercent');
+
+  // One from the days when a camera only cut off the top.
+  const { area: __, ...top } = tables.cameras[0];
+  const third = await openDatabase(join(dir, 'cut'));
+  restoreBackup(third, { version, tables: { ...tables, cameras: [{ ...top, cutPercent: 40 }] } });
+  expect(third.select().from(cameras).get()?.area).toEqual(below);
+  expect(third.select().from(printers).get()?.area).toEqual(AREA);
 });

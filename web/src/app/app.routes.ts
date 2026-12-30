@@ -116,6 +116,11 @@ export const routes: Routes = [
         loadComponent: () => import('./settings/camera-form').then((m) => m.CameraForm),
       },
       {
+        path: 'cameras/printer/:name',
+        loadComponent: () =>
+          import('./settings/built-in-camera-page').then((m) => m.BuiltInCameraPage),
+      },
+      {
         path: 'cameras/:id',
         loadComponent: () => import('./settings/camera-form').then((m) => m.CameraForm),
       },

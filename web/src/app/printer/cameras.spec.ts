@@ -8,8 +8,9 @@ import { CameraForm } from '../settings/camera-form';
 import { CameraPicks } from './camera-picks';
 import { CameraView } from './camera-view';
 
+const AREA = { x: 0, y: 10, width: 100, height: 90 };
 const camera = (id: string, printers: string[] = []): Camera => ({
-  ...{ id, name: `Camera ${id}`, place: '192.0.2.30:8080', cutPercent: 10, printers },
+  ...{ id, name: `Camera ${id}`, place: '192.0.2.30:8080', area: AREA, areaLive: false, printers },
 });
 const CAMERAS = [camera('a'), camera('b', ['Mini', 'Ender']), camera('c')];
 const ADDRESS = 'http://192.0.2.31/snapshot';
@@ -122,13 +123,14 @@ describe('the form of a camera', () => {
     await type('camera-name', 'Top');
     expect(button('Add camera')?.disabled).toBe(true);
     await type('camera-url', ADDRESS);
-    await type('camera-cut', '61');
-    expect(button('Add camera')?.disabled).toBe(true);
-    await type('camera-cut', '0');
     button('Add camera')?.click();
     await settle();
     const call = http.expectOne({ method: 'POST', url: '/api/cameras' });
-    expect(call.request.body).toEqual({ name: 'Top', url: ADDRESS, cutPercent: 0 });
+    expect(call.request.body).toEqual({
+      name: 'Top',
+      url: ADDRESS,
+      area: { x: 0, y: 30, width: 100, height: 70 },
+    });
     call.flush({});
     await settle();
     expect(navigate).toHaveBeenCalledWith(['/printer', 'Ender', 'edit']);
@@ -138,7 +140,7 @@ describe('the form of a camera', () => {
     const { page, http, type, button, settle } = await open(CameraForm, { id: 'a' });
     expect(page.textContent).toContain('192.0.2.30:8080');
     expect(button('Save')?.disabled).toBe(true);
-    button('Test camera')?.click();
+    // It takes a picture by itself.
     const call = http.expectOne('/api/cameras/test');
     expect(call.request.body).toEqual({ id: 'a' });
     const reason = JSON.stringify({ error: 'The camera did not answer in time' });

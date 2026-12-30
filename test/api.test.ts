@@ -29,6 +29,8 @@ const SHOWN = {
   serial: null,
   hasSecret: false,
   cameras: ['printer'],
+  area: { x: 0, y: 30, width: 100, height: 70 },
+  areaLive: false,
 };
 const SPOOL = { name: 'White', filamentProfile: 'PLA 50% & more', remainingGrams: 500 };
 const job = (last: string, name: string) => ({

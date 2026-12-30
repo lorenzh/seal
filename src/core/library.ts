@@ -121,6 +121,17 @@ export class Library {
     }
   }
 
+  /** Replaces the text of a Markdown document. The old text is gone. */
+  async rewrite(id: string, text: string): Promise<LibraryFile> {
+    const file = this.get(id);
+    if (!isMarkdown(file.name))
+      throw new RequestError('Only the text of a Markdown document changes');
+    const bytes = await this.documents.replace(id, new TextEncoder().encode(text));
+    this.db.update(files).set({ bytes }).where(eq(files.id, id)).run();
+    this.audit.add('file-changed', file.name);
+    return { ...file, bytes };
+  }
+
   /** Renames a file. It keeps its type. */
   rename(id: string, name: string): LibraryFile {
     const file = this.get(id);

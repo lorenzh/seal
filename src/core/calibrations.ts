@@ -133,6 +133,7 @@ export class Calibrations {
     });
   }
 
+  /** `Cleanup` decides who may do that. */
   removePhoto(id: string, name: string): Promise<Calibration> {
     return this.change(id, async (calibration) => {
       await rm(await this.photoFile(id, name));

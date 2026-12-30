@@ -16,11 +16,11 @@ import { SettingsPane } from './settings-pane';
       <div class="grid grid-cols-[minmax(0,1fr)] gap-2">
         <p>
           Agents work with Seal through these tools. One that you turn off is gone for all agents at once. An open
-          chat may still show it until you reconnect.
+          chat may still show it until you reconnect. The tools for deleting are off until you turn them on.
         </p>
         <p class="text-sm text-muted-foreground">
-          This is no lock against an agent with a key: a key also opens the web API of Seal. Printing and
-          moving always need your yes.
+          A key also opens the web API of Seal, so this is no lock against an agent that has one. Only
+          deleting is locked there too, and printing and moving always need your yes.
         </p>
       </div>
       @for (topic of topics(); track topic.topic; let index = $index) {

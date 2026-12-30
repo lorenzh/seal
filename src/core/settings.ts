@@ -1,7 +1,7 @@
 import type { Db } from '../db/database.ts';
 import { settings } from '../db/schema.ts';
-import { requireOwner } from './actor.ts';
-import { AGENT_TOOL_NAMES, AGENT_TOOLS, type AgentTool } from './agent-tools.ts';
+import { currentActor, ForbiddenError, requireOwner } from './actor.ts';
+import { AGENT_TOOL_NAMES, AGENT_TOOLS, type AgentTool, isDeleting } from './agent-tools.ts';
 import type { Audit } from './audit.ts';
 import { RequestError } from './request-error.ts';
 
@@ -85,8 +85,10 @@ const DEFAULTS: StoredSettings = {
   },
   notifications: { requests: true, finished: true, help: true, emergency: true, checks: true },
   cleanup: { afterDays: 30 },
-  // A new tool is on, also when the owner turned off others before.
-  tools: Object.fromEntries(AGENT_TOOL_NAMES.map((name) => [name, true])) as ToolChoice,
+  // This goes for a new tool too, also when the owner made a choice about others before.
+  tools: Object.fromEntries(
+    AGENT_TOOL_NAMES.map((name) => [name, !isDeleting(name)]),
+  ) as ToolChoice,
 };
 
 function causes({ pauseFor }: Monitoring): string {
@@ -114,6 +116,15 @@ export class Settings {
       cleanup: { ...DEFAULTS.cleanup, ...(stored.cleanup as Partial<CleanupSettings>) },
       tools: { ...DEFAULTS.tools, ...(stored.tools as Partial<ToolChoice>) },
     };
+  }
+
+  /** Refuses an agent without this tool, also on the web API. The owner may always do what it does. */
+  requireTool(tool: AgentTool): void {
+    const actor = currentActor();
+    if (actor === 'owner' || (actor && this.get().tools[tool])) return;
+    throw new ForbiddenError(
+      `Only the owner can do this. They can allow it for agents in the settings of Seal, under MCP: ${tool}`,
+    );
   }
 
   show(): ShownSettings {

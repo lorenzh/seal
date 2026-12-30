@@ -124,6 +124,35 @@ test('hands out a document, but never as a page of this server', async () => {
   expect(await server.call('get_file', { id: pdf.id })).not.toHaveProperty('text');
 });
 
+test('an agent corrects a document, and nothing else changes', async () => {
+  const lamp = await server.call('save_folder', { name: 'Lamp' });
+  const [guide, other] = [(await add('guide.md', lamp.id)).body, (await add('other.md')).body];
+  const plan = (await add('plan.pdf')).body;
+  const before = await server.call('get_file', { id: other.id });
+
+  const text = '# Glue it\n\nTwice.';
+  const changed = await server.call('write_document', { id: guide.id, text });
+  expect(changed).toMatchObject({ name: 'guide.md', folderId: lamp.id, bytes: text.length });
+  expect(await server.call('get_file', { id: guide.id })).toMatchObject({
+    text,
+    bytes: text.length,
+  });
+  expect((await server.call('get_file', { id: other.id })).text).toBe(before.text);
+  expect(server.core.library.list().files).toHaveLength(3);
+  expect(server.core.audit.list().entries[0]).toMatchObject({
+    ...{ action: 'file-changed', subject: 'guide.md', agent: expect.any(String) },
+  });
+
+  for (const [args, reason] of [
+    [{ id: plan.id, text }, 'Markdown'],
+    [{ id: 'unknown', text }, 'no file'],
+    [{ id: guide.id, name: 'new.md', text }, 'only the text'],
+    [{ text }, '.md'],
+  ] as const) {
+    await expect(server.call('write_document', args)).rejects.toThrow(reason);
+  }
+});
+
 test('the owner deletes a project with all that is in it, and nothing else', async () => {
   const lamp = await server.call('save_folder', { name: 'Lamp' });
   const feet = await server.call('save_folder', { name: 'Feet', parentId: lamp.id });

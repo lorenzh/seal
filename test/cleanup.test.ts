@@ -6,6 +6,7 @@ import { actAs } from '../src/core/actor.ts';
 import { calibrations, inspections, jobs, spoolPrints } from '../src/db/schema.ts';
 import { connect } from './client.ts';
 import { FakePrinter } from './fake-printer.ts';
+import recorded from './fixtures/printer-status.json';
 
 const PLATE = 'Textured PEI Plate' as const;
 const id = (last: number) => `01a2b935-ce53-7357-8795-74b305ab589${last}`;
@@ -268,7 +269,61 @@ test('deletes only a profile that nothing uses, and keeps its history', async ()
   ]);
 });
 
-test('no agent deletes or stops anything', async () => {
+test('an agent deletes with the tools that the owner turned on, and only with those', async () => {
+  const allow = (...tools: string[]) =>
+    asOwner(() =>
+      server.core.settings.change({ tools: Object.fromEntries(tools.map((name) => [name, true])) }),
+    );
+  server.core.db
+    .insert(jobs)
+    .values([job(1, 'm'), job(2, 'm')])
+    .run();
+  const spool = { filamentProfile: 'My white PLA', remainingGrams: 500 };
+  const { id: spoolId } = await server.call('save_spool', { ...spool, name: 'White' });
+  const guide = await server.call('write_document', { name: 'guide.md', text: '# Hi' });
+  const project = await server.call('save_folder', { name: 'Lamp' });
+  const inside = await server.call('write_document', {
+    ...{ name: 'inside.md', text: '# In', folderId: project.id },
+  });
+  await expect(server.call('delete_job', { id: id(1) })).rejects.toThrow('disabled');
+
+  allow('delete_job');
+  expect(await server.call('delete_job', { id: id(1) })).toEqual({ deleted: true });
+  // The key opens the web API too, and the other tools are still off.
+  expect((await server.api('DELETE', `/jobs/${id(2)}`)).status).toBe(200);
+  for (const path of [`/files/${guide.id}`, `/folders/${project.id}`, `/spools/${spoolId}`]) {
+    expect([path, (await server.api('DELETE', path)).status]).toEqual([path, 403]);
+  }
+
+  allow('delete_file', 'delete_folder', 'delete_spool', 'delete_profile');
+  await server.call('delete_file', { id: guide.id });
+  await server.call('delete_folder', { id: project.id });
+  expect(server.core.library.list()).toEqual({ folders: [], files: [] });
+  expect(await exists(data('documents', inside.id))).toBe(false);
+  // What something else needs stays for agents too.
+  const white = { kind: 'filament', name: 'My white PLA' };
+  await expect(server.call('delete_profile', white)).rejects.toThrow('The spool "White"');
+  await server.call('delete_spool', { id: spoolId });
+  await server.call('delete_profile', white);
+  await expect(server.call('delete_profile', { ...white, name: 'PLA' })).rejects.toThrow();
+  expect(removed()).toHaveLength(7);
+  const { entries } = server.core.audit.list();
+  expect(entries.find(({ action }) => action === 'profile-removed')?.agent).toBeString();
+});
+
+test('an agent cannot delete the job that prints right now, but the owner can', async () => {
+  asOwner(() => server.core.settings.change({ tools: { delete_job: true } }));
+  server.core.db.insert(jobs).values(job(1, 'm')).run();
+  printer.status = {
+    ...recorded,
+    printFileName: `/usr/data/printer_data/gcodes/part-${id(1).slice(-8)}.gcode`,
+  };
+  await expect(server.call('delete_job', { id: id(1) })).rejects.toThrow('right now');
+  await removeJob(1);
+  expect(await server.core.jobs.list()).toEqual([]);
+});
+
+test('no agent deletes or stops anything on its own', async () => {
   server.core.db.insert(jobs).values(job(1, 'm')).run();
   const { id: spoolId } = await server.call('save_spool', {
     ...{ name: 'White', filamentProfile: 'PLA', remainingGrams: 500 },

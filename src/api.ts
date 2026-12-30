@@ -277,7 +277,7 @@ const ROUTES: Route[] = [
       }),
   ),
   route('DELETE', '/calibrations/:id/photos/:name', ({ core, id, name }) =>
-    core.calibrations.removePhoto(id, name),
+    core.cleanup.removeCalibrationPhoto(id, name),
   ),
 
   // Without a code it only checks, like the MCP tool.

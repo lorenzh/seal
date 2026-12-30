@@ -104,7 +104,7 @@ codex mcp add seal --url http://192.0.2.10:8765/mcp --bearer-token-env-var SEAL_
 Other agents have a form for this: the header is `Authorization` and its value `Bearer`, a space and the key. The
 settings show both to copy when you add a key.
 
-Under "MCP" in the settings you choose which tools they have. All are on at first.
+Under "MCP" in the settings you choose which tools they have. The ones that delete are off at first, all others are on.
 
 Agents can ask for prints, but only you can start them. The settings remove agents and show what each one
 did.
@@ -140,8 +140,8 @@ The Files page holds all models (STL) and documents (PDF and Markdown). Sort the
 inside a project, or leave them outside of both. Documents open right in the app, for example the assembly
 instructions of a project. "Select" moves or deletes several files, or slices several models together.
 
-Agents see the same files. They upload, write Markdown documents, create projects and folders, rename and move.
-Only you can delete. They read the documents of a project too, so put there what they should know about it.
+Agents see the same files. They upload, write and correct Markdown documents, create projects and folders, rename and
+move. They delete only when you turned that on. They read the documents of a project too, so put there what they should know about it.
 
 ## Slice
 
@@ -209,7 +209,8 @@ To bring profiles from desktop Orca, copy the JSON files from `user/default/` in
 folder to `machine/`, `process/` and `filament/` in `data/profiles/`, then restart the server. It
 commits them.
 
-You delete files, jobs, spools and your own profiles on their pages in the web interface. Agents cannot. A job takes
+You delete files, jobs, spools and your own profiles on their pages in the web interface. Agents can do that too
+when you turn on the tools for it, under "MCP" in the settings. A job takes
 its G-code and the checks of its prints with it, but its model stays on the Files page. A deleted model stays on the disk until the last job
 that needs it is gone. A project takes everything in it along. Deleted profiles stay in the Git history.
 

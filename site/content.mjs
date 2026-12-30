@@ -67,7 +67,7 @@ export const examples = [
 export const rules = [
   ['Request', 'It’s valid for one print and for 30 minutes.'],
   ['Pause', 'Agents have to ask for that too, unless you allow the emergency pause for a print.'],
-  ['Delete', 'Agents can’t delete models, jobs or spools.'],
+  ['Delete', 'Agents can’t delete anything until you turn that on.'],
   ['Tools', 'You can switch off each tool that agents get.'],
 ];
 

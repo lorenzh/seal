@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { actAs } from '../src/core/actor.ts';
 import { Mesh } from '../src/core/stl.ts';
 import { connect } from './client.ts';
 import { FakePrinter } from './fake-printer.ts';
@@ -124,7 +125,12 @@ describe.skipIf(!ORCA_HOME)('calibration', () => {
     expect(saved.body.result.value).toBe(0.044);
     const { suggestion, photos } = JSON.parse(await (await addPhoto(id, JPEG)).text());
     expect([suggestion, photos.length]).toEqual([undefined, 2]);
-    const removed = await server.api('DELETE', `/calibrations/${id}/photos/${photos[0]}`);
+    const photo = `/calibrations/${id}/photos/${photos[0]}`;
+    expect((await server.api('DELETE', photo)).status).toBe(403);
+    actAs('owner', () =>
+      server.core.settings.change({ tools: { delete_calibration_photo: true } }),
+    );
+    const removed = await server.api('DELETE', photo);
     expect(removed.body.photos).toEqual([photos[1]]);
     const gone = await server.request(`/api/calibrations/${id}/photos/${photos[0]}`);
     expect(gone.status).toBe(400);

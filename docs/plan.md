@@ -65,6 +65,7 @@ an agent and the web interface always get the same answer.
 | `get_calibration` | Read one calibration with its photos |
 | `suggest_calibration` | Suggest a value with a reason |
 | `accept_calibration` | Save the suggestion to the profile |
+| `delete_job`, `delete_file`, `delete_folder`, `delete_spool`, `delete_profile`, `delete_calibration_photo` | Delete one thing. Off until the owner turns them on |
 
 ## Milestones
 

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SkillsClient } from '@modelcontextprotocol/client/ext/skills';
 import { actAs } from '../src/core/actor.ts';
-import { AGENT_TOOL_NAMES } from '../src/core/agent-tools.ts';
+import { AGENT_TOOL_NAMES, isDeleting } from '../src/core/agent-tools.ts';
 import { jobs } from '../src/db/schema.ts';
 import type { SystemProfileIndex } from '../src/orca/system-profiles.ts';
 import { connect } from './client.ts';
@@ -29,23 +29,30 @@ beforeAll(async () => {
 });
 afterAll(() => rm(dir, { recursive: true, force: true }));
 
-test('offers all tools', async () => {
-  const { tools } = await server.client.listTools();
-  expect(tools.map((tool) => tool.name).sort()).toEqual(AGENT_TOOL_NAMES.toSorted());
+const names = async () => (await server.client.listTools()).tools.map((tool) => tool.name);
+const choose = (tools: Parameters<typeof server.core.settings.change>[0]['tools']) =>
+  actAs('owner', () => server.core.settings.change({ tools }));
+
+test('offers all tools, but those that delete only when the owner turned them on', async () => {
+  const deleting = AGENT_TOOL_NAMES.filter(isDeleting);
+  expect(deleting).toHaveLength(6);
+  const all = AGENT_TOOL_NAMES.toSorted();
+  expect((await names()).sort()).toEqual(all.filter((name) => !isDeleting(name)));
+  choose(Object.fromEntries(deleting.map((name) => [name, true])));
+  expect((await names()).sort()).toEqual(all);
+  choose(Object.fromEntries(deleting.map((name) => [name, false])));
 });
 
 test('agents have only the tools that the owner left on', async () => {
   const change = (tools: object) => server.api('PATCH', '/settings', { tools });
-  const names = async () => (await server.client.listTools()).tools.map((tool) => tool.name);
   // An agent cannot give itself a tool, and there is no tool for that.
   expect((await change({ slice: false })).status).toBe(403);
-  const { settings, audit } = server.core;
-  const choose = (tools: Parameters<typeof settings.change>[0]['tools']) =>
-    actAs('owner', () => settings.change({ tools }));
+  const { audit } = server.core;
+  const all = await names();
 
   choose({ list_spools: false, emergency_pause: false });
   const left = await names();
-  expect(left).toHaveLength(AGENT_TOOL_NAMES.length - 2);
+  expect(left).toHaveLength(all.length - 2);
   expect(left).not.toContain('list_spools');
   await expect(server.call('list_spools', {})).rejects.toThrow('disabled');
   expect(await server.call('list_printers', {})).toEqual([]);
@@ -69,12 +76,13 @@ test('agents have only the tools that the owner left on', async () => {
     .text()
     .then((text) => JSON.parse(text.replace(/^[^{]*/, '')));
   expect(result.instructions).toContain('under MCP: emergency_pause, list_spools.');
+  expect(result.instructions).toContain('You do not have these tools: delete_job, delete_file,');
   expect(actAs('owner', () => audit.list()).entries[0]?.subject).toBe(
     'Tools for agents off: emergency_pause, list_spools',
   );
 
   choose({ list_spools: true, emergency_pause: true });
-  expect(await names()).toHaveLength(AGENT_TOOL_NAMES.length);
+  expect(await names()).toEqual(all);
   expect(await server.call('list_spools', {})).toEqual([]);
 });
 
@@ -99,7 +107,7 @@ test('offers the guides as skills and as a tool', async () => {
     expect(content).toEqual([{ type: 'text', text: body.trimStart() }]);
     // A renamed tool must not leave a guide behind that sends agents to nowhere.
     const named = body.matchAll(
-      /`((?:accept|control|emergency|get|list|move|read|rename|save|slice|start|suggest|write)_\w+)`/g,
+      /`((?:accept|control|delete|emergency|get|list|move|read|rename|save|slice|start|suggest|write)_\w+)`/g,
     );
     for (const [, tool = ''] of named) expect(tools).toContain(tool);
   }

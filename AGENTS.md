@@ -83,8 +83,8 @@ Example: a new `duplicate_profile` tool gets its rule and test in `src/core/`, a
 - The API key of the monitoring is a secret like that of a printer. It goes to TypeSafe and nowhere else.
 - The secret of a printer never leaves the server, except to that printer. No API answer, MCP tool, log or error
   contains it, and none that an agent reads contains an address: `reasonOf` in `src/printer/printer.ts` cuts it out. Say with which real printers a connection was tested, in `testedWith`, and nothing more.
-- Only the owner deletes. What belongs together goes together:
-  `src/core/cleanup.ts` decides. A model stays on the disk while the library or a job needs it.
+- Only the owner deletes, and an agent with a tool for it that the owner turned on. Every such tool is off at
+  first, and the core checks it with `requireTool`. What belongs together goes together: `src/core/cleanup.ts` decides. A model stays on the disk while the library or a job needs it.
 - Uploaded files are not trusted. Never serve one so that a browser opens it as a page of this server.
 - Every new route is private unless it is a page of the web interface. `PRIVATE` in `src/http.ts` decides.
 - Write every change by a person or agent to the activity log, with `Audit` in the core.

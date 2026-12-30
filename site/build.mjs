@@ -114,7 +114,7 @@ ${family.join('\n')}
 <div><p>Seal can send photos of a running print to a model by <a href="https://typesafe.ai">TypeSafe</a>. If a part comes loose or something else looks wrong, you get a notification. Monitoring is off until you turn it on.</p>
 <p><a href="${repo}/blob/main/docs/monitoring.md">All measurements</a></p></div>
 <table><caption>Is a part loose? Measured on December 30, 2026</caption><thead><tr><th scope="col">What it saw</th><th scope="col">Alarm</th></tr></thead>
-<tbody><tr><th scope="row">Loose part pasted in</th><td>7 of 8</td></tr><tr><th scope="row">Good prints</th><td>0 of 39</td></tr></tbody></table></div></section>
+<tbody><tr><th scope="row">Loose part pasted in</th><td>6 of 8</td></tr><tr><th scope="row">Good prints</th><td>1 of 262</td></tr></tbody></table></div></section>
 
 <section class="p-wrap section" id="printers"><h2>Printers</h2>
 <p class="intro">I only have an Ender-3 V3 KE. I tested the other connections with a simulated printer. If you have one of these, stay next to it for the first print and <a href="${repo}/blob/main/docs/printing.md#try-a-connection-on-a-real-printer">tell me what happened</a>.</p>

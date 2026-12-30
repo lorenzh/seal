@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { ForbiddenError } from '../core/actor.ts';
-import { AGENT_TOOL_NAMES, type AgentTool } from '../core/agent-tools.ts';
+import { AGENT_TOOL_NAMES, type AgentTool, isDeleting } from '../core/agent-tools.ts';
 import { CALIBRATION_TESTS } from '../core/calibration-tests.ts';
 import type { Core } from '../core/core.ts';
 import { listJobs } from '../core/job-list.ts';
@@ -26,7 +26,8 @@ type MakeLink = (method: string, path: string, query?: Record<string, string>) =
 /** Builds the MCP server for one request. `pages` is the address where the user opens Seal. */
 export function createMcpServer(core: Core, link: MakeLink, pages: string): McpServer {
   const allowed = core.settings.get().tools;
-  const off = AGENT_TOOL_NAMES.filter((name) => !allowed[name]);
+  const missing = AGENT_TOOL_NAMES.filter((name) => !allowed[name]);
+  const [off, kept] = [missing.filter((name) => !isDeleting(name)), missing.filter(isDeleting)];
   const server = new McpServer(
     { name: 'seal', version: '0.1.0' },
     {
@@ -47,7 +48,8 @@ user the print time and the filament use.
 The models and documents of the user are in projects and folders: list_files shows them, and a model there
 slices without another upload. Upload into the project where it belongs. A project can hold documents with
 instructions, for example how to print or assemble its parts. Read those with get_file before you slice for it.
-Sort files with save_folder, move_files and rename_file. Only the user deletes, on the Files page.
+Sort files with save_folder, move_files and rename_file.
+Delete only what the user asked you to delete, and say before what goes with it. Nothing brings it back.
 To turn, scale or copy models or print several together, pass them to slice as objects.
 For other infill, support, speed or a pause in one print, pass settings, speed and pauses to slice. The
 profile stays as it is.
@@ -62,6 +64,13 @@ To change settings: save_profile changes them for every later print, so do it on
 To calibrate a filament: start_calibration slices a test print, which prints like any other job. The user
 adds photos in the web interface or gives them to you: send those as JPEG without location data with
 the command from get_upload_command. Look at them with get_calibration, call suggest_calibration, and save the value with accept_calibration.${
+        kept.length
+          ? `
+
+You do not have these tools: ${kept.join(', ')}. The user deletes that in the web interface, or
+turns the tool on in the settings of Seal, under MCP.`
+          : ''
+      }${
         off.length
           ? `
 
@@ -206,17 +215,27 @@ where a step or a skill names them. When that does not go, tell the user which o
     'write_document',
     {
       description:
-        'Adds a Markdown document to the library, for example assembly instructions for a project. It never replaces one: when you correct a document, tell the user which one they can delete.',
+        'Adds a Markdown document to the library, for example assembly instructions for a project. With an id it replaces the text of that document instead. Read it with get_file first and pass the whole new text, because the old one is gone. get_file cuts a very long document: do not replace one that has cut.',
       inputSchema: z.object({
-        name: z.string().describe('File name that ends in .md'),
+        id: z
+          .string()
+          .optional()
+          .describe('Id of a document from list_files. Leave it out to add a new one'),
+        name: z
+          .string()
+          .optional()
+          .describe('File name that ends in .md, for a new document. rename_file changes it later'),
         text: z.string().min(1).describe('Markdown. HTML and pictures in it are not shown'),
-        folderId: folderId.optional(),
+        folderId: folderId.optional().describe('For a new document. move_files moves it later'),
       }),
-      annotations: { destructiveHint: false },
     },
-    ({ name, text, folderId }) =>
+    ({ id, name, text, folderId }) =>
       answer(() => {
-        if (!isMarkdown(name)) throw new RequestError('The name has to end in .md');
+        if (id && (name !== undefined || folderId !== undefined)) {
+          throw new RequestError('With an id pass only the text. Use rename_file and move_files');
+        }
+        if (id) return core.library.rewrite(id, text);
+        if (!name || !isMarkdown(name)) throw new RequestError('The name has to end in .md');
         return core.library.add(name, new TextEncoder().encode(text), folderId);
       }),
   );
@@ -564,6 +583,61 @@ where a step or a skill names them. When that does not go, tell the user which o
       inputSchema: z.object({ id: z.string() }),
     },
     ({ id }) => answer(() => core.calibrations.acceptSuggestion(id)),
+  );
+
+  /** Adds a tool that deletes one thing. The core checks again whether the owner allows it. */
+  const addDeleting = <Input extends z.ZodObject>(
+    name: AgentTool,
+    description: string,
+    inputSchema: Input,
+    remove: (input: z.infer<Input>) => Promise<unknown>,
+  ) =>
+    addTool(
+      name,
+      { description, inputSchema, annotations: { destructiveHint: true, idempotentHint: false } },
+      ((input: z.infer<Input>) =>
+        answer(async () => {
+          await remove(input);
+          return { deleted: true };
+        })) as never,
+    );
+  const byId = z.object({ id: z.string() });
+
+  addDeleting(
+    'delete_job',
+    'Deletes a sliced job for good, with its G-code, the checks of its prints and its calibration, if it is one. A value that was saved to the profile stays, and so does its model on the Files page.',
+    byId,
+    ({ id }) => core.cleanup.removeJob(id),
+  );
+  addDeleting(
+    'delete_file',
+    'Deletes a model or a document of the library for good. Jobs that were sliced from a model stay and still print.',
+    byId,
+    ({ id }) => core.cleanup.removeFile(id),
+  );
+  addDeleting(
+    'delete_folder',
+    'Deletes a project or folder for good, with all folders, models and documents in it. Look with list_files what is in it and tell the user before. To keep files, move them out first.',
+    byId,
+    ({ id }) => core.cleanup.removeFolder(id),
+  );
+  addDeleting(
+    'delete_spool',
+    'Deletes a spool for good. When it is only empty and the user has a new one of the same filament, correct its weight with save_spool instead.',
+    byId,
+    ({ id }) => core.cleanup.removeSpool(id),
+  );
+  addDeleting(
+    'delete_profile',
+    'Deletes a user profile. System profiles stay, and so does a profile that a spool, a printer, a calibration or another profile needs.',
+    z.object({ kind, name: z.string() }),
+    ({ kind, name }) => core.cleanup.removeProfile(kind, name),
+  );
+  addDeleting(
+    'delete_calibration_photo',
+    'Deletes a photo of a calibration for good, for example a blurry one. A suggestion that was made with it goes too.',
+    z.object({ id: z.string(), photo: z.string().describe('Name from photos in get_calibration') }),
+    ({ id, photo }) => core.cleanup.removeCalibrationPhoto(id, photo),
   );
 
   return server;

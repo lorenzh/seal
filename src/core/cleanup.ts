@@ -1,6 +1,6 @@
-import { actAs, requireOwner } from './actor.ts';
+import { actAs, currentActor } from './actor.ts';
 import type { Audit } from './audit.ts';
-import type { Calibrations } from './calibrations.ts';
+import type { Calibration, Calibrations } from './calibrations.ts';
 import { SEAL } from './guard.ts';
 import type { Inspections } from './inspections.ts';
 import { type Jobs, modelIds } from './jobs.ts';
@@ -31,7 +31,10 @@ type Parts = {
   settings: Settings;
 };
 
-/** Deletes what the owner does not need any more, unless something else still needs it. */
+/**
+ * Deletes what the owner does not need any more, unless something else still needs it. An agent may do that too,
+ * with the tools that the owner turned on.
+ */
 export class Cleanup {
   constructor(
     private readonly parts: Parts,
@@ -44,8 +47,9 @@ export class Cleanup {
    * goes too. The value it found stays in the profile.
    */
   async removeJob(id: string): Promise<void> {
-    requireOwner();
+    this.parts.settings.requireTool('delete_job');
     this.checkNotAsked((asked) => asked.jobId === id);
+    if (currentActor() !== 'owner') await this.checkNotPrinting(id);
     await this.discard(id);
   }
 
@@ -94,7 +98,7 @@ export class Cleanup {
 
   /** Deletes a model or a document. Jobs that were made from the model stay, and so does their copy of it. */
   async removeFile(id: string): Promise<void> {
-    requireOwner();
+    this.parts.settings.requireTool('delete_file');
     const file = this.parts.library.remove(id);
     this.audit.add('file-removed', file.name);
     await this.removeContent([file]);
@@ -102,7 +106,7 @@ export class Cleanup {
 
   /** Deletes a project or folder with everything in it. */
   async removeFolder(id: string): Promise<void> {
-    requireOwner();
+    this.parts.settings.requireTool('delete_folder');
     const { path, files } = this.parts.library.removeFolder(id);
     this.audit.add('folder-removed', path);
     for (const { name } of files) this.audit.add('file-removed', name);
@@ -110,7 +114,7 @@ export class Cleanup {
   }
 
   async removeSpool(id: string): Promise<void> {
-    requireOwner();
+    this.parts.settings.requireTool('delete_spool');
     this.checkNotAsked((asked) => asked.spoolId === id);
     const { name } = await this.parts.spools.remove(id);
     this.audit.add('spool-removed', name);
@@ -118,7 +122,7 @@ export class Cleanup {
 
   /** Deletes a user profile. Its history stays in the Git repository, and old jobs still know their settings. */
   async removeProfile(kind: 'machine' | 'process' | 'filament', name: string): Promise<void> {
-    requireOwner();
+    this.parts.settings.requireTool('delete_profile');
     const { spools, printers, calibrations, profiles } = this.parts;
     if (kind === 'filament') {
       const spool = (await spools.list()).find((entry) => entry.filamentProfile === name);
@@ -131,6 +135,13 @@ export class Cleanup {
     if (printer) throw new RequestError(`The printer "${printer}" uses this profile`);
     await profiles.remove(kind, name);
     this.audit.add('profile-removed', name);
+  }
+
+  async removeCalibrationPhoto(id: string, name: string): Promise<Calibration> {
+    this.parts.settings.requireTool('delete_calibration_photo');
+    const calibration = await this.parts.calibrations.removePhoto(id, name);
+    this.audit.add('photo-removed', `${calibration.test} of ${calibration.filament}`);
+    return calibration;
   }
 
   private async removeContent(files: LibraryFile[]): Promise<void> {
@@ -147,6 +158,14 @@ export class Cleanup {
     for (const id of ids) {
       if (!used.has(id) && !library.has(id)) await models.remove(id);
     }
+  }
+
+  /** The owner sees what prints, an agent may not know. A printer that is off prints nothing. */
+  private async checkNotPrinting(id: string): Promise<void> {
+    const printing = (await this.parts.printers.list()).find(
+      (printer) => printer.online && !printer.status.ready && isFileOf(printer.status.file, id),
+    );
+    if (printing) throw new RequestError(`${printing.name} prints this job right now`);
   }
 
   private checkNotAsked(uses: Parameters<PrintRequests['isOpen']>[0]): void {

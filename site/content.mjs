@@ -1,7 +1,7 @@
 // The texts of the page. Everything here has to be true for the version on `main`.
 export const headline = 'Print what your coding agent designs.';
 export const lead =
-  'Seal runs OrcaSlicer on your own computer. Claude Code or Codex can slice a model there and ask you to print it. You start the print on your phone.';
+  'With Seal, Claude Code or Codex can slice a model and ask you to print it. You start the print on your phone. Seal runs on your own computer.';
 
 // A real print from December 28, 2026. The request was German.
 export const run = {
@@ -77,8 +77,8 @@ export const questions = (repo) => [
     'No, it can only ask you. If you allow the emergency pause for a print, it can pause that print without asking. It can’t resume it.',
   ],
   [
-    'Is this an OrcaSlicer project?',
-    'No, I’m not affiliated with OrcaSlicer. Seal uses it to slice, but you download it yourself or the Docker build does. OrcaSlicer is licensed under the AGPL-3.0, Seal under MIT.',
+    'Which slicer does it use?',
+    'The CLI of OrcaSlicer, installed on your own computer. Seal doesn’t include it. You download it yourself, or the Docker build does. I’m not affiliated with OrcaSlicer, which has its own license, the AGPL-3.0.',
   ],
   [
     'Does anything leave my home?',

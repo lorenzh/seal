@@ -89,7 +89,7 @@ ${family.join('\n')}
 </div></div>
 
 <section class="p-wrap section story"><h2>I was copying profiles by hand</h2>
-<p>Whenever I changed an OrcaSlicer profile, I had to copy it to my other computers. Now all profiles are on one computer at home, and every change is a Git commit.</p>
+<p>Whenever I changed a slicer profile, I had to copy it to my other computers. Now all profiles are on one computer at home, and every change is a Git commit.</p>
 <p>Claude Code and Codex slice with the same profiles as I do. When Claude designs a part for me, I can print it without opening a slicer.</p></section>
 
 <section class="p-wrap section" id="examples"><h2>What I asked for</h2>
@@ -124,7 +124,7 @@ ${family.join('\n')}
 <ul class="printers">${printers.map(([name, models, tested]) => `<li><strong>${name}</strong><span>${models}</span><b${tested ? ' class="yes"' : ''}>${tested ? 'Printed with it' : 'Only simulated'}</b></li>`).join('')}</ul></section>
 
 <section class="p-wrap section" id="install"><h2>Install</h2>
-<p class="intro">You need Docker, or a Linux computer with Bun.</p>
+<p class="intro">You need Docker, or a Linux computer with Bun. Seal slices with the CLI of OrcaSlicer that is installed on your computer.</p>
 ${choice('How to install', installs)}
 <p class="after">Then open <code>localhost:8765</code> and choose a password. Other devices can’t reach Seal yet. <a href="${repo}#run-it">Open it for your home network</a></p>
 <h3 class="next">Connect your agent</h3>

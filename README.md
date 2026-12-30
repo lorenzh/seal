@@ -2,9 +2,8 @@
 
 # Seal
 
-**Your agent slices. You start the print.** Seal is a home for OrcaSlicer on your own computer. It keeps your printer,
-process and filament profiles in one place. Coding agents like Claude Code and Codex use it over MCP, and you open it in
-the browser, on the phone too.
+**Print what your coding agent designs.** With Seal, Claude Code or Codex can slice a model and ask you to print it. You
+start the print on your phone. Seal runs on your own computer, and there's a [page about it](https://seal.losoft.dev).
 
 - Upload an STL, slice it, look at its layers and print it.
 - Keep track of your spools, and calibrate a filament step by step.
@@ -20,7 +19,8 @@ the browser, on the phone too.
 **How far it is:** I print with it on a Creality Ender-3 V3 KE. The connections for other printers only ran against
 simulated ones so far, see [Add a printer](#add-a-printer). It runs on Linux, and I haven't tried anything else.
 
-Seal is an independent project and not affiliated with OrcaSlicer.
+Seal slices with the CLI of OrcaSlicer that is installed on your computer. It is an independent project and not affiliated
+with OrcaSlicer.
 
 ## Run it
 

@@ -45,7 +45,7 @@ import { pageOf, SECTIONS } from './sections';
         <app-now-printing class="block min-w-0 flex-1 lg:col-start-1 lg:row-start-3" />
         <a
           routerLink="/settings"
-          routerLinkActive="text-blue!"
+          routerLinkActive="text-coral!"
           ariaCurrentWhenActive="page"
           aria-label="Settings"
           class="grid min-h-14 w-14 flex-none place-items-center rounded-2xl bg-background text-muted-foreground outline-none focus-visible:ring-3 lg:hidden"
@@ -71,7 +71,7 @@ import { pageOf, SECTIONS } from './sections';
               <span class="min-w-0 flex-1 basis-40 wrap-anywhere">
                 {{ asked.agent }} wants to print {{ asked.title }}
               </span>
-              <span class="font-medium text-blue">Answer</span>
+              <span class="font-medium text-coral">Answer</span>
             </a>
           }
         }
@@ -84,7 +84,7 @@ import { pageOf, SECTIONS } from './sections';
               <span class="min-w-0 flex-1 basis-40 wrap-anywhere">
                 {{ asked.agent }} asks: {{ asked.title }}
               </span>
-              <span class="font-medium text-blue">Answer</span>
+              <span class="font-medium text-coral">Answer</span>
             </a>
           }
         }
@@ -96,7 +96,7 @@ import { pageOf, SECTIONS } from './sections';
           <a
             [routerLink]="section.path"
             [attr.aria-current]="section.current ? 'true' : null"
-            [class]="section.current ? 'font-medium text-blue' : 'text-muted-foreground'"
+            [class]="section.current ? 'font-medium text-coral' : 'text-muted-foreground'"
             class="grid min-w-0 flex-1 justify-items-center gap-0.5 rounded-[10px] py-1.5 text-xs outline-none focus-visible:ring-3"
           >
             <span class="relative flex">

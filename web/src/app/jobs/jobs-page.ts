@@ -126,8 +126,8 @@ type Row = {
         @if (selecting()) {
           <span
             class="absolute -top-1 -left-1 flex size-5 items-center justify-center rounded-full border border-input bg-card text-background"
-            [class.bg-blue!]="picked().has(row.id)"
-            [class.border-blue!]="picked().has(row.id)"
+            [class.bg-slate!]="picked().has(row.id)"
+            [class.border-slate!]="picked().has(row.id)"
             aria-hidden="true"
           >
             @if (picked().has(row.id)) {
@@ -141,7 +141,7 @@ type Row = {
       <span
         class="col-span-2 col-start-2 truncate text-sm"
         [class]="
-          row.askedBy ? 'text-blue' : row.failed ? 'text-destructive' : 'text-muted-foreground'
+          row.askedBy ? 'text-coral' : row.failed ? 'text-destructive' : 'text-muted-foreground'
         "
         >{{ row.askedBy ? row.askedBy + ' wants to print this' : row.detail }}</span
       >

@@ -56,7 +56,7 @@ import { shrinkPhoto } from './shrink-photo';
               @for (name of current.photos; track name) {
                 <button
                   type="button"
-                  class="size-14 overflow-hidden rounded-lg border-2 border-transparent outline-none focus-visible:ring-3 aria-pressed:border-blue"
+                  class="size-14 overflow-hidden rounded-lg border-2 border-transparent outline-none focus-visible:ring-3 aria-pressed:border-coral"
                   [attr.aria-pressed]="name === photo()"
                   [attr.aria-label]="'Show photo ' + ($index + 1)"
                   (click)="photo.set(name)"

@@ -19,7 +19,7 @@ import { isFileOf, resultOf } from '../checks/verdict';
         <span class="min-w-0 flex-1 basis-40 wrap-anywhere" [class]="print.bad ? 'text-destructive' : 'text-muted-foreground'">
           {{ print.text }}
         </span>
-        <span class="font-medium text-blue">Checks</span>
+        <span class="font-medium text-coral">Checks</span>
       </a>
     }
   `,

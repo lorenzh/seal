@@ -34,7 +34,7 @@ const REFRESH_MS = 15_000;
           <span class="text-muted-foreground">Seal has not looked at this print yet</span>
         }
       </span>
-      <span class="font-medium text-blue">Checks</span>
+      <span class="font-medium text-coral">Checks</span>
     </a>
   `,
 })

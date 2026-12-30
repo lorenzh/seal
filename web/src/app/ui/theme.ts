@@ -27,7 +27,7 @@ export class Theme {
       document.documentElement.classList.toggle('dark', dark);
       document
         .querySelector('meta[name="theme-color"]')
-        ?.setAttribute('content', dark ? '#1b2147' : '#eef3ff');
+        ?.setAttribute('content', dark ? '#2a2220' : '#fbf3e8');
     });
   }
 

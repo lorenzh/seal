@@ -115,7 +115,7 @@ type Area = 'password' | 'passkeys' | 'two-factor';
                 />
                 <p class="text-sm">
                   On this phone?
-                  <a class="inline-block py-2 text-blue underline underline-offset-4" [href]="setup.address">
+                  <a class="inline-block py-2 text-coral underline underline-offset-4" [href]="setup.address">
                     Open the app
                   </a>
                   or type this key:

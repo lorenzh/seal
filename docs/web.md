@@ -16,8 +16,9 @@ never connects to a real printer, and its data is gone when it stops. The passwo
 
 ## Design
 
-It follows the design language of losoft.dev, adapted from a website to an application: calm surfaces,
-thin lines, one blue accent, and a seal with a spool on its nose that shows how far the print is. The colours are in
+It follows the design language of losoft.dev, adapted from a website to an application: calm surfaces, thin lines, and
+the colours of the seal instead of the blue of that site. Sand is for surfaces, dark slate for text and buttons, coral for
+links and what is chosen, and red only for errors and deleting. The project page in `site/` has the same colours. There is a seal with a spool on its nose that shows how far the print is. The colours are in
 `web/src/styles.css`, under the names Spartan uses.
 
 - The phone comes first. Lists and details are separate pages there and stand side by side from 1024 px.

@@ -191,7 +191,7 @@ import { SettingsEditor } from './settings-editor';
             } @else {
               <p class="text-muted-foreground">
                 A calibration print. Its settings are part of the test.
-                <a class="text-blue underline underline-offset-3" [routerLink]="['/profiles', 'filament', job()!.request.filament, 'calibration']">Back to the calibration</a>
+                <a class="text-coral underline underline-offset-3" [routerLink]="['/profiles', 'filament', job()!.request.filament, 'calibration']">Back to the calibration</a>
               </p>
             }
           </div>

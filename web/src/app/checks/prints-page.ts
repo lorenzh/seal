@@ -56,7 +56,7 @@ const REFRESH_MS = 15_000;
             @if (loaded()) {
               <li class="py-5">
                 No checks yet. Turn on the monitoring in the
-                <a class="text-blue underline underline-offset-3" routerLink="/settings/monitoring">settings</a>,
+                <a class="text-coral underline underline-offset-3" routerLink="/settings/monitoring">settings</a>,
                 or try it there once.
               </li>
             }

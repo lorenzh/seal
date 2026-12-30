@@ -38,7 +38,7 @@ import { classes } from '@spartan-ng/helm/utils';
 		<div class="relative flex w-full items-center group-data-vertical:w-auto group-data-vertical:flex-col">
 			<div brnSliderTrack class="bg-line-strong rounded-full data-horizontal:h-1 data-horizontal:w-full data-vertical:h-full data-vertical:w-1 relative grow overflow-hidden">
 				<div
-					class="bg-blue absolute select-none data-draggable-range:cursor-move data-horizontal:h-full data-vertical:w-full"
+					class="bg-slate absolute select-none data-draggable-range:cursor-move data-horizontal:h-full data-vertical:w-full"
 					brnSliderRange
 				></div>
 			</div>

@@ -7,8 +7,11 @@
 @import '@fontsource-variable/jetbrains-mono';
 
 /*
- * The colours of losoft.dev ("Himmel") under the names Spartan uses. `.dark` comes from
- * app/ui/theme.ts. Use these names in templates, never a colour of your own.
+ * The colours of the seal, under the names Spartan uses. `.dark` comes from app/ui/theme.ts. Use these
+ * names in templates, never a colour of your own.
+ *
+ * Coral is for links, for what is chosen and for what waits. Slate is for amounts and ticks. A bar that
+ * turns red when little is left must not be coral before, the two are too close.
  */
 :root {
   color-scheme: light;
@@ -17,62 +20,72 @@
   --radius: 0.875rem;
 
   --background: #ffffff;
-  --foreground: #1b2340;
+  --foreground: #24344a;
   --card: #ffffff;
-  --card-foreground: #1b2340;
+  --card-foreground: #24344a;
   --popover: #ffffff;
-  --popover-foreground: #1b2340;
-  --primary: #1b2340;
+  --popover-foreground: #24344a;
+  --primary: #24344a;
   --primary-foreground: #ffffff;
-  --secondary: #dfe9ff;
-  --secondary-foreground: #1b2340;
-  --muted: #eef3ff;
-  --muted-foreground: #525b78;
-  --accent: #dfe9ff;
-  --accent-foreground: #1b2340;
-  --destructive: #b3261e;
-  --border: #e0e5f1;
-  --input: #7a84a8;
-  --ring: #2456d6;
+  --secondary: #f6e6d0;
+  --secondary-foreground: #24344a;
+  --muted: #fbf3e8;
+  --muted-foreground: #56616f;
+  --accent: #f6e6d0;
+  --accent-foreground: #24344a;
+  --destructive: #a50d2c;
+  --border: #eee0cc;
+  --input: #8a8074;
+  --ring: #4a708c;
 
-  --blue: #2456d6;
-  --line-strong: #b9c2dc;
-  --grid: #b9cdfb;
-  --haze: #dfeaff;
+  --coral: #ae4328;
+  --slate: #4a708c;
+  /* The current layer and pauses in the 3D view. Has to stand out on a filament of any colour. */
+  --layer: #2456d6;
+  --line-strong: #d9c5a9;
+  /* Behind a part. Calmer than the rest, so that the colour of the filament stays true. */
+  --bed: #ece6dc;
+  --grid: #cfc5b6;
+  --haze: #f3eee6;
   /* Behind the seal. */
   --water: #cfe3ec;
 }
 
 :root.dark {
   color-scheme: dark;
-  --background: #11152e;
-  --foreground: #eceffc;
-  --card: #171c3c;
-  --card-foreground: #eceffc;
-  --popover: #11152e;
-  --popover-foreground: #eceffc;
-  --primary: #ffffff;
-  --primary-foreground: #1b2340;
-  --secondary: #28306a;
-  --secondary-foreground: #eceffc;
-  --muted: #1b2147;
-  --muted-foreground: #b0b7d6;
-  --accent: #28306a;
-  --accent-foreground: #eceffc;
-  --destructive: #ffb4ab;
-  --border: #2c3260;
-  --input: #7680b8;
-  --ring: #a9c1ff;
+  --background: #1d1816;
+  --foreground: #faf2e8;
+  --card: #2a2320;
+  --card-foreground: #faf2e8;
+  --popover: #1d1816;
+  --popover-foreground: #faf2e8;
+  --primary: #faf2e8;
+  --primary-foreground: #24344a;
+  --secondary: #4a3a33;
+  --secondary-foreground: #faf2e8;
+  --muted: #2a2220;
+  --muted-foreground: #cdbfb1;
+  --accent: #4a3a33;
+  --accent-foreground: #faf2e8;
+  --destructive: #ff8a9b;
+  --border: #41352f;
+  --input: #94857a;
+  --ring: #a9c8dc;
 
-  --blue: #a9c1ff;
-  --line-strong: #4a5290;
-  --grid: #3e4890;
-  --haze: #1d2559;
-  --water: #3d608a;
+  --coral: #ffb09a;
+  --slate: #8fb5cd;
+  --layer: #a9c1ff;
+  --line-strong: #67564b;
+  --bed: #3d3632;
+  --grid: #61564f;
+  --haze: #302a27;
+  --water: #3d5a70;
 }
 
 @theme inline {
-  --color-blue: var(--blue);
+  --color-coral: var(--coral);
+  --color-slate: var(--slate);
+  --color-layer: var(--layer);
   --color-line-strong: var(--line-strong);
   --color-haze: var(--haze);
   --color-water: var(--water);
@@ -114,7 +127,7 @@
 
 /* How many things in this part of the app wait for an answer. */
 @utility nav-badge {
-  @apply min-w-4.5 rounded-full bg-blue px-1 text-center text-[0.7rem]/4.5 font-semibold text-background tabular-nums;
+  @apply min-w-4.5 rounded-full bg-coral px-1 text-center text-[0.7rem]/4.5 font-semibold text-background tabular-nums;
 }
 
 /* A choice of two or more next to each other. The corners inside follow those of the frame. */

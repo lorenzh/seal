@@ -35,7 +35,7 @@ import { toHtml } from './markdown';
       h1 { font-size: 1.5em; letter-spacing: -0.02em; }
       h2 { font-size: 1.25em; }
       h3 { font-size: 1.1em; }
-      a { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+      a { color: var(--coral); text-decoration: underline; text-underline-offset: 3px; }
       ul { list-style: disc; }
       ol { list-style: decimal; }
       ul, ol { padding-left: 1.5em; }

@@ -45,7 +45,7 @@ const CAUSES: { kind: ProblemKind; label: string }[] = [
       <div class="grid grid-cols-[minmax(0,1fr)] gap-2">
         <p>
           Seal takes photos of a running print and asks a model by
-          <a class="text-blue underline underline-offset-3" href="https://typesafe.ai" target="_blank" rel="noreferrer">TypeSafe</a>
+          <a class="text-coral underline underline-offset-3" href="https://typesafe.ai" target="_blank" rel="noreferrer">TypeSafe</a>
           whether something went wrong, and tells you.
         </p>
         <p class="text-muted-foreground">

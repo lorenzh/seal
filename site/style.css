@@ -25,9 +25,9 @@
   --p-card: #fff;
   --p-field: #fbf3e8;
   --p-line: #ead9c2;
-  --p-button: #b63d33;
+  --p-button: #24344a;
   --p-button-text: #fff;
-  --p-accent: #b63d33;
+  --p-accent: #ae4328;
   --p-family-height: 44px;
 }
 .p-project.collie {
@@ -59,9 +59,9 @@
     --p-card: #40302b;
     --p-field: #4e3c36;
     --p-line: #5a473f;
-    --p-button: #ffb2a4;
-    --p-button-text: #3b1511;
-    --p-accent: #ffb2a4;
+    --p-button: #faf2e8;
+    --p-button-text: #24344a;
+    --p-accent: #ffb09a;
   }
   .p-project.collie {
     --p-bg-1: #0f2b24;

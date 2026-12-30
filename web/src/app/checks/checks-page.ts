@@ -37,7 +37,7 @@ const REFRESH_MS = 15_000;
                       <dd class="col-span-full h-1.5 overflow-hidden rounded-full bg-border" aria-hidden="true">
                         <span
                           class="block h-full rounded-full"
-                          [class]="answer.bad ? 'bg-destructive' : 'bg-blue'"
+                          [class]="answer.bad ? 'bg-destructive' : 'bg-slate'"
                           [style.width.%]="answer.percent"
                         ></span>
                       </dd>

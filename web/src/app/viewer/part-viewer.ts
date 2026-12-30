@@ -67,7 +67,7 @@ type Loaded = { models: Map<string, ArrayBuffer> } | { toolpath: Toolpath };
         hlmBtn
         type="button"
         variant="outline"
-        class="min-h-11 min-w-11 bg-background! aria-pressed:border-blue aria-pressed:text-blue @max-3xs:px-0"
+        class="min-h-11 min-w-11 bg-background! aria-pressed:border-coral aria-pressed:text-coral @max-3xs:px-0"
         [attr.aria-pressed]="edges.on()"
         (click)="edges.set(!edges.on())"
       >
@@ -100,11 +100,11 @@ type Loaded = { models: Map<string, ArrayBuffer> } | { toolpath: Toolpath };
               (click)="layer.set(mark.layer)"
             >
               <span
-                class="flex items-center gap-1 rounded-full bg-blue px-2 py-0.5 whitespace-nowrap text-background ring-ring/50 group-focus-visible/mark:ring-3"
+                class="flex items-center gap-1 rounded-full bg-layer px-2 py-0.5 whitespace-nowrap text-background ring-ring/50 group-focus-visible/mark:ring-3"
               >
                 <ng-icon name="lucidePause" class="text-xs" aria-hidden="true" />{{ mark.height }}
               </span>
-              <span class="h-0.5 w-3 bg-blue" aria-hidden="true"></span>
+              <span class="h-0.5 w-3 bg-layer" aria-hidden="true"></span>
             </button>
           }
         </div>
@@ -273,9 +273,9 @@ export class PartViewer {
       const token = (name: string) => style.getPropertyValue(name).trim();
       this.scene()?.setColors({
         part: HEX_COLOR.test(color) ? color : '#dfe3ee',
-        bed: token('--secondary'),
+        bed: token('--bed'),
         grid: token('--grid'),
-        highlight: token('--blue'),
+        highlight: token('--layer'),
       });
     });
   }

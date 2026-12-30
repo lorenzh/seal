@@ -47,7 +47,7 @@ import { goesOn, problemOf, STATES } from './states';
       <a
         hlmBtn
         variant="ghost"
-        class="-mr-3 min-h-11 flex-none text-blue lg:min-h-9"
+        class="-mr-3 min-h-11 flex-none text-coral lg:min-h-9"
         [attr.aria-label]="'Edit printer ' + name"
         [routerLink]="['/printer', name, 'edit']"
         >Edit printer</a
@@ -63,7 +63,7 @@ import { goesOn, problemOf, STATES } from './states';
             <ng-icon
               name="printer3d"
               class="text-2xl"
-              [class]="printer.active ? 'text-blue' : 'text-muted-foreground'"
+              [class]="printer.active ? 'text-coral' : 'text-muted-foreground'"
               aria-hidden="true"
             />
             <h2
@@ -90,7 +90,7 @@ import { goesOn, problemOf, STATES } from './states';
                 variant="ghost"
                 size="icon"
                 class="-my-0.5 -mr-2 flex-none text-xl"
-                [class]="printer.watched ? 'bg-secondary text-blue' : 'text-muted-foreground'"
+                [class]="printer.watched ? 'bg-secondary text-coral' : 'text-muted-foreground'"
                 [attr.aria-label]="'Camera of ' + printer.name"
                 [attr.aria-pressed]="printer.watched"
                 [title]="printer.watched ? 'Hide camera' : 'Show camera'"
@@ -108,7 +108,7 @@ import { goesOn, problemOf, STATES } from './states';
               <span class="min-w-0 flex-1 basis-40 wrap-anywhere">
                 {{ request.agent }} wants to print here
               </span>
-              <span class="font-medium text-blue">Answer</span>
+              <span class="font-medium text-coral">Answer</span>
             </a>
           }
           @for (request of printer.controls; track request.id) {
@@ -119,7 +119,7 @@ import { goesOn, problemOf, STATES } from './states';
               <span class="min-w-0 flex-1 basis-40 wrap-anywhere">
                 {{ request.agent }} asks: {{ request.title }}
               </span>
-              <span class="font-medium text-blue">Answer</span>
+              <span class="font-medium text-coral">Answer</span>
             </a>
           }
           @if (printer.status; as status) {

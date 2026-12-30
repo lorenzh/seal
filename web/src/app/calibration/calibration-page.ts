@@ -90,7 +90,7 @@ const STEPS: Record<CalibrationTest, { name: string; about: string }> = {
               >
                 <span
                   class="grid size-7 place-items-center rounded-full border border-line-strong text-sm tabular-nums"
-                  [class]="step.done ? 'border-blue! bg-blue text-background' : ''"
+                  [class]="step.done ? 'border-slate! bg-slate text-background' : ''"
                 >
                   @if (step.done) {
                     <ng-icon name="lucideCheck" aria-label="Done" />

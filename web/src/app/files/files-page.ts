@@ -93,16 +93,16 @@ import { countOf, filesWithin, fileTitle } from './tree';
       </div>
       @if (!selecting()) {
         <div class="flex flex-none flex-wrap gap-x-1 border-b px-2 py-1">
-          <button hlmBtn variant="ghost" class="px-2 text-blue" [attr.aria-expanded]="form() === 'new'" (click)="toggleForm('new')">
+          <button hlmBtn variant="ghost" class="px-2 text-coral" [attr.aria-expanded]="form() === 'new'" (click)="toggleForm('new')">
             {{ current() ? 'New folder' : 'New project' }}
           </button>
           @if (current(); as folder) {
-            <button hlmBtn variant="ghost" class="px-2 text-blue" [attr.aria-expanded]="form() === 'edit'" (click)="toggleForm('edit')">
+            <button hlmBtn variant="ghost" class="px-2 text-coral" [attr.aria-expanded]="form() === 'edit'" (click)="toggleForm('edit')">
               {{ folder.parentId ? 'Edit folder' : 'Edit project' }}
             </button>
           }
           @if (rows().length) {
-            <button hlmBtn variant="ghost" class="ml-auto px-2 text-blue" (click)="startSelecting()">Select</button>
+            <button hlmBtn variant="ghost" class="ml-auto px-2 text-coral" (click)="startSelecting()">Select</button>
           }
         </div>
       }
@@ -119,7 +119,7 @@ import { countOf, filesWithin, fileTitle } from './tree';
                 <li>
                   <a class="row" routerLink="/files" [queryParams]="{ folder: folder.id }">
                     <span class="row-span-2 grid size-12 flex-none place-items-center rounded-lg bg-secondary @max-[15rem]:size-6">
-                      <ng-icon name="lucideFolder" class="text-xl text-blue" aria-hidden="true" />
+                      <ng-icon name="lucideFolder" class="text-xl text-coral" aria-hidden="true" />
                     </span>
                     <span class="truncate font-medium">{{ folder.name }}</span>
                     <ng-icon name="lucideChevronRight" class="row-span-2 text-lg text-muted-foreground" aria-hidden="true" />
@@ -204,8 +204,8 @@ import { countOf, filesWithin, fileTitle } from './tree';
         @if (selecting()) {
           <span
             class="absolute -top-1 -left-1 flex size-5 items-center justify-center rounded-full border border-input bg-card text-background"
-            [class.bg-blue!]="picked().has(row.id)"
-            [class.border-blue!]="picked().has(row.id)"
+            [class.bg-slate!]="picked().has(row.id)"
+            [class.border-slate!]="picked().has(row.id)"
             aria-hidden="true"
           >
             @if (picked().has(row.id)) {

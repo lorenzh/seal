@@ -66,7 +66,7 @@ const SORT_KEY = 'spools.sort';
                   class="size-[28px]! transition-transform"
                   [class]="
                     option.chosen
-                      ? 'ring-2 ring-blue ring-offset-3 ring-offset-background'
+                      ? 'ring-2 ring-coral ring-offset-3 ring-offset-background'
                       : chosen().size
                         ? 'scale-72'
                         : ''
@@ -81,7 +81,7 @@ const SORT_KEY = 'spools.sort';
               {{ summary() }}
             </p>
             @if (chosen().size) {
-              <button hlmBtn variant="ghost" class="px-3 text-blue" (click)="chosenColors.set(none)">Clear</button>
+              <button hlmBtn variant="ghost" class="px-3 text-coral" (click)="chosenColors.set(none)">Clear</button>
             }
             <hlm-native-select
               class="w-36 max-w-full flex-none"
@@ -112,7 +112,7 @@ const SORT_KEY = 'spools.sort';
               <span class="h-1.5 w-20 overflow-hidden rounded-full bg-border lg:w-32" aria-hidden="true">
                 <span
                   class="block h-full rounded-full"
-                  [class]="spool.low ? 'bg-destructive' : 'bg-blue'"
+                  [class]="spool.low ? 'bg-destructive' : 'bg-slate'"
                   [style.width.%]="spool.share"
                 ></span>
               </span>

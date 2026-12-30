@@ -23,14 +23,14 @@ Stand next to it, with an empty plate and a small part. Keep a finger near its o
 1. "Test connection" finds the printer, and the card shows the right state and temperatures.
 2. Start a print. The card shows it within 30 seconds, and progress and time look right.
 3. Pause it, resume it, then stop it. After each one the card shows the new state.
-4. Start a print while another one runs. slicer has to refuse it.
-5. Where slicer can move the head: an agent asks for a small move at Z 50, and you confirm it.
+4. Start a print while another one runs. Seal has to refuse it.
+5. Where Seal can move the head: an agent asks for a small move at Z 50, and you confirm it.
 
 Then open an issue with the model, its firmware version and what happened.
 
 ### Secrets
 
-The API key, password or access code is in `slicer.db`, unencrypted, because the server needs it for every
+The API key, password or access code is in `seal.db`, unencrypted, because the server needs it for every
 request. Only the owner can set it. No answer of the API or the MCP tools contains it, not even for the owner. It
 is dropped when the owner changes the connection.
 
@@ -62,10 +62,10 @@ a recording of our own printer.
   state shows that this file is printing. If it does not within 30 seconds, nothing is subtracted and
   the user has to look at the printer.
 - `state` is 0 idle, 1 printing, 2 finished, 3 failed, 4 stopped, 5 paused. It can be 0
-  during a job, so `deviceState` must be 0 too. slicer calls 0 with a job `busy`.
+  during a job, so `deviceState` must be 0 too. Seal calls 0 with a job `busy`.
 - Pause, resume and stop name the file that the owner saw. They are sent only while that file prints, and
   count only when the state shows it. A print that runs out of filament or lost power has other
-  questions on the display. slicer does not answer those.
+  questions on the display. Seal does not answer those.
 - Before a print the printer heats and prepares for about 9 minutes with its own temperatures. The state
   is already 1 then, with 0 layers.
 - `video` is 1 in the status of our printer with a camera. We assume it is 0 without one. The camera also
@@ -84,7 +84,7 @@ Seen on the real printer on 2026-12-29, with TPU at 210 °C in layer 3:
 - So a resume counts as done when the printer is `busy`, and nobody waits for the heat.
 - **Never send a stop while it heats up to go on.**
   [The notes by destinal](https://github.com/destinal/scribbler/blob/main/docs/creality-lan-protocol.md) say
-  that a KE hangs after that until it is switched off. slicer refuses it, and shows no buttons meanwhile.
+  that a KE hangs after that until it is switched off. Seal refuses it, and shows no buttons meanwhile.
 
 ### Moving the head
 
@@ -106,7 +106,7 @@ a small move at Z 50, and check that `deviceState` and `curPosition` change as e
 
 `src/printer/moonraker.ts` follows the [documentation](https://moonraker.readthedocs.io).
 
-- Moonraker answers a command when its macro is done, which can take minutes. slicer waits only a moment for a
+- Moonraker answers a command when its macro is done, which can take minutes. Seal waits only a moment for a
   refusal, and then looks at the state.
 - Layers show only when the G-code tells them to Klipper with `SET_PRINT_STATS_INFO`.
 - Pictures come only from a snapshot address on the printer itself. Its settings must not make this server read
@@ -130,10 +130,10 @@ written, which is the USB drive on most printers. `ATTENTION` shows as a pause t
 - The certificate has to come from Bambu Lab (`bambu-ca.pem`) and carry the serial number. The access code goes
   nowhere else.
 - One MQTT connection stays open, because a P1 or A1 gets slow when it often has to send its full state.
-- It prints a package (`.gcode.3mf`) and not bare G-code. Orca writes it, and slicer replaces the G-code in it when
+- It prints a package (`.gcode.3mf`) and not bare G-code. Orca writes it, and Seal replaces the G-code in it when
   the job has pauses.
 - **AMS:** it prints from the slot that is loaded, or from the only one with filament. With several filled slots and none
-  loaded it refuses, because slicer does not know which spool is where. AMS HT is not supported.
+  loaded it refuses, because Seal does not know which spool is where. AMS HT is not supported.
 - Printers with two nozzles, like the H2D, are refused.
 
 ## Elegoo Centauri Carbon
@@ -159,7 +159,7 @@ runs already goes on without the server.
 
 `src/core/print-watch.ts` looks at every printer twice a minute and sends a notification when a print is
 finished, failed, paused by itself or suddenly gone. It also notices prints that were started at the printer.
-It stays quiet about what the owner did in slicer and about a print that was stopped at the display.
+It stays quiet about what the owner did in Seal and about a print that was stopped at the display.
 
 The table `watched_prints` holds what was running at the last look, so a restart of the server loses nothing.
 A printer that does not answer says nothing about its print: the news comes when it is back.

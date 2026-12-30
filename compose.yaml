@@ -1,16 +1,16 @@
 services:
-  slicer-server:
+  seal:
     build: .
     restart: unless-stopped
     # A print that is being sent to the printer is finished first. Usually it stops at once.
     stop_grace_period: 3m
     environment:
       # The address other computers use, for example http://192.0.2.10:8765. Several are separated by
-      # commas, the main one first: https://slicer.example.org,http://192.0.2.10:8765
-      SLICER_URL: ${SLICER_URL:-http://localhost:8765}
+      # commas, the main one first: https://seal.example.org,http://192.0.2.10:8765
+      SEAL_URL: ${SEAL_URL:-http://localhost:8765}
     ports:
-      # Only this computer by default. SLICER_BIND=0.0.0.0 opens it to the home network.
-      - "${SLICER_BIND:-127.0.0.1}:8765:8765"
+      # Only this computer by default. SEAL_BIND=0.0.0.0 opens it to the home network.
+      - "${SEAL_BIND:-127.0.0.1}:8765:8765"
     volumes:
       - ./data:/data
     cap_drop: [ALL]

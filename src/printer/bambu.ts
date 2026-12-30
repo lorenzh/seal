@@ -120,7 +120,7 @@ export class BambuPrinter extends Printer {
   async photo(): Promise<Uint8Array<ArrayBuffer>> {
     const { model } = await this.open();
     if (!PHOTO_MODELS.includes(model)) {
-      throw new PrinterError('slicer cannot use the camera of this printer');
+      throw new PrinterError('Seal cannot use the camera of this printer');
     }
     if (!this.camera || this.camera.ended) {
       const { host, serial, accessCode, ports, timing } = this;
@@ -143,9 +143,7 @@ export class BambuPrinter extends Printer {
   protected async checkModel(): Promise<string> {
     const { model } = await this.open();
     if (!SINGLE_NOZZLE.includes(model)) {
-      throw new PrinterError(
-        `slicer cannot print on a ${model || 'Bambu Lab printer of this kind'}`,
-      );
+      throw new PrinterError(`Seal cannot print on a ${model || 'Bambu Lab printer of this kind'}`);
     }
     return `Bambu Lab ${model}`;
   }
@@ -203,7 +201,7 @@ export class BambuPrinter extends Printer {
     const loaded = Number(tray_now);
     if (loaded === OUTSIDE) return undefined;
     if (loaded >= 0 && loaded < SLOTS) return loaded;
-    // slicer does not know which spool is in which slot, so it never picks between several.
+    // Seal does not know which spool is in which slot, so it never picks between several.
     const [slot, ...others] = filled(ams);
     if (loaded === NO_FILAMENT && slot !== undefined && slot < SLOTS && !others.length) return slot;
     throw new PrinterError('Load the filament at the printer first. Nothing was started');
@@ -260,7 +258,7 @@ export class BambuPrinter extends Printer {
   private async connect(onClose: () => void): Promise<Session> {
     const client = connectMqtt({
       ...{ protocol: 'mqtts', host: this.host, port: this.ports.mqtt, ...this.tls(this.serial) },
-      ...{ username: USER, password: this.accessCode, clientId: `slicer-${crypto.randomUUID()}` },
+      ...{ username: USER, password: this.accessCode, clientId: `seal-${crypto.randomUUID()}` },
       ...{ reconnectPeriod: 0, connectTimeout: this.timing.replyMs, keepalive: 30 },
     });
     const session: Session = {
@@ -368,7 +366,7 @@ export function modelOf(modules: Module[]): string {
     const model = OLD_NAMES[project_name] ?? OLD_NAMES[name];
     if (model) return model;
   }
-  return 'printer that slicer does not know';
+  return 'printer that Seal does not know';
 }
 
 export function readStatus(report: Report, camera: boolean, stopped: boolean): PrinterStatus {

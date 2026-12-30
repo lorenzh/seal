@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { Slicer } from '../api/slicer';
+import { Seal } from '../api/seal';
 import { PAGE_NAMES, SECTIONS, type SectionName } from './sections';
 
 /** On a phone, the title of a list that shares its place in the navigation with another one. */
@@ -30,13 +30,13 @@ import { PAGE_NAMES, SECTIONS, type SectionName } from './sections';
 })
 export class SectionSwitch {
   readonly section = input.required<SectionName>();
-  private readonly slicer = inject(Slicer);
+  private readonly seal = inject(Seal);
   protected readonly name = computed(() => SECTIONS[this.section()].name);
   protected readonly pages = computed(() =>
     SECTIONS[this.section()].pages.map((page) => ({
       path: `/${page}`,
       name: PAGE_NAMES[page],
-      waiting: page === 'jobs' ? this.slicer.waitingPrints().length : 0,
+      waiting: page === 'jobs' ? this.seal.waitingPrints().length : 0,
     })),
   );
 }

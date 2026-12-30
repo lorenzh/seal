@@ -1,6 +1,6 @@
 # Agent Instructions
 
-slicer-server runs OrcaSlicer in a container and offers slicing and shared profiles over MCP and in a
+Seal runs OrcaSlicer in a container and offers slicing and shared profiles over MCP and in a
 web interface.
 Read [docs/plan.md](docs/plan.md) before the first change: it holds the design, milestones and risks.
 
@@ -29,7 +29,7 @@ called, [docs/printing.md](docs/printing.md) before changing how the printer is 
 | `bun run db:generate` | Write a migration after a change to `src/db/schema.ts` |
 | `bun run db:auth` | Write `src/db/auth-schema.ts` again after a Better Auth upgrade or option. Then run `db:generate` |
 | `bun run dev` | The server with real slicing, a simulated printer and throwaway data on port 8790 |
-| `bun run build` | Build the `slicer-server` image |
+| `bun run build` | Build the `seal` image |
 | `docker compose up -d --build` | Run the server on port 8765 |
 
 Run `bun run test:orca` after every change to `src/orca/`, `src/core/`, `scripts/` or the `Dockerfile`.
@@ -74,7 +74,7 @@ Example: a new `duplicate_profile` tool gets its rule and test in `src/core/`, a
 - Agents only ask for prints, and to pause, resume, stop or move. Every new way to make the printer do
   something needs `requireOwner` in the core, and the proof of the owner when an agent asked.
 - The emergency pause is the one exception. While the owner turned it on for a print, an agent may pause exactly
-  that print, and slicer stops it when nobody answers. `src/core/guard.ts` decides. Never let it start, resume or
+  that print, and Seal stops it when nobody answers. `src/core/guard.ts` decides. Never let it start, resume or
   move anything, and never turn it on by default. The checks of `src/core/inspections.ts` pause through it too, only
   while the owner allows that in the settings and only when a second check with new photos agrees.
 - The API key of the monitoring is a secret like that of a printer. It goes to TypeSafe and nowhere else.

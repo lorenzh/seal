@@ -1,4 +1,4 @@
-# slicer-server
+# Seal
 
 One OrcaSlicer for every computer at home. The server runs in a single container, keeps all
 printer, process and filament profiles in one place. Coding agents use it over MCP, people in the browser.
@@ -21,8 +21,8 @@ This listens on this computer only. To open it to the home network, create a `.e
 address of this computer and start it again:
 
 ```bash
-SLICER_BIND=0.0.0.0
-SLICER_URL=http://192.0.2.10:8765
+SEAL_BIND=0.0.0.0
+SEAL_URL=http://192.0.2.10:8765
 ```
 
 Then open the address and choose a password. This works once, for the first visitor. As soon as there is a
@@ -30,21 +30,21 @@ user, a printer or a profile of your own, nobody can register any more. On such 
 with this command:
 
 ```bash
-docker compose exec slicer-server bun src/access-cli.ts password
+docker compose exec seal bun src/access-cli.ts password
 ```
 
 Without a login nobody sees or changes anything. The server also refuses requests that use a host name
-which is not in `SLICER_URL`, and requests from other websites. "Account" in the settings adds
+which is not in `SEAL_URL`, and requests from other websites. "Account" in the settings adds
 passkeys and an authenticator app. To reach the server from outside, put a proxy with HTTPS in front of
 it, see [login and access from outside](docs/login.md).
 
 ## Web interface
 
-Open the address in `SLICER_URL`. It is made for the phone first and works on larger screens too: add
+Open the address in `SEAL_URL`. It is made for the phone first and works on larger screens too: add
 an STL, choose a spool and a layer height, slice, look at the layers, print. Light and dark follow the
 sun. "Print…" opens the question that an agent would ask you in the chat.
 
-On its HTTPS address you can install slicer as an app and turn on notifications, both under "Notifications" in the
+On its HTTPS address you can install Seal as an app and turn on notifications, both under "Notifications" in the
 settings. An iPhone needs the app first: tap Share, then "Add to Home Screen".
 
 ## Connect an agent
@@ -52,22 +52,22 @@ settings. An iPhone needs the app first: tap Share, then "Add to Home Screen".
 On an HTTPS address or `localhost`, give the agent the address. It opens a page that asks you:
 
 ```bash
-claude mcp add --scope user --transport http slicer https://slicer.example.org/mcp
-codex mcp add slicer --url https://slicer.example.org/mcp
+claude mcp add --scope user --transport http seal https://seal.example.org/mcp
+codex mcp add seal --url https://seal.example.org/mcp
 ```
 
 At home without HTTPS, for scripts, and when an agent cannot sign in that way, it needs a key. Create it under "Agents" in the settings or here:
 
 ```bash
-docker compose exec slicer-server bun src/access-cli.ts key add claude
+docker compose exec seal bun src/access-cli.ts key add claude
 ```
 
-It is shown once. Give it to the agent as `SLICER_KEY`:
+It is shown once. Give it to the agent as `SEAL_KEY`:
 
 ```bash
-claude mcp add --scope user --transport http slicer http://192.0.2.10:8765/mcp \
-  --header "Authorization: Bearer $SLICER_KEY"
-codex mcp add slicer --url http://192.0.2.10:8765/mcp --bearer-token-env-var SLICER_KEY
+claude mcp add --scope user --transport http seal http://192.0.2.10:8765/mcp \
+  --header "Authorization: Bearer $SEAL_KEY"
+codex mcp add seal --url http://192.0.2.10:8765/mcp --bearer-token-env-var SEAL_KEY
 ```
 
 Other agents have a form for this: the header is `Authorization` and its value `Bearer`, a space and the key. The
@@ -141,8 +141,8 @@ A part that comes off the plate can end as a lump around the nozzle. Two things 
 
 - **Emergency pause.** Tick it when you start a print, or on the Printers page while it runs. An agent that watches
   the camera may then pause this one print without asking. You get a notification. When you do not answer within 10
-  minutes, slicer stops the print. Ask your agent to "watch the print" to use it.
-- **Print monitoring.** slicer sends photos of a running print to a model by [TypeSafe](https://typesafe.ai) and tells
+  minutes, Seal stops the print. Ask your agent to "watch the print" to use it.
+- **Print monitoring.** Seal sends photos of a running print to a model by [TypeSafe](https://typesafe.ai) and tells
   you when something looks wrong. You choose how often. It needs an API key, which you enter in the settings. If
   you allow it there, it also pauses the print when a second check confirms a problem that you chose. Nobody knows
   yet how often it is right. "Checks" shows every photo and answer.
@@ -165,7 +165,7 @@ Everything lives in `data/`. Back up this folder, see [backup and restore](docs/
 | `data/profiles/` | User profiles as a Git repository. `git log` shows every change and its reason |
 | `data/models/` | Uploaded STL files |
 | `data/documents/` | Uploaded PDF and Markdown files |
-| `data/slicer.db` | SQLite database with printers and their passwords, the API key of the monitoring, spools, projects, jobs, calibrations, settings, the login and the activity log. Keep it private |
+| `data/seal.db` | SQLite database with printers and their passwords, the API key of the monitoring, spools, projects, jobs, calibrations, settings, the login and the activity log. Keep it private |
 | `data/jobs/` | One folder per job, with its G-code |
 | `data/calibrations/` | One folder per calibration, with its photos |
 | `data/inspections/` | Photos that the monitoring sent. They go with their job |
@@ -180,7 +180,7 @@ You delete files, jobs, spools and your own profiles on their pages in the web i
 its G-code and the checks of its prints with it, but its model stays on the Files page. A deleted model stays on the disk until the last job
 that needs it is gone. A project takes everything in it along. Deleted profiles stay in the Git history.
 
-slicer deletes a job by itself when nobody sliced or printed it for 30 days. Change that, or turn it off, under
+Seal deletes a job by itself when nobody sliced or printed it for 30 days. Change that, or turn it off, under
 "Old jobs" in the settings. Calibrations stay.
 
 Older versions kept the printers in `data/printers.json`. The server takes that file over when it starts, and

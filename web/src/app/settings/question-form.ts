@@ -12,7 +12,7 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { wasCancelled } from '../api/login';
-import { errorText } from '../api/slicer';
+import { errorText } from '../api/seal';
 
 /** Something that needs a second yes from the owner. */
 export type Question = {
@@ -54,7 +54,7 @@ export type Question = {
         </div>
       }
       @if (question().password) {
-        <input class="hidden" name="username" autocomplete="username" value="slicer" readonly />
+        <input class="hidden" name="username" autocomplete="username" value="seal" readonly />
         <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
           <label hlmLabel for="password">Your password</label>
           <input

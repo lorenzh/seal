@@ -12,7 +12,7 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
-import { errorText, Slicer } from '../api/slicer';
+import { errorText, Seal } from '../api/seal';
 import type { Monitoring, ProblemKind } from '../api/types';
 import { valuesOf } from './question-form';
 import { SettingsPane } from './settings-pane';
@@ -33,7 +33,7 @@ const CAUSES: { kind: ProblemKind; label: string }[] = [
   { kind: 'blob', label: 'A lump at the nozzle' },
 ];
 
-/** Whether and how often slicer lets a model look at the prints. */
+/** Whether and how often Seal lets a model look at the prints. */
 @Component({
   selector: 'app-monitoring-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,7 +44,7 @@ const CAUSES: { kind: ProblemKind; label: string }[] = [
       <a bar hlmBtn variant="outline" routerLink="/printer/checks">Checks</a>
       <div class="grid grid-cols-[minmax(0,1fr)] gap-2">
         <p>
-          slicer takes photos of a running print and asks a model by
+          Seal takes photos of a running print and asks a model by
           <a class="text-blue underline underline-offset-3" href="https://typesafe.ai" target="_blank" rel="noreferrer">TypeSafe</a>
           whether something went wrong, and tells you.
         </p>
@@ -80,7 +80,7 @@ const CAUSES: { kind: ProblemKind; label: string }[] = [
             <span class="min-w-0 flex-1">
               Pause the print when a second check confirms the problem
               <span class="block text-sm text-muted-foreground">
-                After a find, slicer looks up to three more times with new photos. When you do not answer
+                After a find, Seal looks up to three more times with new photos. When you do not answer
                 within 10 minutes after the pause, it stops the print.
               </span>
             </span>
@@ -174,11 +174,11 @@ const CAUSES: { kind: ProblemKind; label: string }[] = [
   `,
 })
 export class MonitoringPage {
-  private readonly slicer = inject(Slicer);
+  private readonly seal = inject(Seal);
   private readonly router = inject(Router);
   protected readonly numbers = NUMBERS;
   protected readonly causes = CAUSES;
-  protected readonly monitoring = computed(() => this.slicer.settings()?.monitoring);
+  protected readonly monitoring = computed(() => this.seal.settings()?.monitoring);
   private readonly saved = computed(() => this.monitoring()?.on ?? false);
   protected readonly on = linkedSignal(() => this.saved());
   private readonly savedPause = computed(() => this.monitoring()?.pause ?? false);
@@ -195,7 +195,7 @@ export class MonitoringPage {
     return monitoring ? rhythmOf({ ...monitoring, ...this.typed() }) : '';
   });
   protected readonly cameras = computed(() =>
-    this.slicer
+    this.seal
       .printers()
       .filter((printer) => printer.online && printer.status.camera)
       .map(({ name }) => name),
@@ -242,7 +242,7 @@ export class MonitoringPage {
     this.looking.set(printer);
     this.failure.set('');
     try {
-      await this.slicer.checkNow(printer);
+      await this.seal.checkNow(printer);
       await this.router.navigateByUrl('/printer/checks');
     } catch (error) {
       this.failure.set(errorText(error));
@@ -257,7 +257,7 @@ export class MonitoringPage {
     this.busy.set(true);
     this.problem.set('');
     try {
-      await this.slicer.changeSettings({ monitoring });
+      await this.seal.changeSettings({ monitoring });
       this.typed.set({});
       toast.success('Saved');
       return true;
@@ -279,5 +279,5 @@ export function rhythmOf(
   const text = firstLayers
     ? `${every(firstMinutes)} up to layer ${firstLayers}, then ${every(laterMinutes)}.`
     : `${every(laterMinutes)}.`;
-  return `slicer looks ${text}`;
+  return `Seal looks ${text}`;
 }

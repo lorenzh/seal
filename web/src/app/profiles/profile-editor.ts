@@ -15,7 +15,7 @@ import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
-import { Slicer, showError } from '../api/slicer';
+import { Seal, showError } from '../api/seal';
 import type { Commit, Profile, ProfileKind, SettingValue } from '../api/types';
 import { BackLink } from '../ui/back-link';
 import { day, shortName } from '../ui/format';
@@ -149,7 +149,7 @@ export class ProfileEditor {
   readonly kind = input.required<ProfileKind>();
   readonly name = input.required<string>();
 
-  private readonly slicer = inject(Slicer);
+  private readonly seal = inject(Seal);
   private readonly router = inject(Router);
   protected readonly short = shortName;
   protected readonly date = day;
@@ -237,7 +237,7 @@ export class ProfileEditor {
   }
 
   protected readonly remove = async (): Promise<void> => {
-    await this.slicer.removeProfile(this.kind(), this.name());
+    await this.seal.removeProfile(this.kind(), this.name());
     await this.router.navigate(['/profiles']);
   };
 
@@ -255,7 +255,7 @@ export class ProfileEditor {
     );
     this.saving.set(true);
     try {
-      const saved = await this.slicer.saveProfile(profile.kind, name, {
+      const saved = await this.seal.saveProfile(profile.kind, name, {
         settings,
         revision: profile.revision,
         reason: this.reason(),

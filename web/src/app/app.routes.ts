@@ -5,7 +5,7 @@ export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'jobs' },
   {
     path: 'jobs',
-    title: 'Jobs · slicer',
+    title: 'Jobs · Seal',
     loadComponent: () => import('./jobs/jobs-page').then((m) => m.JobsPage),
     children: [
       { path: 'new', loadComponent: () => import('./jobs/job-page').then((m) => m.JobPage) },
@@ -14,7 +14,7 @@ export const routes: Routes = [
   },
   {
     path: 'files',
-    title: 'Files · slicer',
+    title: 'Files · Seal',
     loadComponent: () => import('./files/files-page').then((m) => m.FilesPage),
     children: [
       { path: ':id', loadComponent: () => import('./files/file-page').then((m) => m.FilePage) },
@@ -22,32 +22,32 @@ export const routes: Routes = [
   },
   {
     path: 'printer',
-    title: 'Printer · slicer',
+    title: 'Printer · Seal',
     loadComponent: () => import('./printer/printer-page').then((m) => m.PrinterPage),
   },
   {
     path: 'printer/new',
-    title: 'New printer · slicer',
+    title: 'New printer · Seal',
     loadComponent: () => import('./printer/printer-form').then((m) => m.PrinterForm),
   },
   {
     path: 'printer/checks',
-    title: 'Checks · slicer',
+    title: 'Checks · Seal',
     loadComponent: () => import('./checks/prints-page').then((m) => m.CheckedPrintsPage),
   },
   {
     path: 'printer/checks/print',
-    title: 'Checks · slicer',
+    title: 'Checks · Seal',
     loadComponent: () => import('./checks/checks-page').then((m) => m.ChecksPage),
   },
   {
     path: 'printer/:name/edit',
-    title: 'Printer · slicer',
+    title: 'Printer · Seal',
     loadComponent: () => import('./printer/printer-form').then((m) => m.PrinterForm),
   },
   {
     path: 'spools',
-    title: 'Spools · slicer',
+    title: 'Spools · Seal',
     loadComponent: () => import('./spools/spools-page').then((m) => m.SpoolsPage),
     children: [
       { path: 'new', loadComponent: () => import('./spools/spool-form').then((m) => m.SpoolForm) },
@@ -56,7 +56,7 @@ export const routes: Routes = [
   },
   {
     path: 'profiles',
-    title: 'Profiles · slicer',
+    title: 'Profiles · Seal',
     loadComponent: () => import('./profiles/profiles-page').then((m) => m.ProfilesPage),
     children: [
       {
@@ -72,7 +72,7 @@ export const routes: Routes = [
   },
   {
     path: 'settings',
-    title: 'Settings · slicer',
+    title: 'Settings · Seal',
     loadComponent: () => import('./settings/settings-page').then((m) => m.SettingsPage),
     children: [
       {
@@ -89,6 +89,10 @@ export const routes: Routes = [
       {
         path: 'account',
         loadComponent: () => import('./settings/account-page').then((m) => m.AccountPage),
+      },
+      {
+        path: 'appearance',
+        loadComponent: () => import('./settings/appearance-page').then((m) => m.AppearancePage),
       },
       {
         path: 'notifications',
@@ -122,12 +126,12 @@ export const routes: Routes = [
   { path: 'account/activity', redirectTo: 'settings/activity' },
   {
     path: 'prints/:id',
-    title: 'Print request · slicer',
+    title: 'Print request · Seal',
     loadComponent: () => import('./prints/print-request-page').then((m) => m.PrintRequestPage),
   },
   {
     path: 'controls/:id',
-    title: 'Printer request · slicer',
+    title: 'Printer request · Seal',
     loadComponent: () => import('./prints/control-request-page').then((m) => m.ControlRequestPage),
   },
   // Shown by App without the shell. Known here so the address survives signing in.

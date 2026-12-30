@@ -48,7 +48,7 @@ export type PrinterOverview = {
   plate: Plate;
   /** Where it can print. */
   space?: BuildSpace;
-  /** Where its head can go. Missing when slicer cannot move it. */
+  /** Where its head can go. Missing when Seal cannot move it. */
   moveRange?: MoveRange;
 } & ({ online: true; status: PrinterStatus } | { online: false; problem: string });
 
@@ -99,7 +99,7 @@ export class Printers {
     return this.stored().length > 0;
   }
 
-  /** Everything slicer can talk to, for the owner to choose from. */
+  /** Everything Seal can talk to, for the owner to choose from. */
   connections(): ConnectionInfo[] {
     return CONNECTIONS.map((id) => ({ id, ...CONNECTION_INFO[id] }));
   }
@@ -221,7 +221,7 @@ export class Printers {
     return { name: stored.name, profile, plate, device: this.link(stored).printer };
   }
 
-  /** Where the head of a printer can go. Refuses a printer that slicer cannot move. */
+  /** Where the head of a printer can go. Refuses a printer that Seal cannot move. */
   async moveRange(name: string): Promise<MoveRange> {
     const stored = this.find(name);
     const { moveRange } = await this.reach(stored);
@@ -229,7 +229,7 @@ export class Printers {
     throw new RequestError(
       CONNECTION_INFO[stored.connection].canMove
         ? `The machine profile of ${name} does not tell how large it is`
-        : `slicer cannot move the head of ${name}`,
+        : `Seal cannot move the head of ${name}`,
     );
   }
 
@@ -240,7 +240,7 @@ export class Printers {
   }
 
   /**
-   * Looks whether a printer that works with slicer answers there. It changes nothing on it. `name` is
+   * Looks whether a printer that works with Seal answers there. It changes nothing on it. `name` is
    * the printer that the owner edits: what they left out is as before.
    */
   async test(

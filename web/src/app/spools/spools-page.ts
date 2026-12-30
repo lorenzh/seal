@@ -9,7 +9,7 @@ import {
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
-import { Slicer } from '../api/slicer';
+import { Seal } from '../api/seal';
 import { SectionSwitch } from '../layout/section-switch';
 import { ColorDot } from '../ui/color-dot';
 import { grams, shortName } from '../ui/format';
@@ -50,7 +50,7 @@ const SORT_KEY = 'spools.sort';
         <h1 class="pane-title max-lg:sr-only">Spools</h1>
         <a hlmBtn routerLink="/spools/new">Add spool</a>
       </div>
-      @if (slicer.spools().length > 1) {
+      @if (seal.spools().length > 1) {
         <div class="flex flex-wrap items-center gap-2 border-b px-4 py-2">
           <div role="group" aria-label="Colors" class="flex min-w-0 flex-[1_1_18rem] flex-wrap">
             @for (option of colors(); track option.name) {
@@ -120,7 +120,7 @@ const SORT_KEY = 'spools.sort';
           </li>
         } @empty {
           <li class="px-3 py-8 text-center text-muted-foreground">
-            {{ slicer.loaded() ? 'Add the first spool to slice for it.' : 'Loading' }}
+            {{ seal.loaded() ? 'Add the first spool to slice for it.' : 'Loading' }}
           </li>
         }
       </ul>
@@ -131,7 +131,7 @@ const SORT_KEY = 'spools.sort';
   `,
 })
 export class SpoolsPage {
-  protected readonly slicer = inject(Slicer);
+  protected readonly seal = inject(Seal);
   protected readonly open = signal(false);
   protected readonly sorts = Object.entries(SORTS);
   protected readonly sort = signal<Sort>(savedSort());
@@ -139,7 +139,7 @@ export class SpoolsPage {
   protected readonly chosenColors = signal(this.none);
   /** Only colors there are. */
   private readonly present = computed(() => {
-    const names = new Set(this.slicer.spools().map((spool) => colorName(spool.color)));
+    const names = new Set(this.seal.spools().map((spool) => colorName(spool.color)));
     return COLORS.filter(({ name }) => names.has(name));
   });
   /** The last spool of a color may go away while it is chosen. */
@@ -155,10 +155,10 @@ export class SpoolsPage {
     this.present().map((color) => ({ ...color, chosen: this.chosen().has(color.name) })),
   );
   private readonly shown = computed(() =>
-    sortSpools(withColors(this.slicer.spools(), this.chosen()), this.sort()),
+    sortSpools(withColors(this.seal.spools(), this.chosen()), this.sort()),
   );
   protected readonly summary = computed(() => {
-    const all = this.slicer.spools().length;
+    const all = this.seal.spools().length;
     return this.chosen().size ? `${this.shown().length} of ${all} spools` : `${all} spools`;
   });
   protected readonly spools = computed(() => {

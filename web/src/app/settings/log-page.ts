@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { type LogEntry, Login } from '../api/login';
-import { errorText } from '../api/slicer';
+import { errorText } from '../api/seal';
 import { clock, day } from '../ui/format';
 import { actionText } from './log-text';
 import { SettingsPane } from './settings-pane';

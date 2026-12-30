@@ -4,7 +4,7 @@ import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmDialogTitle } from '@spartan-ng/helm/dialog';
-import { errorText, Slicer } from '../api/slicer';
+import { errorText, Seal } from '../api/seal';
 import type { Job, PrintPlan, Spool } from '../api/types';
 import { GuardChoice } from '../printer/guard-choice';
 import { duration, grams, modelTitle, temperatures } from '../ui/format';
@@ -70,7 +70,7 @@ export type PrintDialogContext = {
 export class PrintDialog {
   protected readonly context = injectBrnDialogContext<PrintDialogContext>();
   protected readonly dialog = inject(BrnDialogRef);
-  private readonly slicer = inject(Slicer);
+  private readonly seal = inject(Seal);
   private readonly result = this.context.job.result;
 
   protected readonly title = modelTitle(this.context.job.modelName);
@@ -100,7 +100,7 @@ export class PrintDialog {
   };
 
   constructor() {
-    this.slicer.preparePrint(this.request).then(
+    this.seal.preparePrint(this.request).then(
       (plan) => this.plan.set(plan),
       (error) => this.problem.set(errorText(error)),
     );
@@ -112,7 +112,7 @@ export class PrintDialog {
     this.starting.set(true);
     this.problem.set('');
     try {
-      await this.slicer.startPrint(this.request, plan.confirmationCode, this.guarded());
+      await this.seal.startPrint(this.request, plan.confirmationCode, this.guarded());
       toast.success(`${this.title} is printing`);
       this.dialog.close();
     } catch (error) {

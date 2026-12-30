@@ -3,11 +3,11 @@ import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
-import { errorText, Slicer } from '../api/slicer';
+import { errorText, Seal } from '../api/seal';
 import { valuesOf } from './question-form';
 import { SettingsPane } from './settings-pane';
 
-/** How long slicer keeps jobs that nobody uses. */
+/** How long Seal keeps jobs that nobody uses. */
 @Component({
   selector: 'app-cleanup-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -16,7 +16,7 @@ import { SettingsPane } from './settings-pane';
   template: `
     <app-settings-pane name="Old jobs">
       <p>
-        slicer deletes a job when nobody sliced or printed it for some time. Its G-code, its checks and their
+        Seal deletes a job when nobody sliced or printed it for some time. Its G-code, its checks and their
         photos go with it. This cannot be undone.
       </p>
       <p class="text-muted-foreground">
@@ -53,8 +53,8 @@ import { SettingsPane } from './settings-pane';
   `,
 })
 export class CleanupPage {
-  private readonly slicer = inject(Slicer);
-  protected readonly cleanup = computed(() => this.slicer.settings()?.cleanup);
+  private readonly seal = inject(Seal);
+  protected readonly cleanup = computed(() => this.seal.settings()?.cleanup);
   protected readonly busy = signal(false);
   protected readonly problem = signal('');
 
@@ -63,7 +63,7 @@ export class CleanupPage {
     this.busy.set(true);
     this.problem.set('');
     try {
-      await this.slicer.changeSettings({ cleanup: { afterDays } });
+      await this.seal.changeSettings({ cleanup: { afterDays } });
       toast.success('Saved');
     } catch (error) {
       this.problem.set(errorText(error));

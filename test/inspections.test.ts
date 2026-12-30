@@ -199,10 +199,10 @@ describe('the monitoring', () => {
     expect(news).toEqual([expect.stringContaining('is paused')]);
     const reason = 'a strand that sticks up, in two checks';
     expect(server.core.guard.list()).toMatchObject([
-      { forAgents: false, paused: { by: 'slicer', reason } },
+      { forAgents: false, paused: { by: 'Seal', reason } },
     ]);
     expect(server.core.audit.list().entries[0]).toMatchObject({
-      ...{ agent: 'slicer', action: 'guard-paused' },
+      ...{ agent: 'Seal', action: 'guard-paused' },
     });
     // That gives agents nothing.
     expect((await server.call('list_printers', {}))[0].emergencyPause.on).toBe(false);

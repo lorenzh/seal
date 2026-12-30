@@ -15,7 +15,7 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
-import { errorText, Slicer, showError } from '../api/slicer';
+import { errorText, Seal, showError } from '../api/seal';
 import {
   type Connection,
   PLATES,
@@ -237,7 +237,7 @@ export class PrinterForm {
   /** Set to change a printer. */
   readonly name = input<string>();
 
-  private readonly slicer = inject(Slicer);
+  private readonly seal = inject(Seal);
   private readonly router = inject(Router);
   protected readonly plates = PLATES;
   protected readonly wrapping = 'h-auto min-h-11 max-w-full whitespace-normal lg:min-h-9';
@@ -347,7 +347,7 @@ export class PrinterForm {
     title: `Remove ${this.name()}? A print that runs on it goes on.`,
     button: 'Remove',
     run: async () => {
-      await this.slicer.removePrinter(this.name() ?? '');
+      await this.seal.removePrinter(this.name() ?? '');
       await this.router.navigateByUrl('/printer');
     },
   }));
@@ -355,7 +355,7 @@ export class PrinterForm {
   protected async test(): Promise<void> {
     const access = this.access();
     this.testing.set(true);
-    const found = await this.slicer.testPrinter(access).then(
+    const found = await this.seal.testPrinter(access).then(
       ({ model, status: { state, camera } }) => ({
         ok: true,
         text: `Found: ${model}${camera ? ', with a camera' : ''}. State: ${STATES[state]}`,
@@ -372,8 +372,8 @@ export class PrinterForm {
     this.saving.set(true);
     try {
       const name = this.name();
-      if (name === undefined) await this.slicer.addPrinter(this.model());
-      else await this.slicer.changePrinter(name, this.edited());
+      if (name === undefined) await this.seal.addPrinter(this.model());
+      else await this.seal.changePrinter(name, this.edited());
       toast.success(name === undefined ? 'Printer added' : 'Saved');
       await this.router.navigateByUrl('/printer');
     } catch (error) {

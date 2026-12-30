@@ -71,7 +71,7 @@ export class PrusaLinkPrinter extends Printer {
   }
 
   async photo(): Promise<Uint8Array<ArrayBuffer>> {
-    throw new PrinterError('slicer cannot use the camera of this printer');
+    throw new PrinterError('Seal cannot use the camera of this printer');
   }
 
   protected async checkModel(): Promise<string> {
@@ -185,7 +185,7 @@ function readChallenge(header: string): Challenge {
   );
   const { realm, nonce, opaque, qop, algorithm = 'MD5' } = values;
   if (!/^digest /i.test(header) || !realm || !nonce || algorithm.toUpperCase() !== 'MD5') {
-    throw new PrinterError('The printer wants a sign-in that slicer does not know');
+    throw new PrinterError('The printer wants a sign-in that Seal does not know');
   }
   return { realm, nonce, opaque, qop: qop?.split(/, ?/).includes('auth') ? 'auth' : undefined };
 }

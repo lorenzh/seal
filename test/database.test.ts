@@ -116,7 +116,7 @@ test('does not start with a broken list of printers, and leaves the file alone',
 
 test('only the server can read the database file', async () => {
   await open();
-  expect((await stat(join(dir, 'data/slicer.db'))).mode & 0o777).toBe(0o600);
+  expect((await stat(join(dir, 'data/seal.db'))).mode & 0o777).toBe(0o600);
 });
 
 test('a backup brings everything back except the secrets, and only into a new server', async () => {

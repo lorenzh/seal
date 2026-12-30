@@ -77,7 +77,7 @@ sees when one is sent, but not what it says. The server sends only to the servic
 and Microsoft. Signing out turns them off on that device.
 
 When a push service says that a device is gone, the server forgets it and notes that in the activity. The next
-time slicer opens there it signs the device up again and sends a test notification.
+time Seal opens there it signs the device up again and sends a test notification.
 
 ## Activity
 
@@ -107,8 +107,8 @@ The proxy adds HTTPS. Passkeys need that, and they belong to the host name they 
 public address first and the one at home after it in `.env`:
 
 ```bash
-SLICER_BIND=0.0.0.0
-SLICER_URL=https://slicer.example.org,http://192.0.2.10:8765
+SEAL_BIND=0.0.0.0
+SEAL_URL=https://seal.example.org,http://192.0.2.10:8765
 ```
 
 The proxy has to pass on every path, also `/.well-known/`, and the `Host` header, allow large uploads, and wait 60 seconds for an answer. For
@@ -124,7 +124,7 @@ location / {
 ```
 
 Caddy needs only `reverse_proxy 192.0.2.10:8765`. An answer "Invalid Host" means that the header or
-`SLICER_URL` does not fit.
+`SEAL_URL` does not fit.
 
 At home over plain HTTP the password travels unprotected through your own network. Use the public address
 there too when that matters.
@@ -132,10 +132,10 @@ there too when that matters.
 ## Keys and a lost password
 
 ```bash
-docker compose exec slicer-server bun src/access-cli.ts key add claude
-docker compose exec slicer-server bun src/access-cli.ts key list
-docker compose exec slicer-server bun src/access-cli.ts key remove claude
-docker compose exec slicer-server bun src/access-cli.ts password
+docker compose exec seal bun src/access-cli.ts key add claude
+docker compose exec seal bun src/access-cli.ts key list
+docker compose exec seal bun src/access-cli.ts key remove claude
+docker compose exec seal bun src/access-cli.ts password
 ```
 
 `password` asks for a new password. It makes the user when there is none, and otherwise forgets the second
@@ -143,7 +143,7 @@ factor, the passkeys, every open browser and the agents that signed in through o
 
 ## Files to keep private
 
-`data/slicer.db` holds the password hash, the hashes of the keys and the encrypted secret of the
+`data/seal.db` holds the password hash, the hashes of the keys and the encrypted secret of the
 authenticator app. `data/auth-secret` is the key to that. Without it, open browsers, sign-ins of agents and
 the authenticator app stop working. `data/push-keys.json` signs
 notifications. Never put any of them in a shared or online backup.

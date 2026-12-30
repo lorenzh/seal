@@ -7,7 +7,7 @@ import { account, agents, passkey, pushDevices, user } from '../db/schema.ts';
 import { type Auth, allowsPasskeys, createAuth, SHORTEST_PASSWORD } from './auth.ts';
 
 /** Better Auth knows users by mail address. There is one user, and this never gets mail. */
-const OWNER = 'owner@slicer.invalid';
+const OWNER = 'owner@seal.invalid';
 const WAITING_ATTEMPTS = 5;
 /** Codes are valid for the 30 seconds before and after theirs too. */
 const CODE_LIFE_MS = 2 * 60 * 1000;
@@ -304,10 +304,10 @@ export class Owner {
     checkLength(password);
     // Users are the same for every address, and this one brings nothing for agents along.
     const { internalAdapter, password: passwords } =
-      await this.auth('http://slicer.invalid').$context;
+      await this.auth('http://seal.invalid').$context;
     const hash = await passwords.hash(password);
     const created = await internalAdapter.createUser(
-      { email: OWNER, name: 'slicer', emailVerified: true },
+      { email: OWNER, name: 'Seal', emailVerified: true },
       { method: 'email-password' },
     );
     await internalAdapter.linkAccount({
@@ -426,7 +426,7 @@ function checkLength(password: string): void {
 }
 
 function needsPasskeys(origin: string): void {
-  if (!allowsPasskeys(origin)) throw new RequestError('Passkeys need the HTTPS address of slicer');
+  if (!allowsPasskeys(origin)) throw new RequestError('Passkeys need the HTTPS address of Seal');
 }
 
 /** Waits for Better Auth. Returns undefined when it says no, and passes on when it failed. */

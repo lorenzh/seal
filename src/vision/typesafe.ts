@@ -113,7 +113,7 @@ export async function judge(
   const parsed = reply.safeParse(raw);
   const answers = Object.keys(QUESTIONS).map((name) => [name, parsed.data?.answers[name]?.noul]);
   if (!parsed.success || answers.some(([, value]) => value === undefined)) {
-    throw new VisionError('TypeSafe answered something that slicer does not understand');
+    throw new VisionError('TypeSafe answered something that Seal does not understand');
   }
   const { model, usage } = parsed.data;
   return { model, answers: Object.fromEntries(answers), tokens: usage.input_tokens, raw };

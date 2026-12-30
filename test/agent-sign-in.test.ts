@@ -161,7 +161,7 @@ test('lets an agent in after the owner agreed, and keeps it when the browser sig
   expect(await listed.text()).toContain('"content"');
   // The token is for MCP only.
   const api = await server.anonymous('/api/spools', {
-    headers: { Host: 'slicer.example', Authorization: `Bearer ${issued.access_token}` },
+    headers: { Host: 'seal.example', Authorization: `Bearer ${issued.access_token}` },
   });
   expect(api.status).toBe(401);
 
@@ -207,7 +207,7 @@ test('refuses changed questions and other places to go back to', async () => {
 
   const elsewhere = { redirect_uri: 'https://evil.example/callback' };
   const to = locationOf(await owner.fetch('GET', authorizePath(elsewhere)));
-  expect([to.host, to.searchParams.get('error')]).toEqual(['slicer.example', 'invalid_redirect']);
+  expect([to.host, to.searchParams.get('error')]).toEqual(['seal.example', 'invalid_redirect']);
   // A question is good for ten minutes.
   setSystemTime(new Date(Date.now() + 11 * 60 * 1000));
   expect((await answer(query)).status).toBe(400);
@@ -274,7 +274,7 @@ test('believes no token that it did not make for MCP', async () => {
   ];
   for (const wrong of forged) expect((await callTool(wrong, 'list_spools')).status).toBe(401);
   // The other address has no tokens of its own.
-  expect((await callTool(token, 'list_spools', {}, 'slicer.test:8765')).status).toBe(401);
+  expect((await callTool(token, 'list_spools', {}, 'seal.test:8765')).status).toBe(401);
 });
 
 test('notes what an agent did under its name', async () => {

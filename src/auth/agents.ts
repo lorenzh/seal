@@ -36,7 +36,7 @@ export class Agents {
   addKey(name: string): string {
     const wanted = checkName(name);
     if (this.isTaken(wanted)) throw new RequestError(`There is an agent named "${wanted}" already`);
-    const key = `slicer_${randomBytes(32).toString('base64url')}`;
+    const key = `seal_${randomBytes(32).toString('base64url')}`;
     this.insert({ name: wanted, keyHash: hashOf(key) });
     return key;
   }

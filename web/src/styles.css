@@ -7,8 +7,8 @@
 @import '@fontsource-variable/jetbrains-mono';
 
 /*
- * The colours of losoft.dev ("Himmel") under the names Spartan uses. `.dark` follows the sun, see
- * app/sky/daylight.ts. Use these names in templates, never a colour of your own.
+ * The colours of losoft.dev ("Himmel") under the names Spartan uses. `.dark` comes from
+ * app/ui/theme.ts. Use these names in templates, never a colour of your own.
  */
 :root {
   color-scheme: light;
@@ -39,6 +39,8 @@
   --line-strong: #b9c2dc;
   --grid: #b9cdfb;
   --haze: #dfeaff;
+  /* Behind the seal. */
+  --water: #cfe3ec;
 }
 
 :root.dark {
@@ -66,12 +68,14 @@
   --line-strong: #4a5290;
   --grid: #3e4890;
   --haze: #1d2559;
+  --water: #3d608a;
 }
 
 @theme inline {
   --color-blue: var(--blue);
   --color-line-strong: var(--line-strong);
   --color-haze: var(--haze);
+  --color-water: var(--water);
 }
 
 @layer base {

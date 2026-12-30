@@ -240,7 +240,7 @@ export type Guard = {
   file: string;
   /** False when only the monitoring paused it. */
   forAgents: boolean;
-  /** Set once someone used it. slicer stops the print at `stopsAt` when nobody answers. */
+  /** Set once someone used it. Seal stops the print at `stopsAt` when nobody answers. */
   paused?: { at: string; by: string; reason: string; stopsAt: string };
 };
 

@@ -16,8 +16,9 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmToggleGroup, HlmToggleGroupItem } from '@spartan-ng/helm/toggle-group';
-import { Slicer, showError } from '../api/slicer';
+import { Seal, showError } from '../api/seal';
 import type { Calibration, CalibrationTest } from '../api/types';
+import { Spinner } from '../mascot/spinner';
 import { duration, grams, shortName } from '../ui/format';
 import { PartViewer } from '../viewer/part-viewer';
 import { heightOf, valueAtHeight, valueText } from './reading';
@@ -28,6 +29,7 @@ import { shrinkPhoto } from './shrink-photo';
   selector: 'app-calibration-step',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    Spinner,
     HlmButton,
     HlmInput,
     HlmLabel,
@@ -83,7 +85,10 @@ import { shrinkPhoto } from './shrink-photo';
               <div class="h-[44dvh] rounded-xl bg-haze"></div>
             }
           } @else {
-            <p class="grid h-[44dvh] place-items-center rounded-xl bg-haze text-muted-foreground">
+            <p class="flex h-[44dvh] items-center justify-center gap-2 rounded-xl bg-haze text-muted-foreground">
+              @if (job()?.status !== 'failed') {
+                <app-spinner [color]="color()" />
+              }
               {{ job()?.status === 'failed' ? 'Slicing failed' : 'Slicing' }}
             </p>
           }
@@ -200,7 +205,7 @@ export class CalibrationStep {
   readonly outdated = input(false);
   readonly changed = output<void>();
 
-  private readonly slicer = inject(Slicer);
+  private readonly seal = inject(Seal);
   protected readonly time = duration;
   protected readonly weight = grams;
   protected readonly heightOf = heightOf;
@@ -208,13 +213,13 @@ export class CalibrationStep {
 
   protected readonly scale = computed(() => this.calibration()?.scale);
   protected readonly job = computed(() =>
-    this.slicer.jobs().find((job) => job.id === this.calibration()?.jobId),
+    this.seal.jobs().find((job) => job.id === this.calibration()?.jobId),
   );
   protected readonly printed = computed(() =>
-    this.slicer.spools().some((s) => s.prints.some((p) => p.jobId === this.calibration()?.jobId)),
+    this.seal.spools().some((s) => s.prints.some((p) => p.jobId === this.calibration()?.jobId)),
   );
   protected readonly color = computed(
-    () => this.slicer.spools().find((s) => s.filamentProfile === this.filament())?.color,
+    () => this.seal.spools().find((s) => s.filamentProfile === this.filament())?.color,
   );
   /** The newest photo, until the user picks another one. */
   protected readonly photo = linkedSignal(() => this.photoNames().at(-1));
@@ -253,7 +258,7 @@ export class CalibrationStep {
     return this.run(async () => {
       const [printer, process] = [this.printer(), this.process()];
       if (!printer || !process) return;
-      await this.slicer.startCalibration({
+      await this.seal.startCalibration({
         ...{ filament: this.filament(), test: this.test(), printer, process },
       });
     });
@@ -263,14 +268,14 @@ export class CalibrationStep {
     const [file, id] = [input.files?.[0], this.id()];
     input.value = '';
     return this.run(async () => {
-      if (file && id) await this.slicer.addPhoto(id, await shrinkPhoto(file));
+      if (file && id) await this.seal.addPhoto(id, await shrinkPhoto(file));
     });
   }
 
   protected removePhoto(name: string): Promise<void> {
     return this.run(async () => {
       const id = this.id();
-      if (id) await this.slicer.removePhoto(id, name);
+      if (id) await this.seal.removePhoto(id, name);
     });
   }
 
@@ -278,13 +283,13 @@ export class CalibrationStep {
     return this.run(async () => {
       const [id, value] = [this.id(), this.chosen()];
       if (!id || value === undefined) return;
-      await this.slicer.acceptCalibration(id, value);
+      await this.seal.acceptCalibration(id, value);
       toast.success(`${this.text(value)} is in the profile`);
     });
   }
 
   protected async copyQuestion(): Promise<void> {
-    const question = `Look at the photos of the ${this.test().replace('_', ' ')} calibration for ${shortName(this.filament())} on the slicer server and suggest a value. Its id is ${this.id()}.`;
+    const question = `Look at the photos of the ${this.test().replace('_', ' ')} calibration for ${shortName(this.filament())} on the Seal server and suggest a value. Its id is ${this.id()}.`;
     try {
       await navigator.clipboard.writeText(question);
       toast.success('Copied');

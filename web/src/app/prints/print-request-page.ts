@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import type { Proof } from '../api/login';
-import { Slicer } from '../api/slicer';
+import { Seal } from '../api/seal';
 import type { AskedPrint } from '../api/types';
 import { describeSettings, pauseText } from '../jobs/job-settings';
 import { GuardChoice } from '../printer/guard-choice';
@@ -109,7 +109,7 @@ const ANSWERED: Record<Exclude<AskedPrint['state'], 'waiting'>, string> = {
               />
             }
           </div>
-        } @else if (slicer.askedPrints.known()) {
+        } @else if (seal.askedPrints.known()) {
           <p>This request is gone. The agent has to ask again.</p>
         }
       </div>
@@ -118,12 +118,12 @@ const ANSWERED: Record<Exclude<AskedPrint['state'], 'waiting'>, string> = {
 })
 export class PrintRequestPage {
   readonly id = input.required<string>();
-  protected readonly slicer = inject(Slicer);
+  protected readonly seal = inject(Seal);
   private readonly router = inject(Router);
   protected readonly answered = ANSWERED;
 
   protected readonly asked = computed(() =>
-    this.slicer.askedPrints().requests.find(({ id }) => id === this.id()),
+    this.seal.askedPrints().requests.find(({ id }) => id === this.id()),
   );
   protected readonly title = computed(() => {
     const { agent, printer, title } = this.asked() ?? { agent: '', printer: '', title: '' };
@@ -131,7 +131,7 @@ export class PrintRequestPage {
     return modelTitle(job?.modelName ?? (agent && title.replace(` on ${printer}`, '')));
   });
   private readonly job = computed(() =>
-    this.slicer.jobs().find(({ id }) => id === this.asked()?.jobId),
+    this.seal.jobs().find(({ id }) => id === this.asked()?.jobId),
   );
   /** Stays the same while the jobs load again, so that the model does not. */
   protected readonly modelId = computed(() => this.job()?.request.modelId);
@@ -141,10 +141,10 @@ export class PrintRequestPage {
     return (job?.status === 'done' && job.result.pauses) || [];
   });
   protected readonly spool = computed(() =>
-    this.slicer.spools().find(({ id }) => id === this.asked()?.spoolId),
+    this.seal.spools().find(({ id }) => id === this.asked()?.spoolId),
   );
   private readonly printer = computed(() =>
-    this.slicer.printers().find(({ name }) => name === this.asked()?.printer),
+    this.seal.printers().find(({ name }) => name === this.asked()?.printer),
   );
   protected readonly plate = computed(() => this.job()?.request.plate ?? 'plate');
   protected readonly hasCamera = computed(() => {
@@ -174,9 +174,9 @@ export class PrintRequestPage {
   }
 
   protected readonly confirm = async (proof: Proof): Promise<void> => {
-    await this.slicer.confirmPrint(this.id(), proof, this.guarded());
+    await this.seal.confirmPrint(this.id(), proof, this.guarded());
     toast.success(`${this.title()} is printing`);
     await this.router.navigateByUrl('/printer');
   };
-  protected readonly refuse = () => this.slicer.refusePrint(this.id());
+  protected readonly refuse = () => this.seal.refusePrint(this.id());
 }

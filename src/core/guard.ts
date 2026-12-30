@@ -15,8 +15,8 @@ const RESUMED_MS = 60_000;
 const LOOK_MS = 15_000;
 const LONGEST_REASON = 200;
 
-/** For what slicer does on its own. */
-export const SLICER: Agent = { id: 'slicer', name: 'slicer' };
+/** For what Seal does on its own. */
+export const SEAL: Agent = { id: 'seal', name: 'Seal' };
 
 type Stored = typeof guardedPrints.$inferSelect;
 type Print = Pick<Stored, 'printer' | 'file'>;
@@ -118,13 +118,13 @@ export class Guard {
   async pauseByMonitoring(printer: string, file: string, reason: string): Promise<boolean> {
     const { device } = await this.printers.get(printer);
     const status = await device.status().catch((error) => {
-      this.tellNotPaused({ printer, file }, SLICER, reason, error);
+      this.tellNotPaused({ printer, file }, SEAL, reason, error);
       throw error;
     });
     if (status.file !== file || status.state !== 'printing') return false;
     const known = this.find(printer);
     const forAgents = known?.file === file && known.forAgents;
-    await this.halt(this.put({ printer, file, forAgents }), SLICER, reason);
+    await this.halt(this.put({ printer, file, forAgents }), SEAL, reason);
     return true;
   }
 
@@ -144,7 +144,7 @@ export class Guard {
     this.tell(
       print,
       `${title} is paused`,
-      `${by.name} sees: ${reason}. slicer stops the print in ${minutes} minutes when you do not answer.`,
+      `${by.name} sees: ${reason}. Seal stops the print in ${minutes} minutes when you do not answer.`,
     );
   }
 
@@ -197,12 +197,12 @@ export class Guard {
       if (!(error instanceof PrinterError)) throw error;
       if (!this.stuck.has(print.printer)) {
         this.stuck.add(print.printer);
-        this.tell(print, `Look at ${title} now`, `slicer could not stop it. ${error.message}`);
+        this.tell(print, `Look at ${title} now`, `Seal could not stop it. ${error.message}`);
       }
       return;
     }
     this.forget(print.printer);
-    actAs(SLICER, () =>
+    actAs(SEAL, () =>
       this.audit.add('guard-stopped', `${title} on ${print.printer}: ${print.reason}`),
     );
     this.tell(print, `${title} is stopped`, `Nobody answered. The reason was: ${print.reason}.`);
@@ -213,7 +213,7 @@ export class Guard {
     this.tell(
       print,
       `Look at ${fileTitle(print.file)} now`,
-      `${by.name} sees: ${reason}. slicer could not pause it. ${problem}`,
+      `${by.name} sees: ${reason}. Seal could not pause it. ${problem}`,
     );
   }
 

@@ -46,7 +46,7 @@ export function exportBackup(db: Db): z.infer<typeof backup> {
 export function restoreBackup(db: Db, content: unknown): Record<string, number> {
   const parsed = backup.safeParse(content);
   if (!parsed.success) {
-    throw new RequestError(`This is no backup of slicer:\n${z.prettifyError(parsed.error)}`);
+    throw new RequestError(`This is no backup of Seal:\n${z.prettifyError(parsed.error)}`);
   }
   const names = Object.keys(TABLES) as Name[];
   const used = names.find((name) => db.select().from(TABLES[name]).limit(1).get());

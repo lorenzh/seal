@@ -9,7 +9,7 @@ bun src/backup-cli.ts restore < database.json    read it into a new, empty serve
 const [action] = Bun.argv.slice(2);
 try {
   if (action !== 'export' && action !== 'restore') throw new RequestError(USAGE);
-  const db = await openDatabase(Bun.env.SLICER_DATA ?? 'data');
+  const db = await openDatabase(Bun.env.SEAL_DATA ?? 'data');
   if (action === 'export') console.log(JSON.stringify(exportBackup(db), null, 2));
   else {
     const content = await Bun.stdin.json().catch(() => {

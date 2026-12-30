@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
 import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
-import { Slicer } from '../api/slicer';
+import { Seal } from '../api/seal';
 import { idsWithin } from './tree';
 
 /** Chooses a project or folder, or none. */
@@ -27,9 +27,9 @@ export class PlaceSelect {
   readonly none = input('No project');
   /** A folder that moves cannot go into itself. */
   readonly without = input<string>();
-  private readonly slicer = inject(Slicer);
+  private readonly seal = inject(Seal);
   protected readonly folders = computed(() => {
-    const { folders } = this.slicer.library();
+    const { folders } = this.seal.library();
     const without = this.without();
     if (!without) return folders;
     const own = new Set(idsWithin(folders, without));

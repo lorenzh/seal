@@ -22,8 +22,8 @@ import { HlmToggleGroup, HlmToggleGroupItem } from '@spartan-ng/helm/toggle-grou
 import type { BuildSpace, PlateObject } from '../api/types';
 import { millimeters } from '../jobs/job-settings';
 import { plainObject, sameObjects } from '../jobs/plate';
-import { Daylight } from '../sky/daylight';
 import { HEX_COLOR } from '../ui/format';
+import { Theme } from '../ui/theme';
 import { layersUpTo, layerTops, type Toolpath } from './gcode';
 import { PartScene, type Size } from './scene';
 
@@ -179,7 +179,7 @@ export class PartViewer {
     [...new Set(this.shown().map((object) => object.modelId))].join(),
   );
 
-  private readonly daylight = inject(Daylight);
+  private readonly theme = inject(Theme);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly scene = signal<PartScene | undefined>(undefined);
 
@@ -251,7 +251,7 @@ export class PartViewer {
       this.scene()?.setLayer(this.layer());
     });
     effect(() => {
-      this.daylight.night();
+      this.theme.dark();
       const color = this.color() ?? '';
       const style = getComputedStyle(document.documentElement);
       const token = (name: string) => style.getPropertyValue(name).trim();

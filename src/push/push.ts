@@ -30,7 +30,7 @@ type Send = typeof sendNotification;
 
 /** Shows notifications on the devices of the owner. The only code that talks to push services. */
 export class Push {
-  /** A push service said that a device is gone, for example because slicer was installed again. */
+  /** A push service said that a device is gone, for example because Seal was installed again. */
   onLost: () => void = () => {};
 
   private constructor(

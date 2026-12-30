@@ -6,7 +6,7 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { renderSVG } from 'uqr';
 import { Login, type Security } from '../api/login';
 import { Notifications } from '../api/notifications';
-import { errorText, showError } from '../api/slicer';
+import { errorText, showError } from '../api/seal';
 import { day } from '../ui/format';
 import { type Question, QuestionForm, valuesOf } from './question-form';
 import { SettingsPane } from './settings-pane';
@@ -71,7 +71,7 @@ type Area = 'password' | 'passkeys' | 'two-factor';
                 Add a passkey
               </button>
             } @else {
-              <p>To add one, open slicer on its HTTPS address.</p>
+              <p>To add one, open Seal on its HTTPS address.</p>
             }
           </section>
 
@@ -259,7 +259,7 @@ export class AccountPage {
   protected saveCodes(): void {
     const link = document.createElement('a');
     link.href = `data:text/plain,${encodeURIComponent(`${this.recoveryCodes().join('\n')}\n`)}`;
-    link.download = 'slicer-recovery-codes.txt';
+    link.download = 'seal-recovery-codes.txt';
     link.click();
   }
 

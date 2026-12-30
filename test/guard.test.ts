@@ -92,7 +92,7 @@ test('an agent pauses only while the owner allows it, and the print stops withou
   expect(notices.at(-1)?.title).toContain('is stopped');
   expect(server.core.guard.list()).toEqual([]);
   expect(actions().slice(0, 3)).toEqual([
-    ['guard-stopped', 'slicer'],
+    ['guard-stopped', 'Seal'],
     ['guard-paused', 'Tester'],
     ['guard-on', null],
   ]);
@@ -183,7 +183,7 @@ test('the owner chooses what the notifications are about', async () => {
   const everything = { requests: true, finished: true, help: true, emergency: true, checks: true };
   const news = { printer: 'Ender', file: 'a.gcode', body: 'x' };
   const asked = { id: 'r', agent: 'Tester', expiresAt: new Date(Date.now() + 60_000).toJSON() };
-  /** Lets every part of slicer tell something, and returns what arrives. */
+  /** Lets every part of Seal tell something, and returns what arrives. */
   const arrives = async () => {
     notices = [];
     core.controlRequests.onAsked({ ...asked, title: 'Pause' } as never);

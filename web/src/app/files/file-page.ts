@@ -13,7 +13,7 @@ import { lucideDownload, lucidePencil } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
-import { Slicer, showError } from '../api/slicer';
+import { Seal, showError } from '../api/seal';
 import { BackLink } from '../ui/back-link';
 import { day, fileSize, modelTitle, shortName } from '../ui/format';
 import { RemoveButton } from '../ui/remove-button';
@@ -68,7 +68,7 @@ import { fileTitle, isMarkdown } from './tree';
       <div class="flex min-h-0 flex-1 flex-col max-xl:overflow-y-auto xl:flex-row">
         @if (file.kind === 'model') {
           @defer (on immediate) {
-            <app-part-viewer class="min-h-[44dvh] flex-none xl:min-h-0 xl:flex-1" [modelId]="file.id" [space]="slicer.printers()[0]?.space" />
+            <app-part-viewer class="min-h-[44dvh] flex-none xl:min-h-0 xl:flex-1" [modelId]="file.id" [space]="seal.printers()[0]?.space" />
           } @placeholder {
             <div class="min-h-[44dvh] flex-none bg-linear-to-b from-haze to-background xl:flex-1"></div>
           }
@@ -152,7 +152,7 @@ import { fileTitle, isMarkdown } from './tree';
     } @else {
       <div class="pane-bar lg:hidden"><app-back-link to="/files" label="All files" /></div>
       <p class="m-auto p-4 text-muted-foreground">
-        {{ slicer.library.known() ? 'This file does not exist.' : 'Loading' }}
+        {{ seal.library.known() ? 'This file does not exist.' : 'Loading' }}
       </p>
     }
   `,
@@ -160,7 +160,7 @@ import { fileTitle, isMarkdown } from './tree';
 export class FilePage {
   readonly id = input.required<string>();
 
-  protected readonly slicer = inject(Slicer);
+  protected readonly seal = inject(Seal);
   private readonly router = inject(Router);
   protected readonly title = fileTitle;
   protected readonly size = fileSize;
@@ -170,7 +170,7 @@ export class FilePage {
   protected readonly details = linkedSignal({ source: this.id, computation: () => false });
 
   protected readonly file = computed(() =>
-    this.slicer.library().files.find(({ id }) => id === this.id()),
+    this.seal.library().files.find(({ id }) => id === this.id()),
   );
   protected readonly content = computed(() => `/api/files/${this.id()}/content`);
   protected readonly markdown = computed(() => isMarkdown(this.file()?.name ?? ''));
@@ -189,7 +189,7 @@ export class FilePage {
     () => this.name().trim() !== this.savedName() || this.place() !== this.savedPlace(),
   );
   protected readonly jobs = computed(() =>
-    this.slicer
+    this.seal
       .jobs()
       .filter(
         ({ request }) =>
@@ -213,7 +213,7 @@ export class FilePage {
     this.busy.set(true);
     try {
       const [name, folderId] = [this.name().trim(), this.place()];
-      await this.slicer.changeFile(this.id(), {
+      await this.seal.changeFile(this.id(), {
         ...(name !== this.savedName() && { name }),
         ...(folderId !== this.savedPlace() && { folderId }),
       });
@@ -226,7 +226,7 @@ export class FilePage {
 
   protected readonly remove = async (): Promise<void> => {
     const folder = this.savedPlace();
-    await this.slicer.removeFile(this.id());
+    await this.seal.removeFile(this.id());
     await this.router.navigate(['/files'], { queryParams: folder ? { folder } : {} });
   };
 }

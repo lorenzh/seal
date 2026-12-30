@@ -234,7 +234,7 @@ test('deletes jobs that nobody used for 30 days, as long as the owner wants that
   expect(await exists(data('jobs', id(1)))).toBe(false);
   expect(checks()).toEqual(['check-5', 'check-3', 'check-2']);
   expect(server.core.audit.list().entries[0]).toMatchObject({
-    ...{ agent: 'slicer', action: 'job-removed', subject: 'part.stl' },
+    ...{ agent: 'Seal', action: 'job-removed', subject: 'part.stl' },
   });
 });
 

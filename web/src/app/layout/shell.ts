@@ -8,7 +8,7 @@ import {
   lucideSettings,
   lucideSlidersHorizontal,
 } from '@ng-icons/lucide';
-import { Slicer } from '../api/slicer';
+import { Seal } from '../api/seal';
 import { printer3d } from '../ui/printer-icon';
 import { NowPrinting } from './now-printing';
 import { pageOf, SECTIONS } from './sections';
@@ -38,7 +38,7 @@ import { pageOf, SECTIONS } from './sections';
         routerLink="/jobs"
         class="hidden items-center gap-2.5 rounded-lg px-2.5 pt-3 pb-2 text-base font-semibold outline-none focus-visible:ring-3 lg:flex"
       >
-        <img src="favicon.svg" alt="" class="size-5" />slicer
+        <img src="favicon.svg" alt="" class="size-5" />Seal
       </a>
 
       <div class="flex gap-2 lg:contents">
@@ -57,12 +57,12 @@ import { pageOf, SECTIONS } from './sections';
       <main
         class="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-background lg:col-start-2 lg:row-span-3 lg:row-start-1"
       >
-        @if (slicer.unreachable()) {
+        @if (seal.unreachable()) {
           <p role="alert" class="border-b px-4 py-2 text-destructive">
             The server cannot be reached. This page keeps trying.
           </p>
         }
-        @for (asked of slicer.waitingPrints(); track asked.id) {
+        @for (asked of seal.waitingPrints(); track asked.id) {
           @if (!isOpen(asked.id)) {
             <a
               [routerLink]="['/prints', asked.id]"
@@ -75,7 +75,7 @@ import { pageOf, SECTIONS } from './sections';
             </a>
           }
         }
-        @for (asked of slicer.waitingControls(); track asked.id) {
+        @for (asked of seal.waitingControls(); track asked.id) {
           @if (!isOpen(asked.id)) {
             <a
               [routerLink]="['/controls', asked.id]"
@@ -136,22 +136,22 @@ import { pageOf, SECTIONS } from './sections';
   `,
 })
 export class Shell {
-  protected readonly slicer = inject(Slicer);
+  protected readonly seal = inject(Seal);
   private readonly router = inject(Router);
   protected readonly items = computed(() => [
     {
       path: '/jobs',
       name: 'Jobs',
       icon: 'lucideBox',
-      count: this.slicer.jobs().length,
+      count: this.seal.jobs().length,
       /** Prints that agents ask for. */
-      waiting: this.slicer.waitingPrints().length,
+      waiting: this.seal.waitingPrints().length,
     },
     {
       path: '/files',
       name: 'Files',
       icon: 'lucideFolder',
-      count: this.slicer.library().files.length,
+      count: this.seal.library().files.length,
       waiting: 0,
     },
     {
@@ -159,13 +159,13 @@ export class Shell {
       name: 'Printers',
       icon: 'printer3d',
       count: 0,
-      waiting: this.slicer.waitingControls().length,
+      waiting: this.seal.waitingControls().length,
     },
     {
       path: '/spools',
       name: 'Spools',
       icon: 'lucideDisc3',
-      count: this.slicer.spools().length,
+      count: this.seal.spools().length,
       waiting: 0,
     },
     { path: '/profiles', name: 'Profiles', icon: 'lucideSlidersHorizontal', count: 0, waiting: 0 },
@@ -185,8 +185,8 @@ export class Shell {
   });
   protected readonly sections = computed(() => {
     const waiting: Record<string, number> = {
-      Parts: this.slicer.waitingPrints().length,
-      Printers: this.slicer.waitingControls().length,
+      Parts: this.seal.waitingPrints().length,
+      Printers: this.seal.waitingControls().length,
     };
     return Object.values(SECTIONS).map(({ name, icon, pages }) => ({
       ...{ name, icon, waiting: waiting[name] ?? 0 },

@@ -57,7 +57,7 @@ beforeEach(async () => {
   for (const { id, modelName } of sliced) {
     await Bun.write(join(dir, 'data/jobs', id, modelName.replace('stl', 'gcode')), 'G28\n');
   }
-  await Bun.write(join(dir, 'web/index.html'), '<title>slicer</title>');
+  await Bun.write(join(dir, 'web/index.html'), '<title>Seal</title>');
   await Bun.write(join(dir, 'web/main-ABCD1234.js'), 'app');
   const [orca, data, web] = [join(dir, 'orca'), join(dir, 'data'), join(dir, 'web')];
   server = await connect(orca, data, () => printer.connect(), web);
@@ -266,7 +266,7 @@ test('refuses changes from other sites and forms', async () => {
   expect((await send({ ...json, Origin: 'http://evil.example' })).status).toBe(403);
   expect((await send({ ...json, Host: 'evil.example' })).status).toBe(403);
   expect((await send({ 'Content-Type': 'text/plain' })).status).toBe(400);
-  expect((await send({ ...json, Origin: 'http://slicer.test:8765' })).status).toBe(200);
+  expect((await send({ ...json, Origin: 'http://seal.test:8765' })).status).toBe(200);
 });
 
 test('serves the web interface without hiding what is missing', async () => {
@@ -274,8 +274,8 @@ test('serves the web interface without hiding what is missing', async () => {
     const response = await server.request(path);
     return [response.status, await response.text()] as const;
   };
-  expect(await get('/')).toEqual([200, '<title>slicer</title>']);
-  expect(await get(`/jobs/${job('1', '').id}`)).toEqual([200, '<title>slicer</title>']);
+  expect(await get('/')).toEqual([200, '<title>Seal</title>']);
+  expect(await get(`/jobs/${job('1', '').id}`)).toEqual([200, '<title>Seal</title>']);
   expect(await get('/main-ABCD1234.js')).toEqual([200, 'app']);
   expect((await get('/missing.js'))[0]).toBe(404);
   expect((await get('/api/missing'))[0]).toBe(404);

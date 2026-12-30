@@ -135,7 +135,7 @@ export async function slice(
   }
 }
 
-/** Orca makes the package before slicer adds the pauses. The printer compares the checksum in it. */
+/** Orca makes the package before Seal adds the pauses. The printer compares the checksum in it. */
 export function replaceGcode(bambu: Uint8Array, gcode: string): Uint8Array {
   const files = unzipSync(bambu);
   const plate = 'Metadata/plate_1.gcode';

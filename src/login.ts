@@ -53,6 +53,9 @@ export async function actorOf(
   return (await owner.isSignedIn(origin, request.headers)) ? 'owner' : undefined;
 }
 
+/** Keys from before the rename start with `slicer_` and still work. */
+const AGENT_KEY = /^(seal|slicer)_/;
+
 /**
  * Lets agents through to MCP: with a key, or with a token from signing in through the browser. Others
  * get the answer that tells their program where to sign in.
@@ -65,7 +68,7 @@ export async function forAgent(
 ): Promise<Response> {
   const act = (agent: Agent) => actAs(agent, () => answer(request));
   const bearer = /^Bearer (\S+)$/i.exec(request.headers.get('Authorization') ?? '')?.[1];
-  const agent = bearer?.startsWith('slicer_') ? agents.byKey(bearer) : undefined;
+  const agent = bearer && AGENT_KEY.test(bearer) ? agents.byKey(bearer) : undefined;
   if (agent) return act(agent);
   if (!allowsAgentSignIn(origin)) return signInFirst();
   return requireMcpAuth(
@@ -244,7 +247,7 @@ export function createLogin({ core, owner, agents, push }: Login) {
         if (!input.isNew && !push.knows(input.device.endpoint)) return json({ known: false });
         push.add(input.device, origin);
         if (input.isNew) {
-          const hello = { title: 'slicer', body: 'Notifications work on this device' };
+          const hello = { title: 'Seal', body: 'Notifications work on this device' };
           const { endpoint } = input.device;
           push.send(
             { ...hello, path: '/settings/notifications', id: 'hello', seconds: 60 },

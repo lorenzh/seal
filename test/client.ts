@@ -8,9 +8,9 @@ import { createFetchHandler } from '../src/http.ts';
 import type { Access } from '../src/printer/connections.ts';
 import type { Printer } from '../src/printer/printer.ts';
 
-export const URL_BASE = 'http://slicer.test:8765';
+export const URL_BASE = 'http://seal.test:8765';
 /** A second address, behind a proxy that adds HTTPS. */
-export const PUBLIC_URL = 'https://slicer.example';
+export const PUBLIC_URL = 'https://seal.example';
 export const FIXTURES = join(import.meta.dir, 'fixtures');
 
 /** Opens the server on a data directory and connects a real MCP client to it, without a socket. */

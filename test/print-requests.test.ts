@@ -108,7 +108,7 @@ async function addPasskey(): Promise<FakePasskey> {
 test('an agent asks, and only the confirmed print starts', async () => {
   const asked = await ask();
   expect(asked).toMatchObject({ state: 'waiting', title: 'part.stl on Ender' });
-  expect(asked.confirmAt).toBe(`http://slicer.test:8765/prints/${asked.id}`);
+  expect(asked.confirmAt).toBe(`http://seal.test:8765/prints/${asked.id}`);
   expect(await requests()).toMatchObject({
     requests: [{ id: asked.id, agent: 'Tester', ...print, state: 'waiting' }],
     prove: ['password'],

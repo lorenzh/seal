@@ -38,10 +38,10 @@ it('knows which job a file on the printer belongs to', () => {
   expect(isFileOf('', id)).toBe(false);
 });
 
-it('says in words how often slicer looks', () => {
+it('says in words how often Seal looks', () => {
   const times = { firstLayers: 3, firstMinutes: 1, laterMinutes: 5 };
-  expect(rhythmOf(times)).toBe('slicer looks every minute up to layer 3, then every 5 minutes.');
-  expect(rhythmOf({ ...times, firstLayers: 0 })).toBe('slicer looks every 5 minutes.');
+  expect(rhythmOf(times)).toBe('Seal looks every minute up to layer 3, then every 5 minutes.');
+  expect(rhythmOf({ ...times, firstLayers: 0 })).toBe('Seal looks every 5 minutes.');
 });
 
 it('shows missed problems even when most checks were fine', () => {

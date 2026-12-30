@@ -15,7 +15,7 @@ import { clock } from '../ui/format';
 
 const REFRESH_MS = 15_000;
 
-/** What slicer saw when it last looked at the running print. */
+/** What Seal saw when it last looked at the running print. */
 @Component({
   selector: 'app-last-check',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,7 +31,7 @@ const REFRESH_MS = 15_000;
           Checked at {{ check.time }}.
           <span [class]="check.bad ? 'text-destructive' : 'text-muted-foreground'">{{ check.text }}</span>
         } @else {
-          <span class="text-muted-foreground">slicer has not looked at this print yet</span>
+          <span class="text-muted-foreground">Seal has not looked at this print yet</span>
         }
       </span>
       <span class="font-medium text-blue">Checks</span>

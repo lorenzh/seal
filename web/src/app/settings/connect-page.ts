@@ -1,22 +1,26 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { type AgentRequest, Login } from '../api/login';
-import { errorText } from '../api/slicer';
-import { SkyStrip } from '../sky/sky-strip';
+import { errorText } from '../api/seal';
+import { BalancingSeal } from '../mascot/balancing-seal';
 
 /** Asks the owner whether an agent may connect. The agent opened this page. */
 @Component({
   selector: 'app-connect-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmButton, SkyStrip],
+  imports: [BalancingSeal, HlmButton],
   host: { class: 'grid h-dvh grid-cols-[minmax(0,1fr)] overflow-y-auto p-2' },
   template: `
     <main class="m-auto w-full max-w-sm overflow-hidden rounded-2xl bg-background">
-      <app-sky-strip class="h-24" />
+      <app-balancing-seal
+        class="h-44"
+        [whole]="true"
+        [mood]="busy() || !(agent() || problem()) ? 'loading' : 'calm'"
+      />
       <div class="grid grid-cols-[minmax(0,1fr)] gap-4 p-5">
         @if (agent(); as agent) {
           <h1 class="text-xl font-semibold tracking-tight wrap-anywhere">
-            Let {{ agent.name }} use slicer?
+            Let {{ agent.name }} use Seal?
           </h1>
           <dl class="grid grid-cols-[minmax(0,1fr)] gap-2 text-sm">
             <div>
@@ -47,7 +51,7 @@ import { SkyStrip } from '../sky/sky-strip';
         } @else if (problem(); as text) {
           <h1 class="text-xl font-semibold tracking-tight">This did not work</h1>
           <p role="alert" class="wrap-anywhere">{{ text }}</p>
-          <a hlmBtn variant="outline" href="/settings">Open slicer</a>
+          <a hlmBtn variant="outline" href="/settings">Open Seal</a>
         }
       </div>
     </main>

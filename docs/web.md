@@ -11,27 +11,30 @@ bun run dev         # http://localhost:8790
 ```
 
 `dev` runs the real server with real slicing and simulated printers of every kind (`test/fake-*.ts`). It
-never connects to a real printer, and its data is gone when it stops. The password is `slicer-development`.
+never connects to a real printer, and its data is gone when it stops. The password is `seal-development`.
 `/dev/printing` and `/dev/idle` switch what the simulated Creality does. After a change, run `build:web` again and reload.
 
 ## Design
 
 It follows the design language of losoft.dev, adapted from a website to an application: calm surfaces,
-thin lines, one blue accent, and a small sky that shows how far the print is. The colours are in
+thin lines, one blue accent, and a seal with a spool on its nose that shows how far the print is. The colours are in
 `web/src/styles.css`, under the names Spartan uses.
 
 - The phone comes first. Lists and details are separate pages there and stand side by side from 1024 px.
 - On a phone the navigation has three places: Parts (Jobs and Files), Printers, and Material (Spools and Profiles).
   The two lists of a place switch in their title bar. The settings are next to the printer status on top. From 1024 px
   every page has its own entry on the left. `layout/sections.ts` decides what belongs together.
-- Light and dark follow sunrise and sunset. There is no switch.
+- Light and dark follow the device. "Appearance" in the settings chooses one of them for this device.
+- The seal is in `web/src/app/mascot`. The filament on its spool has the colour of the spool in use and gets less with
+  the progress. It moves for four seconds with every percent and then rests, so that a page that stays open does not
+  need the battery. It stands still for people who want less motion.
 - Targets are at least 44 px on phones, contrast is at least 4.5:1, and nothing is cut off at 320 px
   with 200 % text.
 - It loads nothing from other sites.
 
 ## Things to know
 
-- `Slicer` in `web/src/app/api/slicer.ts` holds jobs, files, spools and printers and asks for them again every
+- `Seal` in `web/src/app/api/seal.ts` holds jobs, files, spools and printers and asks for them again every
   few seconds, because agents change them too. Choices on a page must survive that.
 - The form for a printer builds itself from `/api/printer-connections`: which fields it needs, and with which real
   printers a connection was tested. A saved secret never comes back, the field only says that there is one.
@@ -40,12 +43,12 @@ thin lines, one blue accent, and a small sky that shows how far the print is. Th
   printer. A print always checks the printer itself.
 - `Login` in `web/src/app/api/login.ts` knows who is signed in. Any answer with status 401 shows the login
   page. See [login](login.md).
-- `web/public/sw.js` shows notifications and opens the request on a tap. It keeps no files on purpose: slicer
+- `web/public/sw.js` shows notifications and opens the request on a tap. It keeps no files on purpose: Seal
   needs its server, and an old page would only cause trouble. Browsers run it only on HTTPS or `localhost`.
 - The page of a print request asks for a passkey, code or password. The server decides which one, see
   [login](login.md).
 - A print that waits for an answer shows in the app itself, whether or not notifications work: on top of
-  every page, as a badge on Jobs and Parts, and at its job and its printer. All of them read `waitingPrints` in `Slicer`.
+  every page, as a badge on Jobs and Parts, and at its job and its printer. All of them read `waitingPrints` in `Seal`.
 - A request to control a printer works the same way, with its own page `/controls/:id`, a badge on Printers and
   `waitingControls`. `prints/proof-form.ts` asks for the passkey, code or password on both pages.
 - `/connect` is the page that asks whether an agent may connect. `App` shows it without the navigation. Its

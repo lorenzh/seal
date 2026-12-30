@@ -12,7 +12,7 @@ bun src/access-cli.ts key remove <name>             refuse an agent from now on
 bun src/access-cli.ts password                      choose a new password, and forget the second factor,
                                                     passkeys and open browsers`;
 
-const dataDir = Bun.env.SLICER_DATA ?? 'data';
+const dataDir = Bun.env.SEAL_DATA ?? 'data';
 const db = await openDatabase(dataDir);
 const audit = new Audit(db);
 const agents = new Agents(db, audit);

@@ -5,7 +5,7 @@ import { Notifications } from './api/notifications';
 import { LoginPage } from './layout/login-page';
 import { Shell } from './layout/shell';
 import { ConnectPage } from './settings/connect-page';
-import { Daylight } from './sky/daylight';
+import { Theme } from './ui/theme';
 
 @Component({
   selector: 'app-root',
@@ -29,14 +29,14 @@ import { Daylight } from './sky/daylight';
         }
       }
     }
-    <hlm-toaster position="top-center" [theme]="daylight.night() ? 'dark' : 'light'" />
+    <hlm-toaster position="top-center" [theme]="theme.dark() ? 'dark' : 'light'" />
   `,
 })
 export class App {
   /** An agent opened the page to ask for access. */
   protected readonly connecting = location.pathname === '/connect';
   protected readonly login = inject(Login);
-  protected readonly daylight = inject(Daylight);
+  protected readonly theme = inject(Theme);
 
   constructor() {
     this.login.check();

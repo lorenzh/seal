@@ -4,15 +4,15 @@ import { openCore } from './core/core.ts';
 import { createFetchHandler } from './http.ts';
 
 const PORT = 8765;
-const { ORCA_HOME, SLICER_DATA = 'data', SLICER_URL = '' } = Bun.env;
+const { ORCA_HOME, SEAL_DATA = 'data', SEAL_URL = '' } = Bun.env;
 const WEB_DIR = join(import.meta.dir, '../web/dist/web/browser');
-const [url = `http://localhost:${PORT}`, ...otherUrls] = SLICER_URL.split(',')
+const [url = `http://localhost:${PORT}`, ...otherUrls] = SEAL_URL.split(',')
   .map((address) => address.trim())
   .filter(Boolean);
 if (!ORCA_HOME) throw new Error('ORCA_HOME is not set. Run this in the container');
 
-const core = await openCore(ORCA_HOME, SLICER_DATA);
-const login = await openLogin(core, SLICER_DATA);
+const core = await openCore(ORCA_HOME, SEAL_DATA);
+const login = await openLogin(core, SEAL_DATA);
 core.printWatch.start();
 core.guard.start();
 core.inspections.start();
@@ -24,7 +24,7 @@ const server = Bun.serve({
   // Longer than get_job waits for a running job.
   idleTimeout: 60,
 });
-console.log(`slicer-server listens on port ${server.port}, open ${url}, agents use ${url}/mcp`);
+console.log(`Seal listens on port ${server.port}, open ${url}, agents use ${url}/mcp`);
 if (await login.owner.isOpen()) {
   console.log(`There is no user yet. Whoever opens ${url} first chooses the password`);
 } else if (!login.owner.hasUser()) {

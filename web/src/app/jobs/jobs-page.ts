@@ -4,7 +4,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCheck } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
-import { errorText, Slicer, showError } from '../api/slicer';
+import { errorText, Seal, showError } from '../api/seal';
 import type { Job, Spool } from '../api/types';
 import { SectionSwitch } from '../layout/section-switch';
 import { day, duration, grams, modelTitle, shortName } from '../ui/format';
@@ -97,7 +97,7 @@ type Row = {
           </ul>
         } @empty {
           <p class="px-3 py-8 text-center text-muted-foreground">
-            {{ slicer.loaded() ? 'Add an STL to slice your first part.' : 'Loading' }}
+            {{ seal.loaded() ? 'Add an STL to slice your first part.' : 'Loading' }}
           </p>
         }
       </div>
@@ -149,7 +149,7 @@ type Row = {
   `,
 })
 export class JobsPage {
-  protected readonly slicer = inject(Slicer);
+  protected readonly seal = inject(Seal);
   private readonly router = inject(Router);
   protected readonly open = signal(false);
   protected readonly uploading = signal(false);
@@ -158,7 +158,7 @@ export class JobsPage {
   protected readonly picked = signal<ReadonlySet<string>>(new Set());
   /** Someone may have deleted a picked job elsewhere. */
   protected readonly chosen = computed(() =>
-    this.slicer.jobs().filter(({ id }) => this.picked().has(id)),
+    this.seal.jobs().filter(({ id }) => this.picked().has(id)),
   );
   protected readonly label = computed(() => {
     const { length } = this.chosen();
@@ -174,13 +174,13 @@ export class JobsPage {
 
   protected readonly groups = computed(() => {
     const prints = new Map(
-      this.slicer.spools().flatMap((spool) => spool.prints.map((p) => [p.jobId, p.startedAt])),
+      this.seal.spools().flatMap((spool) => spool.prints.map((p) => [p.jobId, p.startedAt])),
     );
-    const askedBy = new Map(this.slicer.waitingPrints().map(({ jobId, agent }) => [jobId, agent]));
-    const rows = this.slicer.jobs().map((job) => ({
+    const askedBy = new Map(this.seal.waitingPrints().map(({ jobId, agent }) => [jobId, agent]));
+    const rows = this.seal.jobs().map((job) => ({
       printed: prints.has(job.id),
       row: {
-        ...describe(job, this.slicer.spools(), prints.get(job.id)),
+        ...describe(job, this.seal.spools(), prints.get(job.id)),
         askedBy: askedBy.get(job.id),
       },
     }));
@@ -208,7 +208,7 @@ export class JobsPage {
     const shown = this.router.url.split(/[?#]/)[0];
     for (const { id, modelName } of this.chosen()) {
       try {
-        await this.slicer.removeJob(id);
+        await this.seal.removeJob(id);
       } catch (error) {
         throw new Error(`${modelTitle(modelName)}: ${errorText(error)}`);
       }
@@ -223,7 +223,7 @@ export class JobsPage {
     if (!file) return;
     this.uploading.set(true);
     try {
-      const { id, name } = await this.slicer.upload(file);
+      const { id, name } = await this.seal.upload(file);
       await this.router.navigate(['/jobs/new'], { queryParams: { model: id, name } });
     } catch (error) {
       showError(error);

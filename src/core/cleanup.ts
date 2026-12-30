@@ -1,7 +1,7 @@
 import { actAs, requireOwner } from './actor.ts';
 import type { Audit } from './audit.ts';
 import type { Calibrations } from './calibrations.ts';
-import { SLICER } from './guard.ts';
+import { SEAL } from './guard.ts';
 import type { Inspections } from './inspections.ts';
 import { type Jobs, modelIds } from './jobs.ts';
 import type { Documents, Library, LibraryFile } from './library.ts';
@@ -75,7 +75,7 @@ export class Cleanup {
       const used =
         (printed.get(id) ?? '') >= oldest || checked.some(({ file }) => isFileOf(file, id));
       if (setup || used || printRequests.isOpen((asked) => asked.jobId === id)) continue;
-      await actAs(SLICER, () => this.discard(id));
+      await actAs(SEAL, () => this.discard(id));
     }
     const left = jobs.ids();
     await inspections.remove(

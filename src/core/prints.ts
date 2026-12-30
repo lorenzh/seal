@@ -85,7 +85,7 @@ export class Prints {
 
   /** One start or move at a time, so that two calls cannot both find the printer ready. */
   async inTurn<Result>(start: () => Promise<Result>): Promise<Result> {
-    if (this.closing) throw new RequestError('slicer is restarting. Try again in a minute');
+    if (this.closing) throw new RequestError('Seal is restarting. Try again in a minute');
     const result = this.lastStart.then(start);
     this.lastStart = result.catch(() => undefined);
     return result;

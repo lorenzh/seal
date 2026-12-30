@@ -9,7 +9,7 @@ export const PROBLEM_KINDS = ['loose', 'tangle', 'strand', 'blob'] as const;
 export type ProblemKind = (typeof PROBLEM_KINDS)[number];
 
 export type Monitoring = {
-  /** Whether slicer looks at every print by itself. */
+  /** Whether Seal looks at every print by itself. */
   on: boolean;
   /** Whether it may pause a print when a second check confirms a problem. */
   pause: boolean;
@@ -39,7 +39,7 @@ export const NOTICE_KINDS = Object.keys(NOTICES) as NoticeKind[];
 /** Which ones the devices of the owner get. */
 export type Notifications = Record<NoticeKind, boolean>;
 
-/** `afterDays` without use slicer deletes a job. 0 keeps all of them. */
+/** `afterDays` without use Seal deletes a job. 0 keeps all of them. */
 export type CleanupSettings = { afterDays: number };
 
 export type StoredSettings = {

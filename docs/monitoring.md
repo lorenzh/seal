@@ -1,11 +1,11 @@
 # Watching prints
 
-A part that comes off the plate sticks to the nozzle, and the filament piles up around the hot end. Two parts of slicer
+A part that comes off the plate sticks to the nozzle, and the filament piles up around the hot end. Two parts of Seal
 help against that. They are separate on purpose, and both are off until the owner turns them on.
 
 | | Emergency pause | Print monitoring |
 | --- | --- | --- |
-| Who looks | An agent like Claude, over MCP | slicer, with a model by TypeSafe |
+| Who looks | An agent like Claude, over MCP | Seal, with a model by TypeSafe |
 | What it may do | Pause one print | Send a notification, and pause when the owner allows it |
 | Turned on | For each print again | In the settings, for all prints |
 | Code | `src/core/guard.ts` | `src/core/inspections.ts`, `src/vision/` |
@@ -23,16 +23,16 @@ real key since 2026-12-29. It missed the one real problem of its first nine chec
    to answer.
 4. **Resume** goes on with the print, and the emergency pause stays on. **Leave it paused** turns it off, so nothing
    stops the print. **Stop** ends it.
-5. After 10 minutes without an answer slicer stops the print, so that no hot nozzle stays alone.
+5. After 10 minutes without an answer Seal stops the print, so that no hot nozzle stays alone.
 
 - An agent can never start, resume, stop or move anything with it, or turn it on.
 - It is stored in `guarded_prints`, so a restart of the server does not forget a paused print.
 - When the pause does not work, the owner hears that at once, and the print is still stopped if it paused later.
-- slicer sends the stop only while the printer reports `paused`. While it heats up to go on, a KE would hang.
+- Seal sends the stop only while the printer reports `paused`. While it heats up to go on, a KE would hang.
 
 ## Print monitoring
 
-slicer takes three photos, four seconds apart, and asks five questions about them: did a part come off, are there loose
+Seal takes three photos, four seconds apart, and asks five questions about them: did a part come off, are there loose
 strands, does a single strand stick up, is there a lump at the nozzle, and can the part be seen at all. Every answer is a number from 0 to 1.
 
 - **How often** is up to the owner: every x minutes up to a layer, then every y minutes. A printer that does not tell its
@@ -40,19 +40,19 @@ strands, does a single strand stick up, is there a lump at the nozzle, and can t
 - **It starts with the first layer.** Before that the printer reports `printing` while it heats up, levels and cleans
   its nozzle, and the plate is empty. The KE reports layer 0 until the first layer begins, and 1 from then on. For a
   printer that never tells its layer, it starts at 1 percent.
-- **From 0.7 on** an answer counts as a yes. slicer then looks again every 15 seconds, up to three times, each time with
+- **From 0.7 on** an answer counts as a yes. Seal then looks again every 15 seconds, up to three times, each time with
   new photos. The print head may hide the place in one of them. Only when one of these looks finds the same problem, it
   sends a notification. It does that once for each kind of problem and print, also when
   the server started again in between. After three failed checks in a row it says that
   nobody looks.
 - **It pauses the print only when "Pause the print when a second check confirms the problem" is on.** Off at first. The
-  pause goes through `src/core/guard.ts`, so the owner has 10 minutes to answer, and then slicer stops the print. It
+  pause goes through `src/core/guard.ts`, so the owner has 10 minutes to answer, and then Seal stops the print. It
   works for every checked print and does not let agents pause anything. The owner chooses which problems pause: at first a
   part that came off, many loose strands and a lump at the nozzle. A single strand only sends a notification, because it
-  can be cut off later. When a part comes off after that, slicer still pauses. After a resume the same kind of problem does
+  can be cut off later. When a part comes off after that, Seal still pauses. After a resume the same kind of problem does
   not pause that print again.
 - **How good is it?** On the page "Checks" the owner says what the photos show: nothing, something harmless, or
-  something that needs fixing. slicer counts noticed problems and false alarms apart. An alarm about something harmless is
+  something that needs fixing. Seal counts noticed problems and false alarms apart. An alarm about something harmless is
   a false one, and "Cannot tell" does not count.
 - **The model does not learn from these answers.** TypeSafe trains nothing with them. They are the measure for a better
   question, see below.
@@ -86,7 +86,7 @@ print has, and the owner called those harmless. So the question now says what a 
 | Highest answer there | 0.65 | 0.40 | not tried |
 | Strands drawn into clean photos | 9 of 12 | 11 of 12 | 11 of 12 |
 
-- Photos that the owner rated, sent along as examples, did not help on top, and cost more. So slicer does not send any.
+- Photos that the owner rated, sent along as examples, did not help on top, and cost more. So Seal does not send any.
 - The owner rated only 16 of the 34, and none of the 81. The other loud ones were looked at in part, and showed only fine
   strings. All of these prints finished or went on without help.
 - **Drawn strands are not real ones.** The only real problem so far is missed before and after, with 0.19 and 0.11. Its photos are
@@ -98,10 +98,10 @@ print has, and the owner called those harmless. So the question now says what a 
 - The number of the layer and some words about how the camera stands. No name of the print, the printer or the owner.
 - According to their terms, TypeSafe deletes requests at once only in a custom plan.
 
-The key is in `slicer.db`, unencrypted, because the server needs it for every request. No answer of the API contains it.
+The key is in `seal.db`, unencrypted, because the server needs it for every request. No answer of the API contains it.
 Agents
 read the checks with `get_checks`, photos included, but not the raw answers. They see no settings, start no check and
 rate none.
 
 The photos stay in `data/inspections/` and go with their job, see "Old jobs" in the settings. Without that, or when
-the jobs are new, slicer still keeps only the newest 3000 checks. They are not in the activity log.
+the jobs are new, Seal still keeps only the newest 3000 checks. They are not in the activity log.

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { type AgentAccess, Login } from '../api/login';
-import { errorText } from '../api/slicer';
+import { errorText } from '../api/seal';
 import { day } from '../ui/format';
 import { type Question, QuestionForm } from './question-form';
 import { SettingsPane } from './settings-pane';

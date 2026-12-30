@@ -5,29 +5,29 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { Login, wasCancelled } from '../api/login';
-import { errorText } from '../api/slicer';
-import { SkyStrip } from '../sky/sky-strip';
+import { errorText } from '../api/seal';
+import { BalancingSeal } from '../mascot/balancing-seal';
 
 /** Signs in, or lets the owner choose the first password. */
 @Component({
   selector: 'app-login-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmButton, HlmInput, HlmLabel, NgIcon, SkyStrip],
+  imports: [HlmButton, HlmInput, HlmLabel, NgIcon, BalancingSeal],
   providers: [provideIcons({ lucideFingerprint })],
   host: { class: 'grid h-dvh grid-cols-[minmax(0,1fr)] overflow-y-auto p-2' },
   template: `
     <main class="m-auto w-full max-w-sm overflow-hidden rounded-2xl bg-background">
-      <app-sky-strip class="h-24" />
+      <app-balancing-seal class="h-44" [whole]="true" [mood]="busy() ? 'loading' : 'calm'" />
       <div class="grid grid-cols-[minmax(0,1fr)] gap-4 p-5">
         <h1 class="flex items-center gap-2.5 text-xl font-semibold tracking-tight">
-          <img src="favicon.svg" alt="" class="size-6" />slicer
+          <img src="favicon.svg" alt="" class="size-6" />Seal
         </h1>
         @if (login.state() === 'unreachable') {
           <p role="alert">The server cannot be reached. This page keeps trying.</p>
         } @else if (login.state() === 'closed') {
           <p>There is no user yet, but this server is in use. Choose the password on the server itself:</p>
           <p class="font-mono text-sm wrap-anywhere select-all">
-            docker compose exec slicer-server bun src/access-cli.ts password
+            docker compose exec seal bun src/access-cli.ts password
           </p>
         } @else {
           <form class="grid grid-cols-[minmax(0,1fr)] gap-4" (submit)="submit($event)">
@@ -38,7 +38,7 @@ import { SkyStrip } from '../sky/sky-strip';
               <p>Sign in to decide whether an agent may connect.</p>
             }
             <!-- Password managers want a name to save the password under. -->
-            <input class="hidden" name="username" autocomplete="username" value="slicer" readonly />
+            <input class="hidden" name="username" autocomplete="username" value="seal" readonly />
             <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5" [class.hidden]="codeNeeded()">
               <label hlmLabel for="password">Password</label>
               <input

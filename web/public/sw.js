@@ -1,4 +1,4 @@
-// Shows notifications while slicer is closed. It keeps no files: slicer needs its server anyway, and
+// Shows notifications while Seal is closed. It keeps no files: Seal needs its server anyway, and
 // an old copy of the page would only cause trouble.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
@@ -16,7 +16,7 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(open(event.notification.data.path));
 });
 
-/** Uses the open slicer when there is one, so that nobody ends up with many. */
+/** Uses the open Seal when there is one, so that nobody ends up with many. */
 async function open(path) {
   const pages = await self.clients.matchAll({ type: 'window' });
   // Someone may be answering an agent there.

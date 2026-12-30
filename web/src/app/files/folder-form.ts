@@ -13,7 +13,7 @@ import {
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
-import { errorText, Slicer } from '../api/slicer';
+import { errorText, Seal } from '../api/seal';
 import type { Folder } from '../api/types';
 import { valuesOf } from '../settings/question-form';
 import { RemoveButton } from '../ui/remove-button';
@@ -72,7 +72,7 @@ export class FolderForm {
   readonly closed = output<void>();
   readonly removed = output<Folder>();
 
-  private readonly slicer = inject(Slicer);
+  private readonly seal = inject(Seal);
   protected readonly problem = signal('');
   protected readonly busy = signal(false);
   /** Keeps the choice while the list loads again. */
@@ -84,7 +84,7 @@ export class FolderForm {
   protected readonly question = computed(() => {
     const folder = this.folder();
     if (!folder) return '';
-    const { folders, files } = this.slicer.library();
+    const { folders, files } = this.seal.library();
     const inner = idsWithin(folders, folder.id).length - 1;
     const inside = [
       ...(inner ? [countOf(inner, 'folder')] : []),
@@ -104,8 +104,8 @@ export class FolderForm {
     this.busy.set(true);
     this.problem.set('');
     try {
-      if (folder) await this.slicer.changeFolder(folder.id, name, this.place());
-      else await this.slicer.addFolder(name, this.inside());
+      if (folder) await this.seal.changeFolder(folder.id, name, this.place());
+      else await this.seal.addFolder(name, this.inside());
       this.closed.emit();
     } catch (error) {
       this.problem.set(errorText(error));
@@ -117,7 +117,7 @@ export class FolderForm {
   protected readonly remove = async (): Promise<void> => {
     const folder = this.folder();
     if (!folder) return;
-    await this.slicer.removeFolder(folder.id);
+    await this.seal.removeFolder(folder.id);
     this.removed.emit(folder);
   };
 }

@@ -86,7 +86,7 @@ export abstract class Printer {
   protected abstract send(action: Control): Promise<void>;
 
   protected async sendGcode(_lines: string[]): Promise<void> {
-    throw new PrinterError('slicer cannot move the head of this printer');
+    throw new PrinterError('Seal cannot move the head of this printer');
   }
 
   /** Ends connections that stay open between two calls. */

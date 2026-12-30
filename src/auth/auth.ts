@@ -12,7 +12,10 @@ import type { Db } from '../db/database.ts';
 import * as schema from '../db/schema.ts';
 
 export const AUTH_PATH = '/api/auth';
-/** The only thing agents ask for. What each one may do is in the table `agents`, see `agents.ts`. */
+/**
+ * The only thing agents ask for. What each one may do is in the table `agents`, see `agents.ts`. It keeps
+ * the old name of this project, because agents that are connected already ask for it again.
+ */
 export const AGENT_SCOPE = 'slicer';
 export const SHORTEST_PASSWORD = 12;
 const DAY = 24 * 60 * 60;
@@ -54,7 +57,7 @@ export function createAuth(db: Db, secret: string, address: string) {
     // A passkey replaces password and code, so the device has to check a fingerprint, face or PIN.
     passkey({
       rpID: hostname,
-      rpName: 'slicer',
+      rpName: 'Seal',
       origin,
       authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
     }),
@@ -63,7 +66,7 @@ export function createAuth(db: Db, secret: string, address: string) {
   ] as const;
 
   return betterAuth({
-    appName: 'slicer',
+    appName: 'Seal',
     baseURL: origin,
     basePath: AUTH_PATH,
     secret,
@@ -85,7 +88,7 @@ export function createAuth(db: Db, secret: string, address: string) {
     },
     // `Owner` asks for the password before changes to the login, so sessions need no fresh sign-in.
     session: { expiresIn: 30 * DAY, updateAge: DAY, freshAge: 0 },
-    advanced: { cookiePrefix: 'slicer' },
+    advanced: { cookiePrefix: 'seal' },
     // The cast keeps the types of all endpoints. `allowsAgentSignIn` guards the missing ones.
     plugins: (allowsAgentSignIn(origin) ? [...plugins] : plugins.slice(0, 3)) as unknown as [
       ...typeof plugins,

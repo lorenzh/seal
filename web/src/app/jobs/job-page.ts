@@ -17,7 +17,7 @@ import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
 import { HlmToggleGroup, HlmToggleGroupItem } from '@spartan-ng/helm/toggle-group';
-import { Slicer, showError } from '../api/slicer';
+import { Seal, showError } from '../api/seal';
 import {
   type Job,
   type JobSettings,
@@ -26,10 +26,11 @@ import {
   type PlateObject,
   type ProfileList,
 } from '../api/types';
+import { Spinner } from '../mascot/spinner';
 import { defaultProcess } from '../profiles/default-process';
-import { Daylight } from '../sky/daylight';
 import { sortSpools } from '../spools/sorting';
 import { BackLink } from '../ui/back-link';
+import { Clock } from '../ui/clock';
 import { clock, duration, grams, modelTitle, shortName, temperatures } from '../ui/format';
 import { RawData } from '../ui/raw-data';
 import { RemoveButton } from '../ui/remove-button';
@@ -47,6 +48,7 @@ import { SettingsEditor } from './settings-editor';
   selector: 'app-job-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    Spinner,
     BackLink,
     HlmButton,
     HlmLabel,
@@ -163,11 +165,11 @@ import { SettingsEditor } from './settings-editor';
 
             <app-settings-editor [(value)]="settings" [process]="process()" [top]="top()" />
 
-            @if (slicer.printers().length > 1) {
+            @if (seal.printers().length > 1) {
               <div class="grid gap-1.5">
                 <label hlmLabel for="printer">Printer</label>
                 <hlm-native-select selectId="printer" [value]="printer()?.name" (valueChange)="changePrinter($event ?? '')">
-                  @for (option of slicer.printers(); track option.name) {
+                  @for (option of seal.printers(); track option.name) {
                     <option hlmNativeSelectOption [value]="option.name" [selected]="option.name === printer()?.name">
                       {{ option.name }}
                     </option>
@@ -247,7 +249,7 @@ import { SettingsEditor } from './settings-editor';
               <a hlmBtn [routerLink]="['/prints', request.id]">Answer</a>
             }
             @if (waiting()) {
-              <button hlmBtn disabled>Slicing</button>
+              <button hlmBtn disabled><app-spinner [color]="spool()?.color" />Slicing</button>
             } @else if (done() && !changed()) {
               <button
                 hlmBtn
@@ -273,7 +275,7 @@ import { SettingsEditor } from './settings-editor';
       </div>
     } @else {
       <p class="m-auto p-4 text-muted-foreground">
-        {{ slicer.loaded() && !older.isLoading() ? 'This job does not exist.' : 'Loading' }}
+        {{ seal.loaded() && !older.isLoading() ? 'This job does not exist.' : 'Loading' }}
       </p>
     }
   `,
@@ -284,8 +286,8 @@ export class JobPage {
   readonly model = input<string>();
   readonly name = input<string>();
 
-  protected readonly slicer = inject(Slicer);
-  private readonly daylight = inject(Daylight);
+  protected readonly seal = inject(Seal);
+  private readonly clock = inject(Clock);
   private readonly dialogs = inject(HlmDialogService);
   private readonly router = inject(Router);
 
@@ -298,14 +300,14 @@ export class JobPage {
   protected readonly pauseText = pauseText;
   protected readonly busy = signal(false);
 
-  private readonly listed = computed(() => this.slicer.jobs().find((job) => job.id === this.id()));
+  private readonly listed = computed(() => this.seal.jobs().find((job) => job.id === this.id()));
   /** The list ends after a hundred jobs. */
   protected readonly older = httpResource<Job>(() =>
-    this.id() && this.slicer.loaded() && !this.listed() ? `/api/jobs/${this.id()}` : undefined,
+    this.id() && this.seal.loaded() && !this.listed() ? `/api/jobs/${this.id()}` : undefined,
   );
   /** What agents ask for with this job. */
   protected readonly requests = computed(() =>
-    this.slicer.waitingPrints().filter(({ jobId }) => jobId === this.id()),
+    this.seal.waitingPrints().filter(({ jobId }) => jobId === this.id()),
   );
   protected readonly job = computed(
     () => this.listed() ?? (this.older.hasValue() ? this.older.value() : undefined),
@@ -336,14 +338,14 @@ export class JobPage {
 
   protected readonly printerName = this.choose(() => {
     const wanted = this.job()?.request.printer;
-    const printers = this.slicer.printers();
+    const printers = this.seal.printers();
     return (printers.find((p) => p.profile === wanted) ?? (wanted ? undefined : printers[0]))?.name;
   });
   protected readonly printer = computed(() =>
-    this.slicer.printers().find((printer) => printer.name === this.printerName()),
+    this.seal.printers().find((printer) => printer.name === this.printerName()),
   );
 
-  protected readonly spoolOptions = computed(() => sortSpools(this.slicer.spools(), 'name'));
+  protected readonly spoolOptions = computed(() => sortSpools(this.seal.spools(), 'name'));
   /** An empty spool is the last choice. */
   protected readonly spoolId = this.choose(() => {
     const spools = this.spoolOptions();
@@ -353,7 +355,7 @@ export class JobPage {
     return (used ?? spools.find((spool) => spool.filamentProfile === job.request.filament))?.id;
   });
   protected readonly spool = computed(() =>
-    this.slicer.spools().find((spool) => spool.id === this.spoolId()),
+    this.seal.spools().find((spool) => spool.id === this.spoolId()),
   );
 
   private readonly processes = httpResource<ProfileList>(() => {
@@ -461,7 +463,7 @@ export class JobPage {
     const { ready, state, secondsLeft } = printer.status;
     if (state === 'printing') {
       if (!secondsLeft) return 'The printer is busy';
-      const end = new Date(this.daylight.now().getTime() + secondsLeft * 1000);
+      const end = new Date(this.clock.now().getTime() + secondsLeft * 1000);
       return `The printer is busy until ${clock(end)}`;
     }
     return ready ? '' : 'The printer needs attention';
@@ -481,7 +483,7 @@ export class JobPage {
     if (!choice) return;
     this.busy.set(true);
     try {
-      const job = await this.slicer.slice(choice);
+      const job = await this.seal.slice(choice);
       await this.router.navigate(['/jobs', job.id], { replaceUrl: !this.job() });
     } catch (error) {
       showError(error);
@@ -498,7 +500,7 @@ export class JobPage {
   });
 
   protected readonly remove = async (): Promise<void> => {
-    await this.slicer.removeJob(this.job()?.id ?? '');
+    await this.seal.removeJob(this.job()?.id ?? '');
     await this.router.navigate(['/jobs']);
   };
 

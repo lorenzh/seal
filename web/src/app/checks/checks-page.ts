@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HlmButton } from '@spartan-ng/helm/button';
-import { errorText, Slicer, showError } from '../api/slicer';
+import { errorText, Seal, showError } from '../api/seal';
 import type { Check, Checks, NewAnswers } from '../api/types';
 import { BackLink } from '../ui/back-link';
 import { clock, day, modelTitle } from '../ui/format';
@@ -21,7 +21,7 @@ import { ANSWERS, isFileOf, verdictOf } from './verdict';
 
 const REFRESH_MS = 15_000;
 
-/** Every look that slicer took at one print: the photos that were sent and what came back. */
+/** Every look that Seal took at one print: the photos that were sent and what came back. */
 @Component({
   selector: 'app-checks-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,7 +41,7 @@ const REFRESH_MS = 15_000;
                           [style.width.%]="answer.percent"
                         ></span>
                       </dd>
-                      @if (slicer.developer()) {
+                      @if (seal.developer()) {
                         <dd class="col-span-full text-sm text-muted-foreground">{{ answer.question }}</dd>
                       }
                     </div>
@@ -105,11 +105,11 @@ const REFRESH_MS = 15_000;
                   }
                 </div>
               }
-              @if (slicer.developer() && check.cost) {
+              @if (seal.developer() && check.cost) {
                 <p class="font-mono text-sm text-muted-foreground wrap-anywhere">{{ check.cost }}</p>
               }
               <app-raw-data label="Raw answer" [value]="check.raw" />
-              @if (slicer.developer() && check.photos.length) {
+              @if (seal.developer() && check.photos.length) {
                 <button
                   hlmBtn
                   variant="outline"
@@ -131,7 +131,7 @@ const REFRESH_MS = 15_000;
           } @empty {
             @if (loaded()) {
               <li class="py-5">
-                slicer has not looked at this print.
+                Seal has not looked at this print.
               </li>
             }
           }
@@ -152,7 +152,7 @@ export class ChecksPage {
   /** From the address: the file on the printer. Empty for checks without a print. */
   readonly file = input('', { transform: (file: string | undefined) => file ?? '' });
 
-  protected readonly slicer = inject(Slicer);
+  protected readonly seal = inject(Seal);
   protected readonly options = [
     { name: 'Nothing', trouble: 'no' },
     { name: 'Harmless', trouble: 'harmless' },
@@ -173,7 +173,7 @@ export class ChecksPage {
   protected readonly title = computed(() => modelTitle(this.file()) || 'Tried without a print');
   /** The job that was printed, unless it is deleted by now. */
   protected readonly job = computed(() =>
-    this.slicer.jobs().find(({ id }) => isFileOf(this.file(), id)),
+    this.seal.jobs().find(({ id }) => isFileOf(this.file(), id)),
   );
 
   constructor() {
@@ -192,7 +192,7 @@ export class ChecksPage {
   protected async load(before?: string): Promise<void> {
     const file = this.file();
     try {
-      const { entries, more, ...facts } = await this.slicer.checks(file, before);
+      const { entries, more, ...facts } = await this.seal.checks(file, before);
       // Another print is open by now.
       if (file !== this.file()) return;
       // The first load and older ones say whether there is still more below.
@@ -207,8 +207,8 @@ export class ChecksPage {
 
   protected async rate(id: string, trouble: Check['trouble']): Promise<void> {
     try {
-      const { raw, ...rated } = await this.slicer.rateCheck(id, trouble);
-      this.merge([{ ...rated, raw: this.slicer.developer() ? raw : null }]);
+      const { raw, ...rated } = await this.seal.rateCheck(id, trouble);
+      this.merge([{ ...rated, raw: this.seal.developer() ? raw : null }]);
     } catch (error) {
       showError(error);
     }
@@ -217,7 +217,7 @@ export class ChecksPage {
   protected async askAgain(id: string): Promise<void> {
     this.asking.set(id);
     try {
-      const answers = await this.slicer.askAgain(id);
+      const answers = await this.seal.askAgain(id);
       this.again.update((known) => ({ ...known, [id]: answers }));
     } catch (error) {
       showError(error);

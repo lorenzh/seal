@@ -18,7 +18,7 @@ import recorded from './fixtures/printer-status.json';
 // Everything is gone when it stops. It never opens a connection to a real printer.
 const { ORCA_HOME = '/opt/orca', DEV_DATA, DEV_URL = 'http://localhost:8790' } = Bun.env;
 
-const dataDir = DEV_DATA ?? (await mkdtemp(join(tmpdir(), 'slicer-dev-')));
+const dataDir = DEV_DATA ?? (await mkdtemp(join(tmpdir(), 'seal-dev-')));
 const printer = new FakePrinter();
 printer.busyMs = 8_000;
 const idle = printer.status;
@@ -49,7 +49,7 @@ if (!core.printers.hasAny()) {
 }
 const login = await openLogin(core, dataDir);
 if (!login.owner.hasUser()) {
-  await login.owner.choosePassword('slicer-development');
+  await login.owner.choosePassword('seal-development');
 }
 core.printWatch.start(5_000);
 core.guard.start(5_000);
@@ -73,7 +73,7 @@ Bun.serve({
   },
 });
 console.log(
-  `Open ${DEV_URL}, the password is slicer-development. /dev/printing and /dev/idle switch the simulated printer.`,
+  `Open ${DEV_URL}, the password is seal-development. /dev/printing and /dev/idle switch the simulated printer.`,
 );
 process.on('SIGTERM', () => process.exit(0));
 process.on('SIGINT', () => process.exit(0));

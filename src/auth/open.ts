@@ -30,7 +30,7 @@ export async function openLogin(
   const owner = new Owner(db, audit, await authSecret(dataDir), () => isInUse(core), wrongDelayMs);
   const agents = new Agents(db, audit);
   const push = await Push.open(db, dataDir, sendPush);
-  push.onLost = () => audit.add('device-lost', 'Open slicer on it to turn them on again');
+  push.onLost = () => audit.add('device-lost', 'Open Seal on it to turn them on again');
   agents.onRemoved = (id) => {
     printRequests.withdraw(id);
     controlRequests.withdraw(id);

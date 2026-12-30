@@ -47,7 +47,7 @@ const REFRESH_TICKS = 6;
 
 /** What the server knows, kept fresh while the page is visible, and everything that changes it. */
 @Injectable({ providedIn: 'root' })
-export class Slicer {
+export class Seal {
   private readonly http = inject(HttpClient);
 
   private readonly printersResource = httpResource<Printer[]>(() => '/api/printers');

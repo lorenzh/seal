@@ -52,7 +52,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=orca /opt/orca /opt/orca
 COPY --from=profiles /system-profiles.json /opt/orca/system-profiles.json
 ARG ORCA_VERSION
-ENV ORCA_HOME=/opt/orca ORCA_VERSION=${ORCA_VERSION} SLICER_DATA=/data
+ENV ORCA_HOME=/opt/orca ORCA_VERSION=${ORCA_VERSION} SEAL_DATA=/data
 COPY scripts/export-calibration-models.ts /tmp/
 RUN bun /tmp/export-calibration-models.ts /opt/orca /opt/orca/calibration && rm -rf /tmp/*
 COPY --from=dependencies /app/node_modules node_modules

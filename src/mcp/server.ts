@@ -22,10 +22,10 @@ const settingValue = z.union([z.string(), z.array(z.string())]);
 /** Makes an address that works without a login for an hour, for this kind of request only. */
 type MakeLink = (method: string, path: string, query?: Record<string, string>) => string;
 
-/** Builds the MCP server for one request. `pages` is the address where the user opens slicer. */
+/** Builds the MCP server for one request. `pages` is the address where the user opens Seal. */
 export function createMcpServer(core: Core, link: MakeLink, pages: string): McpServer {
   const server = new McpServer(
-    { name: 'slicer-server', version: '0.1.0' },
+    { name: 'seal', version: '0.1.0' },
     {
       extensions: [skills],
       instructions: `The user's own 3D printing server: slices STL files with OrcaSlicer, and knows their printers, filament spools and profiles.
@@ -54,7 +54,7 @@ confirms it there. get_print_request waits for that and tells how it went.
 To pause, resume or stop a print, or to move the head of a printer that does nothing: call control_printer.
 It asks the user in the same way, and get_control_request tells what became of it.
 To watch a print for the user: load the skill watch-print. When something goes wrong, emergency_pause pauses
-a print at once, if the user turned that on for this print. get_checks shows what slicer's own monitoring saw.
+a print at once, if the user turned that on for this print. get_checks shows what Seal's own monitoring saw.
 To change settings: save_profile changes them for every later print, so do it only when the user wants that.
 To calibrate a filament: start_calibration slices a test print, which prints like any other job. The user
 adds photos in the web interface or gives them to you: send those as JPEG without location data with
@@ -292,7 +292,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     'list_printers',
     {
       description:
-        'Lists the printers with their machine profile, build plate and current state, like progress and temperatures. space is where a printer can print. moveRange is where its head can go, and is missing when slicer cannot move it. emergencyPause tells whether you may pause the running print without asking.',
+        'Lists the printers with their machine profile, build plate and current state, like progress and temperatures. space is where a printer can print. moveRange is where its head can go, and is missing when Seal cannot move it. emergencyPause tells whether you may pause the running print without asking.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true },
     },
@@ -329,7 +329,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     'get_checks',
     {
       description:
-        'Reads what the print monitoring of slicer saw: it sends camera photos of running prints to a model and records the answers. The newest first. Each answer goes from 0 for no to 1 for yes, questions has their meaning, and from sure on it counts as a yes. problem says why a check failed, reported whether the user got a notification, trouble what the user sees on the photos: yes for something to fix, harmless for something like a fine string that can stay, no for nothing. score counts, over all rated checks, the problems and how many of them were noticed, and the fine ones and how many of them were false alarms. Pass id to read one check with the photos that were sent. The model is often wrong, so look at the photos before you rely on it. Empty when the user did not turn the monitoring on.',
+        'Reads what the print monitoring of Seal saw: it sends camera photos of running prints to a model and records the answers. The newest first. Each answer goes from 0 for no to 1 for yes, questions has their meaning, and from sure on it counts as a yes. problem says why a check failed, reported whether the user got a notification, trouble what the user sees on the photos: yes for something to fix, harmless for something like a fine string that can stay, no for nothing. score counts, over all rated checks, the problems and how many of them were noticed, and the fine ones and how many of them were false alarms. Pass id to read one check with the photos that were sent. The model is often wrong, so look at the photos before you rely on it. Empty when the user did not turn the monitoring on.',
       inputSchema: z.object({
         printer: z.string().optional().describe('Name from list_printers'),
         file: z
@@ -454,7 +454,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     'emergency_pause',
     {
       description:
-        'Pauses a print at once, without asking, when it goes wrong: a part came off the plate, loose strands of filament, or a lump at the nozzle. Works only while the user turned the emergency pause on for exactly this print, see emergencyPause in list_printers. Look at two photos some seconds apart first. The user gets a notification with your reason. When they do not answer within 10 minutes, slicer stops the print. You cannot undo it: only the user resumes.',
+        'Pauses a print at once, without asking, when it goes wrong: a part came off the plate, loose strands of filament, or a lump at the nozzle. Works only while the user turned the emergency pause on for exactly this print, see emergencyPause in list_printers. Look at two photos some seconds apart first. The user gets a notification with your reason. When they do not answer within 10 minutes, Seal stops the print. You cannot undo it: only the user resumes.',
       inputSchema: z.object({
         printer: z.string().describe('Name from list_printers'),
         reason: z.string().min(1).max(200).describe('What you see, in one short sentence'),

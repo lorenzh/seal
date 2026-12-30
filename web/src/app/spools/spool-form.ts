@@ -15,7 +15,7 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
-import { Slicer, showError } from '../api/slicer';
+import { Seal, showError } from '../api/seal';
 import type { ProfileList, Spool } from '../api/types';
 import { BackLink } from '../ui/back-link';
 import { day, grams, HEX_COLOR, modelTitle, shortName } from '../ui/format';
@@ -106,13 +106,13 @@ const NEW = { name: '', filamentProfile: '', remainingGrams: 1000, color: '#d9dd
 export class SpoolForm {
   readonly id = input<string>();
 
-  private readonly slicer = inject(Slicer);
+  private readonly seal = inject(Seal);
   private readonly router = inject(Router);
   protected readonly short = shortName;
   protected readonly saving = signal(false);
 
   protected readonly spool = computed(() =>
-    this.slicer.spools().find((spool) => spool.id === this.id()),
+    this.seal.spools().find((spool) => spool.id === this.id()),
   );
   private readonly saved = computed(() => valuesOf(this.spool()), { equal: sameValues });
   /** Starts again for another spool or when this one changed on the server. */
@@ -126,7 +126,7 @@ export class SpoolForm {
   protected readonly changed = computed(() => !sameValues(this.model(), this.saved()));
 
   private readonly profiles = httpResource<ProfileList>(() => {
-    const printer = this.slicer.printers().map(({ profile }) => profile);
+    const printer = this.seal.printers().map(({ profile }) => profile);
     return { url: '/api/profiles/filament', params: { printer } };
   });
   protected readonly profileNames = computed(() => {
@@ -138,7 +138,7 @@ export class SpoolForm {
   });
 
   protected readonly prints = computed(() => {
-    const jobs = new Map(this.slicer.jobs().map((job) => [job.id, modelTitle(job.modelName)]));
+    const jobs = new Map(this.seal.jobs().map((job) => [job.id, modelTitle(job.modelName)]));
     return (this.spool()?.prints ?? [])
       .map((print) => ({
         title: jobs.get(print.jobId) ?? 'Older job',
@@ -149,7 +149,7 @@ export class SpoolForm {
   });
 
   protected readonly remove = async (): Promise<void> => {
-    await this.slicer.removeSpool(this.id() ?? '');
+    await this.seal.removeSpool(this.id() ?? '');
     await this.router.navigate(['/spools']);
   };
 
@@ -164,10 +164,10 @@ export class SpoolForm {
         const edited = Object.entries(now).filter(
           ([key, value]) => value !== before[key as keyof typeof before],
         );
-        await this.slicer.changeSpool(id, Object.fromEntries(edited));
+        await this.seal.changeSpool(id, Object.fromEntries(edited));
         toast.success('Saved');
       } else {
-        const spool = await this.slicer.addSpool(now);
+        const spool = await this.seal.addSpool(now);
         await this.router.navigate(['/spools', spool.id], { replaceUrl: true });
       }
     } catch (error) {

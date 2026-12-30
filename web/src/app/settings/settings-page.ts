@@ -8,9 +8,11 @@ import {
   lucideCodeXml,
   lucideHistory,
   lucideScanEye,
+  lucideSunMoon,
   lucideUserRound,
 } from '@ng-icons/lucide';
-import { Slicer } from '../api/slicer';
+import { Seal } from '../api/seal';
+import { Theme } from '../ui/theme';
 
 /** Everything that belongs to the whole server or to this device, one page for each topic. */
 @Component({
@@ -25,6 +27,7 @@ import { Slicer } from '../api/slicer';
       lucideCodeXml,
       lucideHistory,
       lucideScanEye,
+      lucideSunMoon,
       lucideUserRound,
     }),
   ],
@@ -53,10 +56,11 @@ import { Slicer } from '../api/slicer';
   `,
 })
 export class SettingsPage {
-  private readonly slicer = inject(Slicer);
+  private readonly seal = inject(Seal);
+  private readonly theme = inject(Theme);
   protected readonly open = signal(false);
   protected readonly pages = computed(() => {
-    const settings = this.slicer.settings();
+    const settings = this.seal.settings();
     const state = (on: boolean | undefined) => (on === undefined ? '' : on ? 'On' : 'Off');
     const days = (after: number | undefined) =>
       after === undefined ? '' : after ? `${after} days` : 'Never';
@@ -64,6 +68,13 @@ export class SettingsPage {
       {
         ...{ path: 'account', icon: 'lucideUserRound', name: 'Account', state: '' },
         about: 'Password, passkeys, signing out',
+      },
+      {
+        ...{ path: 'appearance', icon: 'lucideSunMoon', name: 'Appearance' },
+        ...{
+          about: 'On this device',
+          state: { device: '', light: 'Light', dark: 'Dark' }[this.theme.choice()],
+        },
       },
       {
         ...{ path: 'notifications', icon: 'lucideBell', name: 'Notifications', state: '' },
@@ -79,7 +90,7 @@ export class SettingsPage {
       },
       {
         ...{ path: 'cleanup', icon: 'lucideArchive', name: 'Old jobs' },
-        ...{ about: 'When slicer deletes them', state: days(settings?.cleanup.afterDays) },
+        ...{ about: 'When Seal deletes them', state: days(settings?.cleanup.afterDays) },
       },
       {
         ...{ path: 'activity', icon: 'lucideHistory', name: 'Activity', state: '' },

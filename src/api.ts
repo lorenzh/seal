@@ -127,7 +127,7 @@ const ROUTES: Route[] = [
     return {};
   }),
 
-  // What slicer sees when it looks at a print by itself.
+  // What Seal sees when it looks at a print by itself.
   route('GET', '/inspections', ({ core, query }) =>
     core.inspections.list({
       printer: query.get('printer') ?? undefined,

@@ -10,7 +10,7 @@ import {
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmToggleGroup, HlmToggleGroupItem } from '@spartan-ng/helm/toggle-group';
-import { Slicer } from '../api/slicer';
+import { Seal } from '../api/seal';
 import type { ProfileKind, ProfileList } from '../api/types';
 import { SectionSwitch } from '../layout/section-switch';
 import { shortName } from '../ui/format';
@@ -105,7 +105,7 @@ const KINDS: { kind: ProfileKind; name: string }[] = [
   `,
 })
 export class ProfilesPage {
-  private readonly slicer = inject(Slicer);
+  private readonly seal = inject(Seal);
   protected readonly kinds = KINDS;
   protected readonly short = shortName;
   protected readonly open = signal(false);
@@ -114,7 +114,7 @@ export class ProfilesPage {
 
   protected readonly list = httpResource<ProfileList>(() => {
     // What fits one of the printers.
-    const printer = this.slicer.printers().map(({ profile }) => profile);
+    const printer = this.seal.printers().map(({ profile }) => profile);
     return {
       url: `/api/profiles/${this.kind()}`,
       params: {

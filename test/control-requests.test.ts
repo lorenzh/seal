@@ -69,7 +69,7 @@ test('an agent pauses, resumes and stops only with the proof of the owner', asyn
     const before = sent().length;
     const asked = await ask(action);
     expect(asked).toMatchObject({ state: 'waiting' });
-    expect(asked.confirmAt).toBe(`http://slicer.test:8765/controls/${asked.id}`);
+    expect(asked.confirmAt).toBe(`http://seal.test:8765/controls/${asked.id}`);
     expect((await ask(action)).id).toBe(asked.id);
     expect((await confirm(asked.id, { password: 'wrong' })).status).toBe(400);
     expect((await confirm(asked.id, {})).status).toBe(400);

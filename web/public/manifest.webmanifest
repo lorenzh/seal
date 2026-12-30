@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "slicer",
-  "short_name": "slicer",
+  "name": "Seal",
+  "short_name": "Seal",
   "description": "Slice models and print them",
   "start_url": "/",
   "scope": "/",

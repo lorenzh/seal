@@ -165,7 +165,7 @@ test('takes over the models from before the library once, without those of calib
     .values(jobOf(ID, tower, { setup }))
     .run();
   // As before the update.
-  new Database(data('slicer.db')).run('PRAGMA user_version = 0');
+  new Database(data('seal.db')).run('PRAGMA user_version = 0');
 
   server = await open();
   expect(server.core.library.list().files).toMatchObject([

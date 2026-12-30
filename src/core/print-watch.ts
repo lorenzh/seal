@@ -14,7 +14,7 @@ type Watched = typeof watchedPrints.$inferSelect;
 
 /**
  * Looks at the printers and tells when a print ends or needs help, also one that was started at the
- * printer itself. What the owner did in slicer is no news.
+ * printer itself. What the owner did in Seal is no news.
  */
 export class PrintWatch {
   onNews: (news: PrintEnd) => void = () => {};

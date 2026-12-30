@@ -16,7 +16,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCheck, lucideChevronDown } from '@ng-icons/lucide';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
-import { Slicer } from '../api/slicer';
+import { Seal } from '../api/seal';
 import {
   CALIBRATION_TESTS,
   type Calibration,
@@ -60,7 +60,7 @@ const STEPS: Record<CalibrationTest, { name: string; about: string }> = {
       <app-back-link [to]="['/profiles', 'filament', name()]" label="Back to the profile" />
       <h1 class="pane-title">Calibrate {{ short(name()) }}</h1>
     </div>
-    @if (slicer.printers().length > 1) {
+    @if (seal.printers().length > 1) {
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-4 py-2.5">
         <label hlmLabel for="calibrate-on">Test on</label>
         <hlm-native-select
@@ -69,7 +69,7 @@ const STEPS: Record<CalibrationTest, { name: string; about: string }> = {
           [value]="printer()?.name"
           (valueChange)="printerName.set($event ?? undefined)"
         >
-          @for (option of slicer.printers(); track option.name) {
+          @for (option of seal.printers(); track option.name) {
             <option hlmNativeSelectOption [value]="option.name" [selected]="option.name === printer()?.name">
               {{ option.name }}
             </option>
@@ -135,7 +135,7 @@ const STEPS: Record<CalibrationTest, { name: string; about: string }> = {
 export class CalibrationPage {
   readonly name = input.required<string>();
 
-  protected readonly slicer = inject(Slicer);
+  protected readonly seal = inject(Seal);
   private readonly injector = inject(Injector);
   protected readonly short = shortName;
 
@@ -147,7 +147,7 @@ export class CalibrationPage {
   /** Chosen here. Otherwise the one of the last test, because the values belong together. */
   protected readonly printerName = signal<string | undefined>(undefined);
   protected readonly printer = computed(() => {
-    const printers = this.slicer.printers();
+    const printers = this.seal.printers();
     const last = this.calibrations.hasValue() ? this.calibrations.value()[0]?.printer : undefined;
     const named = (wanted?: string) => printers.find(({ name }) => name === wanted);
     return named(this.printerName()) ?? named(last) ?? printers[0];
@@ -209,7 +209,7 @@ export class CalibrationPage {
   private progress({ test, jobId, photos, suggestion }: Calibration): string {
     if (suggestion) return `Suggested: ${valueText(test, suggestion.value)}`;
     if (photos.length) return 'Waits for a value';
-    const printed = this.slicer.spools().some((s) => s.prints.some((p) => p.jobId === jobId));
+    const printed = this.seal.spools().some((s) => s.prints.some((p) => p.jobId === jobId));
     return printed ? 'Waits for a photo' : 'Waits for the print';
   }
 }

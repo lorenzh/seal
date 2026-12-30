@@ -4,7 +4,7 @@ import { lucideChevronDown, lucideRotateCw, lucideTrash2 } from '@ng-icons/lucid
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
-import { Slicer, showError } from '../api/slicer';
+import { Seal, showError } from '../api/seal';
 import type { PlateObject } from '../api/types';
 import { modelTitle } from '../ui/format';
 import type { Size } from '../viewer/scene';
@@ -140,7 +140,7 @@ export class PlateEditor {
   /** How large each of them is now, from the viewer. */
   readonly sizes = input<Size[]>([]);
 
-  private readonly slicer = inject(Slicer);
+  private readonly seal = inject(Seal);
   protected readonly axes = AXES;
   protected readonly open = signal(-1);
   protected readonly uploading = signal(false);
@@ -195,7 +195,7 @@ export class PlateEditor {
     if (!file) return;
     this.uploading.set(true);
     try {
-      const { id, name } = await this.slicer.upload(file);
+      const { id, name } = await this.seal.upload(file);
       this.objects.update((objects) => [...objects, plainObject(id, name)]);
     } catch (error) {
       showError(error);

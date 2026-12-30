@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from 'bun:test';
+import { createHash } from 'node:crypto';
 import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openLogin } from '../src/auth/open.ts';
-import { printers } from '../src/db/schema.ts';
+import { agents, printers, user } from '../src/db/schema.ts';
 import type { SystemProfileIndex } from '../src/orca/system-profiles.ts';
 import { Browser } from './browser.ts';
 import { connect, PUBLIC_URL, URL_BASE } from './client.ts';
@@ -23,7 +24,7 @@ let server: Awaited<ReturnType<typeof connect>>;
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'access-test-'));
   await Bun.write(join(dir, 'orca/system-profiles.json'), JSON.stringify(INDEX));
-  await Bun.write(join(dir, 'web/index.html'), '<title>slicer</title>');
+  await Bun.write(join(dir, 'web/index.html'), '<title>Seal</title>');
   server = await connect(join(dir, 'orca'), join(dir, 'data'), undefined, join(dir, 'web'));
 });
 afterEach(async () => {
@@ -223,7 +224,7 @@ test('protects the cookie, and sends it only over HTTPS on an HTTPS address', as
     expect(cookie).toContain('SameSite=Lax');
   }
   expect(home).not.toContain('Secure');
-  expect(away).toStartWith('__Secure-slicer.session_token=');
+  expect(away).toStartWith('__Secure-seal.session_token=');
   expect(away).toContain('Secure;');
 });
 
@@ -273,10 +274,28 @@ test('gives each agent a key that can be taken back', async () => {
   expect(await statusWith({ Authorization: `Bearer ${codex}` })).toBe(200);
 });
 
+test('the owner and the keys from before the new name still get in', async () => {
+  await ownerAt();
+  const { db } = server.core;
+  const key = `slicer_${'k'.repeat(43)}`;
+  const keyHash = createHash('sha256').update(key).digest('hex');
+  db.update(agents).set({ keyHash }).run();
+  db.update(user).set({ name: 'slicer', email: 'owner@slicer.invalid' }).run();
+  db.run(
+    'DELETE FROM __drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM __drizzle_migrations)',
+  );
+  expect((await signIn(PASSWORD)).signedIn).toBe(false);
+
+  server = await connect(join(dir, 'orca'), join(dir, 'data'), undefined, join(dir, 'web'));
+  expect((await signIn(PASSWORD)).signedIn).toBe(true);
+  expect(await statusWith({ Authorization: `Bearer ${key}` })).toBe(200);
+  expect(await statusWith({ Authorization: `Bearer ${key}x` })).toBe(401);
+});
+
 test('a link from an agent opens one path for an hour', async () => {
   const { command } = await server.call('get_upload_command', { name: "it's.stl" });
   const url = /'(.+)'$/.exec(command)?.[1] ?? '';
-  expect(url).toStartWith('http://slicer.test:8765/api/files?name=it%27s.stl&key=');
+  expect(url).toStartWith('http://seal.test:8765/api/files?name=it%27s.stl&key=');
   const { pathname, search } = new URL(url);
   const upload = (path: string) => server.anonymous(path, { method: 'POST', body: 'solid x' });
   expect((await upload(`${pathname}${search}`)).status).toBe(201);
@@ -325,7 +344,7 @@ test('stores no password, key or authenticator secret as text', async () => {
   const { secret, recoveryCodes } = await turnOnTwoFactor();
   const key = server.agents.addKey('claude');
   const secrets = [PASSWORD, key, secret, ...recoveryCodes];
-  const files = (await readdir(join(dir, 'data'))).filter((name) => /slicer\.db|secret/.test(name));
+  const files = (await readdir(join(dir, 'data'))).filter((name) => /seal\.db|secret/.test(name));
   expect(files).toContain('auth-secret');
   for (const name of files) {
     const file = join(dir, 'data', name);

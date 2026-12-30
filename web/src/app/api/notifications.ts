@@ -16,12 +16,12 @@ export type NotificationState =
   | 'off'
   | 'on';
 
-/** Notifications on this device, and slicer as an app on it. */
+/** Notifications on this device, and Seal as an app on it. */
 @Injectable({ providedIn: 'root' })
 export class Notifications {
   private readonly http = inject(HttpClient);
   readonly state = signal<NotificationState>('loading');
-  /** Set while the browser offers to install slicer. */
+  /** Set while the browser offers to install Seal. */
   readonly install = signal<(() => void) | undefined>(undefined);
 
   constructor() {
@@ -34,7 +34,7 @@ export class Notifications {
       });
     });
     addEventListener('appinstalled', () => this.install.set(undefined));
-    // Someone tapped a notification while slicer was open.
+    // Someone tapped a notification while Seal was open.
     navigator.serviceWorker?.addEventListener('message', ({ data }) => {
       if (typeof data?.open === 'string') void router.navigateByUrl(data.open);
     });

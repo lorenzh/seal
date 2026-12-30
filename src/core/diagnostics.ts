@@ -27,13 +27,13 @@ export class Diagnostics {
       startedAt: this.startedAt,
       versions: { orca: this.orcaVersion, bun: Bun.version, sqlite },
       memoryBytes: process.memoryUsage.rss(),
-      storage: [{ name: 'slicer.db', bytes: await this.databaseBytes() }, ...folders],
+      storage: [{ name: 'seal.db', bytes: await this.databaseBytes() }, ...folders],
     };
   }
 
   /** The newest changes are in a file next to it. */
   private async databaseBytes(): Promise<number> {
-    const path = join(this.dataDir, 'slicer.db');
+    const path = join(this.dataDir, 'seal.db');
     return (await size(path)) + (await size(`${path}-wal`));
   }
 }

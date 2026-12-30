@@ -7,10 +7,10 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
 import { HlmProgress, HlmProgressIndicator } from '@spartan-ng/helm/progress';
-import { Slicer, showError } from '../api/slicer';
+import { Seal, showError } from '../api/seal';
 import { PLATES, type Plate, type PrintControl, type Printer } from '../api/types';
 import { type Question, QuestionForm } from '../settings/question-form';
-import { Daylight } from '../sky/daylight';
+import { Clock } from '../ui/clock';
 import { clock, duration, modelTitle } from '../ui/format';
 import { printer3d } from '../ui/printer-icon';
 import { RawData } from '../ui/raw-data';
@@ -40,7 +40,7 @@ import { goesOn, problemOf, STATES } from './states';
   ],
   providers: [provideIcons({ lucideVideo, printer3d })],
   host: { class: 'scroll-area bg-muted' },
-  // Every printer is a sheet of its own on the sky, like the panes of the app.
+  // Every printer is a sheet of its own, like the panes of the app.
   template: `
     <h1 class="sr-only">Printers</h1>
     <ng-template #edit let-name>
@@ -133,7 +133,7 @@ import { goesOn, problemOf, STATES } from './states';
                 <h3 class="font-medium text-destructive wrap-anywhere">{{ paused.by }} paused this print</h3>
                 <p class="wrap-anywhere">{{ paused.reason }}</p>
                 <p class="text-muted-foreground">
-                  Look at the printer. slicer stops the print at {{ time(paused.stopsAt) }} if you do not
+                  Look at the printer. Seal stops the print at {{ time(paused.stopsAt) }} if you do not
                   resume it or leave it paused.
                 </p>
               </div>
@@ -244,17 +244,17 @@ import { goesOn, problemOf, STATES } from './states';
   `,
 })
 export class PrinterPage {
-  private readonly slicer = inject(Slicer);
-  private readonly daylight = inject(Daylight);
+  private readonly seal = inject(Seal);
+  private readonly clock = inject(Clock);
   protected readonly plates = PLATES;
-  protected readonly known = this.slicer.printers.known;
+  protected readonly known = this.seal.printers.known;
   /**
    * Cameras that were turned on or off. All are off at first, because pictures take a lot of data. After
    * an emergency pause they are on, whatever was chosen before.
    */
   private readonly watched = signal<Record<string, boolean>>({});
-  /** Whether slicer looks at the prints. */
-  protected readonly checks = computed(() => !!this.slicer.settings()?.monitoring.on);
+  /** Whether Seal looks at the prints. */
+  protected readonly checks = computed(() => !!this.seal.settings()?.monitoring.on);
 
   /** The printer that a command is on its way to. */
   protected readonly busy = signal('');
@@ -263,7 +263,7 @@ export class PrinterPage {
   );
 
   protected readonly printers = computed(() =>
-    this.slicer.printers().map((printer) => this.describe(printer)),
+    this.seal.printers().map((printer) => this.describe(printer)),
   );
 
   protected heat({ temperature, target }: { temperature: number; target: number }): string {
@@ -280,11 +280,11 @@ export class PrinterPage {
   }
 
   protected control(printer: string, action: PrintControl, file: string): Promise<void> {
-    return this.command(printer, () => this.slicer.controlPrint(printer, action, file));
+    return this.command(printer, () => this.seal.controlPrint(printer, action, file));
   }
 
   protected guard(printer: string, on: boolean, file: string): Promise<void> {
-    return this.command(printer, () => this.slicer.guardPrint(printer, on, file));
+    return this.command(printer, () => this.seal.guardPrint(printer, on, file));
   }
 
   private async command(printer: string, run: () => Promise<unknown>): Promise<void> {
@@ -293,7 +293,7 @@ export class PrinterPage {
       await run();
     } catch (error) {
       showError(error);
-      this.slicer.refresh();
+      this.seal.refresh();
     } finally {
       this.busy.set('');
     }
@@ -305,24 +305,24 @@ export class PrinterPage {
       question: {
         title: `Stop ${modelTitle(file)}? It cannot go on after that. The spool was charged for the whole print, so correct its weight.`,
         button: 'Stop the print',
-        run: () => this.slicer.controlPrint(printer, 'stop', file),
+        run: () => this.seal.controlPrint(printer, 'stop', file),
       },
     });
   }
 
   protected async changePlate(printer: string, plate: Plate): Promise<void> {
     try {
-      await this.slicer.changePlate(printer, plate);
+      await this.seal.changePlate(printer, plate);
     } catch (error) {
       showError(error);
-      this.slicer.refresh();
+      this.seal.refresh();
     }
   }
 
   private describe(printer: Printer) {
     const { name, plate } = printer;
-    const requests = this.slicer.waitingPrints().filter((asked) => asked.printer === name);
-    const controls = this.slicer.waitingControls().filter((asked) => asked.printer === name);
+    const requests = this.seal.waitingPrints().filter((asked) => asked.printer === name);
+    const controls = this.seal.waitingControls().filter((asked) => asked.printer === name);
     if (!printer.online) {
       return {
         name,
@@ -341,7 +341,7 @@ export class PrinterPage {
       };
     }
     const { status } = printer;
-    const guard = this.slicer
+    const guard = this.seal
       .guards()
       .find((guarded) => guarded.printer === name && guarded.file === status.file);
     const view = guard?.paused ? `${name} ${guard.paused.at}` : name;
@@ -360,7 +360,7 @@ export class PrinterPage {
       active: status.state === 'printing' || status.state === 'paused' || goesOn(status),
       file: modelTitle(status.file),
       left: duration(status.secondsLeft),
-      end: clock(new Date(this.daylight.now().getTime() + status.secondsLeft * 1000)),
+      end: clock(new Date(this.clock.now().getTime() + status.secondsLeft * 1000)),
     };
   }
 }

@@ -20,7 +20,7 @@ import {
 } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { filter, map } from 'rxjs';
-import { errorText, Slicer, showError } from '../api/slicer';
+import { errorText, Seal, showError } from '../api/seal';
 import type { LibraryFile } from '../api/types';
 import { SectionSwitch } from '../layout/section-switch';
 import { day, fileSize } from '../ui/format';
@@ -156,7 +156,7 @@ import { countOf, filesWithin, fileTitle } from './tree';
           }
           @if (!rows().length && !folders().length) {
             <p class="px-3 py-8 text-center text-muted-foreground">
-              {{ slicer.library.known() ? (current() ? 'Nothing in here yet.' : 'Upload STL, PDF or Markdown files.') : 'Loading' }}
+              {{ seal.library.known() ? (current() ? 'Nothing in here yet.' : 'Upload STL, PDF or Markdown files.') : 'Loading' }}
             </p>
           }
         </div>
@@ -164,7 +164,7 @@ import { countOf, filesWithin, fileTitle } from './tree';
       @if (selecting()) {
         <div class="grid max-h-1/2 flex-none grid-cols-[minmax(0,1fr)] gap-2 overflow-y-auto border-t p-3">
           @if (chosen().length) {
-            @if (slicer.library().folders.length) {
+            @if (seal.library().folders.length) {
               <label for="move-to" class="text-sm font-medium">Move to</label>
               <div class="flex flex-wrap gap-2">
                 <app-place-select class="flex-[1_1_9rem]" selectId="move-to" [(value)]="target" />
@@ -223,7 +223,7 @@ export class FilesPage {
   /** From the address: the project or folder to show. */
   readonly folder = input<string>();
 
-  protected readonly slicer = inject(Slicer);
+  protected readonly seal = inject(Seal);
   private readonly router = inject(Router);
   protected readonly count = countOf;
   protected readonly uploading = signal('');
@@ -240,7 +240,7 @@ export class FilesPage {
   protected readonly openId = computed(() => /^\/files\/([^/?#]+)/.exec(this.url())?.[1]);
   /** An open file shows the folder it is in. */
   protected readonly folderId = computed(() => {
-    const { folders, files } = this.slicer.library();
+    const { folders, files } = this.seal.library();
     const open = files.find(({ id }) => id === this.openId());
     const wanted = open ? open.folderId : this.folder();
     return folders.find(({ id }) => id === wanted)?.id ?? null;
@@ -254,7 +254,7 @@ export class FilesPage {
   });
 
   protected readonly folders = computed(() => {
-    const { folders, files } = this.slicer.library();
+    const { folders, files } = this.seal.library();
     return folders
       .filter(({ parentId }) => parentId === this.folderId())
       .map(({ id, name }) => {
@@ -264,7 +264,7 @@ export class FilesPage {
       });
   });
   protected readonly rows = computed(() =>
-    this.slicer
+    this.seal
       .library()
       .files.filter(({ folderId }) => folderId === this.folderId())
       .map(describe),
@@ -290,7 +290,7 @@ export class FilesPage {
     computation: () => this.folderId(),
   });
   protected readonly chosen = computed(() =>
-    this.slicer
+    this.seal
       .library()
       .files.filter(({ id, folderId }) => folderId === this.folderId() && this.picked().has(id)),
   );
@@ -342,7 +342,7 @@ export class FilesPage {
     for (const [i, file] of files.entries()) {
       this.uploading.set(files.length > 1 ? `${i + 1} of ${files.length}` : 'Uploading');
       try {
-        added.push(await this.slicer.upload(file, folder));
+        added.push(await this.seal.upload(file, folder));
       } catch (error) {
         showError(new Error(`${file.name}: ${errorText(error)}`));
       }
@@ -355,7 +355,7 @@ export class FilesPage {
     this.busy.set(true);
     try {
       const folderId = this.target();
-      for (const { id } of this.chosen()) await this.slicer.changeFile(id, { folderId });
+      for (const { id } of this.chosen()) await this.seal.changeFile(id, { folderId });
       this.stopSelecting();
     } catch (error) {
       showError(error);
@@ -369,7 +369,7 @@ export class FilesPage {
     const folder = this.folderId();
     for (const { id, name } of this.chosen()) {
       try {
-        await this.slicer.removeFile(id);
+        await this.seal.removeFile(id);
       } catch (error) {
         throw new Error(`${name}: ${errorText(error)}`);
       }
@@ -379,7 +379,7 @@ export class FilesPage {
   };
 
   private folderOf(id: string | null | undefined) {
-    return this.slicer.library().folders.find((folder) => folder.id === id);
+    return this.seal.library().folders.find((folder) => folder.id === id);
   }
 }
 

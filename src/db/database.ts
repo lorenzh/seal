@@ -11,7 +11,7 @@ export type Db = BunSQLiteDatabase<typeof schema>;
 /** Opens the database in the data volume and brings it up to date. */
 export async function openDatabase(dataDir: string): Promise<Db> {
   mkdirSync(dataDir, { recursive: true });
-  const file = join(dataDir, 'slicer.db');
+  const file = join(dataDir, 'seal.db');
   const client = new Database(file, { create: true, strict: true });
   // It holds the login too.
   chmodSync(file, 0o600);

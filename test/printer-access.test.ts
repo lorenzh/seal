@@ -89,7 +89,7 @@ test('nobody gets the secret back, and agents do not even see that there is one'
   expect((await server.api('POST', '/printers/test', elsewhere)).status).toBe(403);
 });
 
-test('tells agents where each printer can print and which ones slicer can move', async () => {
+test('tells agents where each printer can print and which ones Seal can move', async () => {
   await add(PRUSA);
   await add(VORON);
   const [first, second] = await server.call('list_printers', {});

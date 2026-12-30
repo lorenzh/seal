@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import type { Proof } from '../api/login';
-import { Slicer } from '../api/slicer';
+import { Seal } from '../api/seal';
 import type { AskedControl } from '../api/types';
 import { PrinterCamera } from '../printer/printer-camera';
 import { BackLink } from '../ui/back-link';
@@ -90,7 +90,7 @@ const ACTIONS: Record<
               [refuse]="refuse"
             />
           }
-        } @else if (slicer.askedControls.known()) {
+        } @else if (seal.askedControls.known()) {
           <p>This request is gone. The agent has to ask again.</p>
         }
       </div>
@@ -99,13 +99,13 @@ const ACTIONS: Record<
 })
 export class ControlRequestPage {
   readonly id = input.required<string>();
-  protected readonly slicer = inject(Slicer);
+  protected readonly seal = inject(Seal);
   private readonly router = inject(Router);
   protected readonly answered = ANSWERED;
   protected readonly free = signal(false);
 
   protected readonly asked = computed(() =>
-    this.slicer.askedControls().requests.find(({ id }) => id === this.id()),
+    this.seal.askedControls().requests.find(({ id }) => id === this.id()),
   );
   protected readonly action = computed(() => ACTIONS[this.asked()?.action ?? 'pause']);
   protected readonly wish = computed(() => {
@@ -113,7 +113,7 @@ export class ControlRequestPage {
     return asked?.file ? `${asked.action} ${modelTitle(asked.file)}` : 'move the head';
   });
   protected readonly hasCamera = computed(() => {
-    const printer = this.slicer.printers().find(({ name }) => name === this.asked()?.printer);
+    const printer = this.seal.printers().find(({ name }) => name === this.asked()?.printer);
     return !!printer?.online && printer.status.camera;
   });
 
@@ -123,9 +123,9 @@ export class ControlRequestPage {
 
   protected readonly confirm = async (proof: Proof): Promise<void> => {
     const { done } = this.action();
-    await this.slicer.confirmControl(this.id(), proof);
+    await this.seal.confirmControl(this.id(), proof);
     toast.success(done);
     await this.router.navigateByUrl('/printer');
   };
-  protected readonly refuse = () => this.slicer.refuseControl(this.id());
+  protected readonly refuse = () => this.seal.refuseControl(this.id());
 }

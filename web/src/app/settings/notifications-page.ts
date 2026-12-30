@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { Notifications } from '../api/notifications';
-import { Slicer, showError } from '../api/slicer';
+import { Seal, showError } from '../api/seal';
 import type { NoticeChoice } from '../api/types';
 import { SettingsPane } from './settings-pane';
 
@@ -21,16 +21,16 @@ const KINDS: { name: keyof NoticeChoice; label: string; help: string }[] = [
   {
     name: 'emergency',
     label: 'Emergency pause',
-    help: 'A print was paused because something looked wrong. Without your answer slicer stops it after 10 minutes.',
+    help: 'A print was paused because something looked wrong. Without your answer Seal stops it after 10 minutes.',
   },
   {
     name: 'checks',
     label: 'Print monitoring found something',
-    help: 'Also when slicer cannot check a print.',
+    help: 'Also when Seal cannot check a print.',
   },
 ];
 
-/** Turns on notifications on this device, chooses what they are about, and offers to install slicer. */
+/** Turns on notifications on this device, chooses what they are about, and offers to install Seal. */
 @Component({
   selector: 'app-notifications-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,9 +41,9 @@ const KINDS: { name: keyof NoticeChoice; label: string; help: string }[] = [
         <p class="text-muted-foreground">
           @switch (notifications.state()) {
             @case ('on') { On. This device tells you what you choose below. }
-            @case ('insecure') { To turn them on, open slicer on its HTTPS address. }
+            @case ('insecure') { To turn them on, open Seal on its HTTPS address. }
             @case ('install-first') {
-              Add slicer to your home screen first: tap Share, then "Add to Home Screen". Open it from
+              Add Seal to your home screen first: tap Share, then "Add to Home Screen". Open it from
               there and turn them on here.
             }
             @case ('unsupported') { This browser has no notifications. }
@@ -66,7 +66,7 @@ const KINDS: { name: keyof NoticeChoice; label: string; help: string }[] = [
         }
         @if (notifications.install(); as install) {
           <button hlmBtn variant="outline" [class]="wrapping" (click)="install()">
-            Install slicer as an app
+            Install Seal as an app
           </button>
         }
       </div>
@@ -74,7 +74,7 @@ const KINDS: { name: keyof NoticeChoice; label: string; help: string }[] = [
         <section class="grid grid-cols-[minmax(0,1fr)] gap-3 border-t pt-5" aria-labelledby="about">
           <div>
             <h2 id="about" class="text-lg tracking-tight">What to tell you</h2>
-            <p class="text-muted-foreground">For all your devices. slicer itself always shows everything.</p>
+            <p class="text-muted-foreground">For all your devices. Seal itself always shows everything.</p>
           </div>
           @for (kind of kinds; track kind.name) {
             <label class="flex min-h-11 items-center gap-3">
@@ -95,16 +95,16 @@ const KINDS: { name: keyof NoticeChoice; label: string; help: string }[] = [
   `,
 })
 export class NotificationsPage {
-  private readonly slicer = inject(Slicer);
+  private readonly seal = inject(Seal);
   protected readonly notifications = inject(Notifications);
   protected readonly kinds = KINDS;
-  protected readonly choice = computed(() => this.slicer.settings()?.notifications);
+  protected readonly choice = computed(() => this.seal.settings()?.notifications);
   protected readonly wrapping = 'h-auto min-h-11 max-w-full whitespace-normal lg:min-h-9';
   protected readonly busy = signal(false);
 
   protected async choose(name: keyof NoticeChoice, on: boolean): Promise<void> {
     this.busy.set(true);
-    await this.slicer.changeSettings({ notifications: { [name]: on } }).catch(showError);
+    await this.seal.changeSettings({ notifications: { [name]: on } }).catch(showError);
     this.busy.set(false);
   }
 

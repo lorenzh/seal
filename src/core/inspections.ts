@@ -51,7 +51,7 @@ export type CheckedPrint = {
   failed: number;
 };
 
-/** What slicer remembers about a print while it runs. */
+/** What Seal remembers about a print while it runs. */
 type Followed = {
   file: string;
   since: number;
@@ -182,7 +182,7 @@ export class Inspections {
       throw new RequestError('Enter an API key of TypeSafe in the settings first');
     }
     const status = await (await this.printers.get(printer)).device.status();
-    if (!status.camera) throw new RequestError(`${printer} has no camera that slicer can use`);
+    if (!status.camera) throw new RequestError(`${printer} has no camera that Seal can use`);
     return this.alone(printer, () => this.inspect(printer, status));
   }
 
@@ -281,7 +281,7 @@ export class Inspections {
     if (first.problem) {
       print.failures++;
       if (print.failures === MOST_FAILURES) {
-        this.tell(printer, print, 'nobody looks', 'slicer cannot check it', first.problem);
+        this.tell(printer, print, 'nobody looks', 'Seal cannot check it', first.problem);
       }
       return;
     }
@@ -323,7 +323,7 @@ export class Inspections {
       return;
     }
     for (const [name, text] of problems) {
-      const more = `It looks like ${text}. slicer did not pause it, so look at the camera`;
+      const more = `It looks like ${text}. Seal did not pause it, so look at the camera`;
       this.tell(printer, print, name, 'may have a problem', more);
     }
   }
@@ -376,7 +376,7 @@ export class Inspections {
   }
 
   private async alone<T>(printer: string, task: () => Promise<T>): Promise<T> {
-    if (this.busy.has(printer)) throw new RequestError('slicer looks at this printer right now');
+    if (this.busy.has(printer)) throw new RequestError('Seal looks at this printer right now');
     this.busy.add(printer);
     try {
       return await task();

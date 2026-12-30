@@ -63,8 +63,8 @@ export class GitRepository {
 
   private run(args: string[], input = ''): Promise<string> {
     const config = [
-      'user.name=slicer-server',
-      'user.email=slicer-server@localhost',
+      'user.name=seal',
+      'user.email=seal@localhost',
       // The volume may belong to another user than the one in the container.
       'safe.directory=*',
       'core.quotePath=false',

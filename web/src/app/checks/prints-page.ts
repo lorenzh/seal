@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HlmButton } from '@spartan-ng/helm/button';
-import { errorText, Slicer } from '../api/slicer';
+import { errorText, Seal } from '../api/seal';
 import type { CheckedPrint, Checks } from '../api/types';
 import { BackLink } from '../ui/back-link';
 import { clock, day, modelTitle } from '../ui/format';
@@ -17,7 +17,7 @@ import { resultOf, scoreText } from './verdict';
 
 const REFRESH_MS = 15_000;
 
-/** Every job that slicer looked at while it printed. Its checks are one page further. */
+/** Every job that Seal looked at while it printed. Its checks are one page further. */
 @Component({
   selector: 'app-checked-prints-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,7 +32,7 @@ const REFRESH_MS = 15_000;
     <div class="scroll-area">
       <div class="mx-auto grid max-w-4xl grid-cols-[minmax(0,1fr)] px-4 py-5">
         <p class="max-w-prose text-muted-foreground">
-          What TypeSafe answered about your prints. {{ pauses() ? 'When a second check agrees, slicer tells you, and pauses the print for the problems you chose.' : 'slicer only tells you about it, the print goes on.' }}
+          What TypeSafe answered about your prints. {{ pauses() ? 'When a second check agrees, Seal tells you, and pauses the print for the problems you chose.' : 'Seal only tells you about it, the print goes on.' }}
         </p>
         @for (line of score(); track line) {
           <p class="mt-3">{{ line }}</p>
@@ -70,7 +70,7 @@ const REFRESH_MS = 15_000;
   `,
 })
 export class CheckedPrintsPage {
-  private readonly slicer = inject(Slicer);
+  private readonly seal = inject(Seal);
   private readonly resource = httpResource<CheckedPrint[]>(() => '/api/inspections/prints');
   /** The score counts all checks, so one of them is enough to read it. */
   private readonly newest = httpResource<Checks>(() => ({
@@ -83,7 +83,7 @@ export class CheckedPrintsPage {
     computation: (value, previous) => value ?? previous?.value,
   });
   protected readonly loaded = computed(() => !!this.known());
-  protected readonly pauses = computed(() => !!this.slicer.settings()?.monitoring.pause);
+  protected readonly pauses = computed(() => !!this.seal.settings()?.monitoring.pause);
   protected readonly score = computed(() =>
     scoreText(this.newest.hasValue() ? this.newest.value().score : undefined),
   );

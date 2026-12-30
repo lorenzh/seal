@@ -415,12 +415,17 @@ describe('TypeSafe', () => {
     expect(names).toHaveLength(6);
     expect(names.sort()).toEqual(Object.keys(assets).sort());
     expect(Object.keys(questions)).toEqual(Object.keys(QUESTIONS));
-    // Only a strand that matters is a yes. The other questions say enough on their own.
+    // Only a strand that matters is a yes. Some other questions say enough on their own.
     expect(questions.strand.criteria).toEqual({
       true: expect.stringContaining('clearly higher'),
       false: expect.stringContaining('fine strings'),
     });
-    expect(questions.loose).not.toHaveProperty('criteria');
+    // A part that lies diagonally on the plate is not loose.
+    expect(questions.loose.criteria).toEqual({
+      true: expect.stringContaining('A gap or a shadow'),
+      false: expect.stringContaining('at any angle'),
+    });
+    expect(questions.blob).not.toHaveProperty('criteria');
   });
 
   test('explains a failure without the key', async () => {

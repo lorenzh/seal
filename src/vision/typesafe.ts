@@ -15,7 +15,7 @@ const TIMEOUT_MS = 45_000;
 /** Each one is a single thing to see, and a high answer means yes. */
 export const QUESTIONS = {
   loose:
-    'Did a printed part, or a piece of one, come off the build plate, so that it is tilted, shifted, curled up or dragged along by the print head?',
+    'Did a printed part, or a piece of one, come loose from the build plate, so that it lifts off, lies on top of something or is dragged along by the print head?',
   tangle:
     'Is there a tangle of loose filament strands on the build plate, in the air or around the print head, like spaghetti?',
   strand:
@@ -31,6 +31,11 @@ export type Question = keyof typeof QUESTIONS;
  * strands too, but nobody has to do something about them. See docs/monitoring.md for how it was measured.
  */
 const CRITERIA: Partial<Record<Question, { true: string; false: string }>> = {
+  loose: {
+    true: 'A gap or a shadow shows under a part that should lie flat, an edge or a corner curls up, a part leans on or lies across another one, hangs on the print head, or its upper layers are offset from the lower ones. Or a part changed its place compared to the other parts on the plate.',
+    false:
+      'All parts lie flat on the plate. They may lie at any angle to its edge and to each other, and have any shape. The same parts at another place in the next photo are fine when all of them moved together with the plate.',
+  },
   strand: {
     true: 'A strand stands up from the plate or a part, or forms a loop or an arch above it, clearly higher than the printed parts next to it. Or several strands lie or hang in a pile.',
     false:
@@ -40,6 +45,8 @@ const CRITERIA: Partial<Record<Question, { true: string; false: string }>> = {
 
 const NOTES = [
   'The camera sits at the front, close to the build plate. Its pictures are often grey, dark or blurred, because the plate moves.',
+  'The plate moves back and forth between two photos, and the parts move with it. The wide lens bends straight edges and makes flat parts at the sides look slanted.',
+  'Parts are often placed diagonally on the plate on purpose, to make them fit. Long, thin and separate parts are normal.',
   'A healthy first layer looks like thin flat lines or patches on the dark plate.',
   'Small specks, scratches and the printed warning label on the plate are normal.',
   'Each photo comes as an overview and as two close-ups of its left and right half. The close-ups are enlarged and brightened, so noise and scratches look stronger there.',

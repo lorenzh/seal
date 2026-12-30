@@ -92,6 +92,13 @@ print has, and the owner called those harmless. So the question now says what a 
 - **Drawn strands are not real ones.** The only real problem so far is missed before and after, with 0.19 and 0.11. Its photos are
   blurred and small. When there are more photos that need fixing, measure again.
 
+### A part that is loose
+
+On 2026-12-30 a good print with long parts, placed diagonally on the plate, got up to 0.63 for `loose`, and an earlier one 0.74.
+The question named "tilted" and "shifted" as signs, and between two photos the plate moves, so the same part shows up at
+another place. Now a yes needs a sign that the part does not lie flat: a gap or a shadow under it, a raised corner, a part
+on top of another one, or a place that changed compared to the other parts. Not measured yet.
+
 ### What leaves the house
 
 - The photos, without their upper part. The camera of the KE sees the room there. The owner chooses how much to cut off.

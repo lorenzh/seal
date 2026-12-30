@@ -97,7 +97,16 @@ print has, and the owner called those harmless. So the question now says what a 
 On 2026-12-30 a good print with long parts, placed diagonally on the plate, got up to 0.63 for `loose`, and an earlier one 0.74.
 The question named "tilted" and "shifted" as signs, and between two photos the plate moves, so the same part shows up at
 another place. Now a yes needs a sign that the part does not lie flat: a gap or a shadow under it, a raised corner, a part
-on top of another one, or a place that changed compared to the other parts. Not measured yet.
+on top of another one, or a place that changed compared to the other parts. Measured the same day with `jev-1.16.0` and the threshold 0.7:
+
+| | Before | With the meaning |
+| --- | --- | --- |
+| False alarms, 67 real checks, 38 of them the ones that had scored highest | 2 | 0 |
+| Highest answer there | 0.78 | 0.67 |
+| Loose parts pasted into clean photos | 5 of 8 | 4 of 8 |
+
+So this is no clear gain. Four of the checks that had scored 0.61 to 0.68 got only 0.09 to 0.25 when the same single photo
+was sent three times. It looks like the moving plate between the photos raises the answer, not the angle of the parts.
 
 ### What leaves the house
 

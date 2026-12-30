@@ -48,7 +48,7 @@ describe('the monitoring', () => {
       undefined,
       undefined,
       async () => ({
-        ...{ model: 'jev-test', answers: FINE, tokens: 900, raw: { usage: 900 } },
+        ...{ model: 'jev-test', answers: FINE, tokens: 900, raw: { photos: [{ usage: 900 }] } },
       }),
     );
     server.core.guard.onNews = ({ title }) => news.push(title);
@@ -64,7 +64,7 @@ describe('the monitoring', () => {
         asked.push({ photos: photos.length, about, key });
         const next = answers.shift() ?? FINE;
         if (next instanceof Error) throw next;
-        return { model: 'jev-test', answers: next, tokens: 900, raw: { usage: 900 } };
+        return { model: 'jev-test', answers: next, tokens: 900, raw: { photos: [{ usage: 900 }] } };
       },
       { tickMs: 1, betweenPhotosMs: 0, secondLookMs: 0 },
     );
@@ -406,13 +406,15 @@ describe('TypeSafe', () => {
   test('sends every photo once and reads the answers', async () => {
     const seen: RequestInit[] = [];
     const judged = await ask(() => Response.json(reply), seen);
-    expect(judged).toMatchObject({ model: 'jev-1.16.0', tokens: 4_000, raw: reply });
+    expect(judged).toMatchObject({ model: 'jev-1.16.0', tokens: 8_000 });
+    expect(judged.raw).toEqual({ photos: [reply, reply] });
+    expect(seen).toHaveLength(2);
     expect(judged.answers.loose).toBe(0.5);
     expect(new Headers(seen[0]?.headers).get('TypeSafe-Danger-Zone-Images')).toBe('true');
     const { assets, state, questions } = JSON.parse(String(seen[0]?.body));
-    // An overview and two close-ups of each photo, and every name leads to its own picture.
+    // An overview and two close-ups of one photo, and every name leads to its own picture.
     const names = state.photos.flatMap((views: object) => Object.values(views));
-    expect(names).toHaveLength(6);
+    expect(names).toHaveLength(3);
     expect(names.sort()).toEqual(Object.keys(assets).sort());
     expect(Object.keys(questions)).toEqual(Object.keys(QUESTIONS));
     // Only a strand that matters is a yes. Some other questions say enough on their own.
@@ -426,6 +428,26 @@ describe('TypeSafe', () => {
       false: expect.stringContaining('at any angle'),
     });
     expect(questions.blob).not.toHaveProperty('criteria');
+  });
+
+  test('counts a problem only when two photos show it', async () => {
+    const judged = async (...values: number[]) => {
+      let next = 0;
+      const { answers } = await judge(
+        values.map(() => photo()),
+        '',
+        KEY,
+        async () => {
+          const noul = values[next++];
+          const each = Object.keys(QUESTIONS).map((name) => [name, { noul }]);
+          return Response.json({ ...reply, answers: Object.fromEntries(each) });
+        },
+      );
+      return [answers.loose, answers.visible];
+    };
+    expect(await judged(0.2, 0.9, 0.3)).toEqual([0.3, 0.9]);
+    expect(await judged(0.8, 0.1, 0.9)).toEqual([0.8, 0.9]);
+    expect(await judged(0.8)).toEqual([0.8, 0.8]);
   });
 
   test('explains a failure without the key', async () => {

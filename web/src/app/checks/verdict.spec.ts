@@ -1,6 +1,6 @@
 import type { Check } from '../api/types';
 import { rhythmOf } from '../settings/monitoring-page';
-import { isFileOf, resultOf, scoreText, verdictOf } from './verdict';
+import { isFileOf, perPhoto, resultOf, scoreText, verdictOf } from './verdict';
 
 const FINE = { loose: 0.1, tangle: 0.69, strand: 0.2, blob: 0.1, visible: 0.9 };
 const verdict = (check: Partial<Check>) =>
@@ -48,4 +48,14 @@ it('shows missed problems even when most checks were fine', () => {
   const score = { problems: 1, noticed: 0, fine: 8, falseAlarms: 0 };
   expect(scoreText(score)).toEqual(['Noticed 0 of 1 problem.', '0 false alarms on 8 fine checks.']);
   expect(scoreText({ ...score, problems: 0, fine: 0 })).toEqual([]);
+});
+
+it('reads the answers about each photo, also from checks that have none', () => {
+  const raw = {
+    photos: [{ answers: { loose: { noul: 0.504 } } }, { answers: { loose: { noul: 0 } } }],
+  };
+  expect(perPhoto(raw, 'loose')).toEqual([50, 0]);
+  expect(perPhoto(raw, 'blob')).toEqual([]);
+  expect(perPhoto({ answers: { loose: { noul: 0.5 } } }, 'loose')).toEqual([]);
+  expect(perPhoto(null, 'loose')).toEqual([]);
 });

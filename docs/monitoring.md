@@ -34,6 +34,8 @@ real key since 2026-12-29. It missed the one real problem of its first nine chec
 
 Seal takes three photos, four seconds apart, and asks five questions about them: did a part come off, are there loose
 strands, does a single strand stick up, is there a lump at the nozzle, and can the part be seen at all. Every answer is a number from 0 to 1.
+Each photo is a request of its own. A problem counts when two of the three photos show it, so the second highest answer
+is the one of the check. To see the part, one photo is enough.
 
 - **How often** is up to the owner: every x minutes up to a layer, then every y minutes. A printer that does not tell its
   layer counts the first 20 minutes as the first layers.
@@ -95,7 +97,8 @@ print has, and the owner called those harmless. So the question now says what a 
 ### A part that is loose
 
 On 2026-12-30 a good print with long parts, placed diagonally on the plate, got up to 0.63 for `loose`, and an earlier one 0.74.
-The question named "tilted" and "shifted" as signs, and between two photos the plate moves, so the same part shows up at
+At that time all three photos went out in one request. The question named "tilted" and
+"shifted" as signs, and between two photos the plate moves, so the same part shows up at
 another place. Now a yes needs a sign that the part does not lie flat: a gap or a shadow under it, a raised corner, a part
 on top of another one, or a place that changed compared to the other parts. Measured the same day with `jev-1.16.0` and the threshold 0.7:
 
@@ -115,7 +118,8 @@ So the question alone is no clear gain. Then each photo was sent on its own, 39 
 | Pasted parts found, one photo each | 6 of 8 | 7 of 8 |
 
 A high answer mostly comes from one of the three photos, and together they hide which one. The pasted parts are only a
-stand-in: no photo of a part that really came loose was there to measure.
+stand-in: no photo of a part that really came loose was there to measure. Since then Seal asks about each photo on its own.
+In developer mode the page "Checks" shows the answers of each photo.
 
 ### What leaves the house
 

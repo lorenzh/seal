@@ -17,7 +17,7 @@ import type { Check, Checks, NewAnswers } from '../api/types';
 import { BackLink } from '../ui/back-link';
 import { clock, day, modelTitle } from '../ui/format';
 import { RawData } from '../ui/raw-data';
-import { ANSWERS, isFileOf, verdictOf } from './verdict';
+import { ANSWERS, isFileOf, perPhoto, verdictOf } from './verdict';
 
 const REFRESH_MS = 15_000;
 
@@ -42,6 +42,9 @@ const REFRESH_MS = 15_000;
                         ></span>
                       </dd>
                       @if (seal.developer()) {
+                        @if (answer.photos) {
+                          <dd class="col-span-full text-sm tabular-nums">Each photo: {{ answer.photos }}</dd>
+                        }
                         <dd class="col-span-full text-sm text-muted-foreground">{{ answer.question }}</dd>
                       }
                     </div>
@@ -58,7 +61,8 @@ const REFRESH_MS = 15_000;
     <div class="scroll-area">
       <div class="mx-auto grid max-w-4xl grid-cols-[minmax(0,1fr)] px-4 py-5">
         <p class="max-w-prose text-muted-foreground">
-          {{ sure() }} % or more counts as a yes. Every photo is also sent as two enlarged halves.
+          Seal asks about each photo on its own, and a problem counts when two photos show it. {{ sure() }} % or more is
+          a yes. Every photo is also sent as two enlarged halves.
         </p>
         <p class="mt-3 max-w-prose text-muted-foreground">
           Help to find out how good it is: look at the photos and say what you see. "Needs fixing" means that you
@@ -248,21 +252,24 @@ export class ChecksPage {
       about: about.filter(Boolean).join(', '),
       photos: Array.from({ length: check.photos }, (_, i) => `/api/inspections/${id}/photos/${i}`),
       cost: check.model && `${check.model}, ${check.tokens} tokens, ${check.milliseconds} ms`,
-      answers: this.bars(answers, sure),
+      answers: this.bars(answers, sure, raw),
       again: again && {
         ...verdictOf({ ...again, problem: null }, sure),
-        answers: this.bars(again.answers, sure),
+        answers: this.bars(again.answers, sure, again.raw),
         cost: `${again.model}, ${again.tokens} tokens`,
       },
     };
   }
 
-  private bars(answers: Check['answers'], sure: number) {
+  private bars(answers: Check['answers'], sure: number, raw: unknown) {
     return ANSWERS.flatMap(([name, label]) => {
       const value = answers?.[name];
       if (value === undefined) return [];
       return {
         ...{ name, label, percent: Math.round(value * 100) },
+        photos: perPhoto(raw, name)
+          .map((percent) => `${percent} %`)
+          .join(', '),
         ...{ bad: name !== 'visible' && value >= sure, question: this.facts()?.questions[name] },
       };
     });

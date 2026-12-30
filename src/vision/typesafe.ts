@@ -12,7 +12,7 @@ const ADDRESS = 'https://api.typesafe.ai/v1/systemone';
 const MODEL = 'jev-1.16.0';
 const TIMEOUT_MS = 45_000;
 
-/** Each one is a single thing to see, and a high answer means yes. */
+/** Each one is a single thing to see, and a high answer means yes. The words are the ones that were measured. */
 export const QUESTIONS = {
   loose:
     'Did a printed part, or a piece of one, come loose from the build plate, so that it lifts off, lies on top of something or is dragged along by the print head?',
@@ -45,8 +45,6 @@ const CRITERIA: Partial<Record<Question, { true: string; false: string }>> = {
 
 const NOTES = [
   'The camera sits at the front, close to the build plate. Its pictures are often grey, dark or blurred, because the plate moves.',
-  'The plate moves back and forth between two photos, and the parts move with it. The wide lens bends straight edges and makes flat parts at the sides look slanted.',
-  'Parts are often placed diagonally on the plate on purpose, to make them fit. Long, thin and separate parts are normal.',
   'A healthy first layer looks like thin flat lines or patches on the dark plate.',
   'Small specks, scratches and the printed warning label on the plate are normal.',
   'Each photo comes as an overview and as two close-ups of its left and right half. The close-ups are enlarged and brightened, so noise and scratches look stronger there.',
@@ -64,8 +62,8 @@ export type Judgement = {
   /** How sure it is of a yes, from 0 to 1. */
   answers: Record<Question, number>;
   tokens: number;
-  /** What it answered, word for word. */
-  raw: unknown;
+  /** What it answered about each photo, word for word. */
+  raw: { photos: unknown[] };
 };
 
 /** The question was not answered. The message is for the owner. */
@@ -73,13 +71,48 @@ export class VisionError extends Error {
   override name = 'VisionError';
 }
 
-/** `photos` are JPEGs of one print, taken shortly after each other. */
+/**
+ * `photos` are JPEGs of one print, taken shortly after each other. Each one is a question of its own. Together
+ * one odd photo raised the answer, and nobody saw which one.
+ */
 export async function judge(
   photos: Uint8Array[],
   about: string,
   key: string,
   send: (url: string, init: RequestInit) => Promise<Response> = fetch,
 ): Promise<Judgement> {
+  const [first, ...others] = await Promise.all(photos.map((photo) => ask(photo, about, key, send)));
+  if (!first) throw new VisionError('There is no photo to ask about');
+  const all = [first, ...others];
+  const names = Object.keys(QUESTIONS) as Question[];
+  return {
+    model: first.model,
+    answers: Object.fromEntries(
+      names.map((name) => [
+        name,
+        combine(
+          name,
+          all.map(({ answers }) => answers[name]),
+        ),
+      ]),
+    ) as Judgement['answers'],
+    tokens: all.reduce((sum, { tokens }) => sum + tokens, 0),
+    raw: { photos: all.map(({ raw }) => raw) },
+  };
+}
+
+/** A problem has to show in two photos, so the second highest answer counts. To see the part, one is enough. */
+function combine(name: Question, values: number[]): number {
+  const [highest = 0, second = highest] = values.toSorted((a, b) => b - a);
+  return name === 'visible' ? highest : second;
+}
+
+async function ask(
+  photo: Uint8Array,
+  about: string,
+  key: string,
+  send: (url: string, init: RequestInit) => Promise<Response>,
+): Promise<Omit<Judgement, 'raw'> & { raw: unknown }> {
   // Each name in the text is replaced by its photo.
   const assets: Record<string, { type: string; format: string; data_base64: string }> = {};
   const add = (photo: Uint8Array) => {
@@ -88,16 +121,14 @@ export async function judge(
     assets[name] = { type: 'image', format: 'jpg', data_base64 };
     return name;
   };
-  const views = await Promise.all(photos.map(viewsOf));
+  const { overview, left, right } = await viewsOf(photo);
   const questions = Object.entries(QUESTIONS).map(([name, instructions]) => [
     name,
     { type: 'noul', instructions, criteria: CRITERIA[name as Question] },
   ]);
   const state = {
-    ...{ situation: `Photos of one 3D printer, taken a few seconds apart. ${about}`, notes: NOTES },
-    photos: views.map(({ overview, left, right }) => ({
-      ...{ overview: add(overview), left: add(left), right: add(right) },
-    })),
+    ...{ situation: `One photo of a 3D printer. ${about}`, notes: NOTES },
+    photos: [{ overview: add(overview), left: add(left), right: add(right) }],
   };
   const content = { model: MODEL, state, questions: Object.fromEntries(questions), assets };
   const response = await send(ADDRESS, {

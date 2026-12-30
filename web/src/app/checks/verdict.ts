@@ -33,6 +33,13 @@ export function verdictOf(
   return { text: 'Nothing found', bad: false };
 }
 
+/** What it answered about each photo, in percent. Nothing for checks from before each photo was asked about. */
+export function perPhoto(raw: unknown, name: keyof CheckAnswers): number[] {
+  type Raw = { photos?: { answers?: Partial<Record<string, { noul?: number }>> }[] } | null;
+  const values = (raw as Raw)?.photos?.map(({ answers }) => answers?.[name]?.noul) ?? [];
+  return values.filter((value) => value !== undefined).map((value) => Math.round(value * 100));
+}
+
 /** All checks of a print in one line. */
 export function resultOf({
   checks,

@@ -40,7 +40,16 @@ let checks = 0;
 const core = await openCore(ORCA_HOME, dataDir, open, async () => {
   const tangle = ++checks % 3 === 0 ? 0.91 : 0.08;
   const answers = { loose: 0.12, tangle, strand: 0.2, blob: 0.35, visible: 0.94 };
-  return { model: 'simulated', answers, tokens: 3_900, raw: { model: 'simulated', answers } };
+  const photos = [0.2, 0, -0.3].map((shift) => ({
+    model: 'simulated',
+    answers: Object.fromEntries(
+      Object.entries(answers).map(([name, value]) => [
+        name,
+        { noul: Math.min(1, Math.max(0, value + shift)) },
+      ]),
+    ),
+  }));
+  return { model: 'simulated', answers, tokens: 3_900, raw: { photos } };
 });
 if (!core.printers.hasAny()) {
   const profile = 'Creality Ender-3 V3 KE 0.4 nozzle';

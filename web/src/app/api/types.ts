@@ -264,17 +264,21 @@ export type NoticeChoice = Record<
 >;
 /** After so many days without use a job is deleted. 0 keeps all of them. */
 export type Cleanup = { afterDays: number };
+/** Tools of the MCP server that belong together, and whether agents have them. */
+export type ToolTopic = { topic: string; tools: { name: string; about: string; on: boolean }[] };
 export type Settings = {
   developer: boolean;
   monitoring: Monitoring;
   notifications: NoticeChoice;
   cleanup: Cleanup;
+  tools: ToolTopic[];
 };
 export type SettingsChange = {
   developer?: boolean;
   monitoring?: Partial<Omit<Monitoring, 'hasKey'>> & { key?: string };
   notifications?: Partial<NoticeChoice>;
   cleanup?: Cleanup;
+  tools?: Record<string, boolean>;
 };
 
 /** What the model answered about a print, from 0 for no to 1 for yes. */

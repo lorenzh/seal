@@ -3,6 +3,8 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SkillsClient } from '@modelcontextprotocol/client/ext/skills';
+import { actAs } from '../src/core/actor.ts';
+import { AGENT_TOOL_NAMES } from '../src/core/agent-tools.ts';
 import { jobs } from '../src/db/schema.ts';
 import type { SystemProfileIndex } from '../src/orca/system-profiles.ts';
 import { connect } from './client.ts';
@@ -29,37 +31,51 @@ afterAll(() => rm(dir, { recursive: true, force: true }));
 
 test('offers all tools', async () => {
   const { tools } = await server.client.listTools();
-  expect(tools.map((tool) => tool.name).sort()).toEqual([
-    'accept_calibration',
-    'control_printer',
-    'emergency_pause',
-    'get_calibration',
-    'get_camera_photo',
-    'get_checks',
-    'get_control_request',
-    'get_file',
-    'get_job',
-    'get_print_request',
-    'get_profile',
-    'get_upload_command',
-    'list_calibrations',
-    'list_files',
-    'list_jobs',
-    'list_printers',
-    'list_profiles',
-    'list_spools',
-    'move_files',
-    'read_guide',
-    'rename_file',
-    'save_folder',
-    'save_profile',
-    'save_spool',
-    'slice',
-    'start_calibration',
-    'start_print',
-    'suggest_calibration',
-    'write_document',
-  ]);
+  expect(tools.map((tool) => tool.name).sort()).toEqual(AGENT_TOOL_NAMES.toSorted());
+});
+
+test('agents have only the tools that the owner left on', async () => {
+  const change = (tools: object) => server.api('PATCH', '/settings', { tools });
+  const names = async () => (await server.client.listTools()).tools.map((tool) => tool.name);
+  // An agent cannot give itself a tool, and there is no tool for that.
+  expect((await change({ slice: false })).status).toBe(403);
+  const { settings, audit } = server.core;
+  const choose = (tools: Parameters<typeof settings.change>[0]['tools']) =>
+    actAs('owner', () => settings.change({ tools }));
+
+  choose({ list_spools: false, emergency_pause: false });
+  const left = await names();
+  expect(left).toHaveLength(AGENT_TOOL_NAMES.length - 2);
+  expect(left).not.toContain('list_spools');
+  await expect(server.call('list_spools', {})).rejects.toThrow('disabled');
+  expect(await server.call('list_printers', {})).toEqual([]);
+  // Every request builds its own server, so a new connection hears it too.
+  const { result } = await (
+    await server.request('/mcp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        ...{ jsonrpc: '2.0', id: 1, method: 'initialize' },
+        params: {
+          ...{ protocolVersion: '2025-06-18', capabilities: {} },
+          clientInfo: { name: 'test', version: '1' },
+        },
+      }),
+    })
+  )
+    .text()
+    .then((text) => JSON.parse(text.replace(/^[^{]*/, '')));
+  expect(result.instructions).toContain('under MCP: emergency_pause, list_spools.');
+  expect(actAs('owner', () => audit.list()).entries[0]?.subject).toBe(
+    'Tools for agents off: emergency_pause, list_spools',
+  );
+
+  choose({ list_spools: true, emergency_pause: true });
+  expect(await names()).toHaveLength(AGENT_TOOL_NAMES.length);
+  expect(await server.call('list_spools', {})).toEqual([]);
 });
 
 test('offers the guides as skills and as a tool', async () => {

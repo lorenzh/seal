@@ -104,6 +104,10 @@ export const routes: Routes = [
         loadComponent: () => import('./settings/agents-page').then((m) => m.AgentsPage),
       },
       {
+        path: 'mcp',
+        loadComponent: () => import('./settings/mcp-page').then((m) => m.McpPage),
+      },
+      {
         path: 'monitoring',
         loadComponent: () => import('./settings/monitoring-page').then((m) => m.MonitoringPage),
       },

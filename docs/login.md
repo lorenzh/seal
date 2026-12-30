@@ -34,6 +34,11 @@ sign-in is valid only for the address it was made on.
 **Key.** For scripts, and for agents that use the address at home without HTTPS. Create one under "Agents"
 in the settings or with the command below. It is shown once.
 
+**Tools.** The owner chooses under "MCP" in the settings which tools agents have, the same for all of them. A tool that is
+off is not listed and refuses calls, and the instructions of the server name it, so that agents work without it. The
+names and words are in `src/core/agent-tools.ts`, and a new tool is on. This only limits `/mcp`: a key also opens `/api`,
+where an agent can do the same with its own requests. An agent that signed in has no access there.
+
 An agent is looked up at every call. Removing it in the settings works at once, and drops the requests that still wait.
 
 ## Prints that agents ask for

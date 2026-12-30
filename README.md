@@ -89,6 +89,8 @@ codex mcp add seal --url http://192.0.2.10:8765/mcp --bearer-token-env-var SEAL_
 Other agents have a form for this: the header is `Authorization` and its value `Bearer`, a space and the key. The
 settings show both to copy when you add a key.
 
+Under "MCP" in the settings you choose which tools they have. All are on at first.
+
 Agents can ask for prints, but only you can start them. The settings remove agents and show what each one
 did.
 

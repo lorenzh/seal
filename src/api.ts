@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AGENT_TOOL_NAMES } from './core/agent-tools.ts';
 import { CALIBRATION_TESTS } from './core/calibration-tests.ts';
 import type { Core } from './core/core.ts';
 import { isMarkdown } from './core/library.ts';
@@ -64,6 +65,7 @@ const settingsChange = z.strictObject({
     .optional(),
   notifications: z.partialRecord(z.enum(NOTICE_KINDS), z.boolean()).optional(),
   cleanup: z.strictObject({ afterDays: z.number().int().min(0).max(3650) }).optional(),
+  tools: z.partialRecord(z.enum(AGENT_TOOL_NAMES), z.boolean()).optional(),
 });
 
 const calibrationRequest = z.strictObject({

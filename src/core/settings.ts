@@ -1,6 +1,7 @@
 import type { Db } from '../db/database.ts';
 import { settings } from '../db/schema.ts';
 import { requireOwner } from './actor.ts';
+import { AGENT_TOOL_NAMES, AGENT_TOOLS, type AgentTool } from './agent-tools.ts';
 import type { Audit } from './audit.ts';
 import { RequestError } from './request-error.ts';
 
@@ -42,11 +43,15 @@ export type Notifications = Record<NoticeKind, boolean>;
 /** `afterDays` without use Seal deletes a job. 0 keeps all of them. */
 export type CleanupSettings = { afterDays: number };
 
+/** Which tools agents have. */
+export type ToolChoice = Record<AgentTool, boolean>;
+
 export type StoredSettings = {
   developer: boolean;
   monitoring: Monitoring;
   notifications: Notifications;
   cleanup: CleanupSettings;
+  tools: ToolChoice;
 };
 
 /** What the owner sees. Not the key, only whether there is one. */
@@ -55,12 +60,14 @@ export type ShownSettings = {
   monitoring: Omit<Monitoring, 'key'> & { hasKey: boolean };
   notifications: Notifications;
   cleanup: CleanupSettings;
+  tools: { topic: string; tools: { name: string; about: string; on: boolean }[] }[];
 };
 export type SettingsChange = {
   developer?: boolean;
   monitoring?: Partial<Monitoring>;
   notifications?: Partial<Notifications>;
   cleanup?: CleanupSettings;
+  tools?: Partial<ToolChoice>;
 };
 
 const DEFAULTS: StoredSettings = {
@@ -78,6 +85,8 @@ const DEFAULTS: StoredSettings = {
   },
   notifications: { requests: true, finished: true, help: true, emergency: true, checks: true },
   cleanup: { afterDays: 30 },
+  // A new tool is on, also when the owner turned off others before.
+  tools: Object.fromEntries(AGENT_TOOL_NAMES.map((name) => [name, true])) as ToolChoice,
 };
 
 function causes({ pauseFor }: Monitoring): string {
@@ -103,18 +112,28 @@ export class Settings {
         ...(stored.notifications as Partial<Notifications>),
       },
       cleanup: { ...DEFAULTS.cleanup, ...(stored.cleanup as Partial<CleanupSettings>) },
+      tools: { ...DEFAULTS.tools, ...(stored.tools as Partial<ToolChoice>) },
     };
   }
 
   show(): ShownSettings {
     requireOwner();
-    const { developer, monitoring, notifications, cleanup } = this.get();
+    const { tools, monitoring, ...others } = this.get();
     const { key, ...rest } = monitoring;
-    return { developer, monitoring: { ...rest, hasKey: key !== '' }, notifications, cleanup };
+    return {
+      ...others,
+      monitoring: { ...rest, hasKey: key !== '' },
+      tools: AGENT_TOOLS.map((group) => ({
+        topic: group.topic,
+        tools: Object.entries(group.tools).map(([name, about]) => ({
+          ...{ name, about, on: tools[name as AgentTool] },
+        })),
+      })),
+    };
   }
 
   /** Changes the given details. An empty key removes it, and turns the monitoring off. */
-  change({ developer, monitoring, notifications, cleanup }: SettingsChange): ShownSettings {
+  change({ developer, monitoring, notifications, cleanup, tools }: SettingsChange): ShownSettings {
     requireOwner();
     const before = this.get();
     if (developer !== undefined && developer !== before.developer) {
@@ -152,6 +171,17 @@ export class Settings {
       const { afterDays } = cleanup;
       const what = afterDays ? `are deleted after ${afterDays} days without use` : 'stay';
       this.audit.add('settings-changed', `Old jobs ${what}`);
+    }
+    if (tools) {
+      const after = { ...before.tools, ...tools };
+      const changed = AGENT_TOOL_NAMES.filter((name) => after[name] !== before.tools[name]);
+      if (changed.length > 0) this.save('tools', after);
+      for (const on of [true, false]) {
+        const names = changed.filter((name) => after[name] === on);
+        if (!names.length) continue;
+        const what = `Tools for agents ${on ? 'on' : 'off'}: ${names.join(', ')}`;
+        this.audit.add('settings-changed', what);
+      }
     }
     return this.show();
   }

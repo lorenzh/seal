@@ -10,9 +10,18 @@ import {
   lucideScanEye,
   lucideSunMoon,
   lucideUserRound,
+  lucideWrench,
 } from '@ng-icons/lucide';
 import { Seal } from '../api/seal';
+import type { ToolTopic } from '../api/types';
 import { Theme } from '../ui/theme';
+
+function toolCount(topics: ToolTopic[] | undefined): string {
+  if (!topics) return '';
+  const tools = topics.flatMap((topic) => topic.tools);
+  const on = tools.filter((tool) => tool.on).length;
+  return on === tools.length ? 'All' : `${on} of ${tools.length}`;
+}
 
 /** Everything that belongs to the whole server or to this device, one page for each topic. */
 @Component({
@@ -29,6 +38,7 @@ import { Theme } from '../ui/theme';
       lucideScanEye,
       lucideSunMoon,
       lucideUserRound,
+      lucideWrench,
     }),
   ],
   host: { class: 'flex min-h-0 flex-1' },
@@ -83,6 +93,10 @@ export class SettingsPage {
       {
         ...{ path: 'agents', icon: 'lucideBot', name: 'Agents', state: '' },
         about: 'Who has access',
+      },
+      {
+        ...{ path: 'mcp', icon: 'lucideWrench', name: 'MCP' },
+        ...{ about: 'Which tools agents have', state: toolCount(settings?.tools) },
       },
       {
         ...{ path: 'monitoring', icon: 'lucideScanEye', name: 'Print monitoring' },

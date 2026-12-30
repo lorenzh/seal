@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { ForbiddenError } from '../core/actor.ts';
+import { AGENT_TOOL_NAMES, type AgentTool } from '../core/agent-tools.ts';
 import { CALIBRATION_TESTS } from '../core/calibration-tests.ts';
 import type { Core } from '../core/core.ts';
 import { listJobs } from '../core/job-list.ts';
@@ -24,6 +25,8 @@ type MakeLink = (method: string, path: string, query?: Record<string, string>) =
 
 /** Builds the MCP server for one request. `pages` is the address where the user opens Seal. */
 export function createMcpServer(core: Core, link: MakeLink, pages: string): McpServer {
+  const allowed = core.settings.get().tools;
+  const off = AGENT_TOOL_NAMES.filter((name) => !allowed[name]);
   const server = new McpServer(
     { name: 'seal', version: '0.1.0' },
     {
@@ -58,11 +61,24 @@ a print at once, if the user turned that on for this print. get_checks shows wha
 To change settings: save_profile changes them for every later print, so do it only when the user wants that.
 To calibrate a filament: start_calibration slices a test print, which prints like any other job. The user
 adds photos in the web interface or gives them to you: send those as JPEG without location data with
-the command from get_upload_command. Look at them with get_calibration, call suggest_calibration, and save the value with accept_calibration.`,
+the command from get_upload_command. Look at them with get_calibration, call suggest_calibration, and save the value with accept_calibration.${
+        off.length
+          ? `
+
+The user turned off these tools in the settings of Seal, under MCP: ${off.join(', ')}. Work without them, also
+where a step or a skill names them. When that does not go, tell the user which one is missing.`
+          : ''
+      }`,
     },
   );
+  /** Adds a tool. One that the owner turned off is not listed, and refuses calls. */
+  const addTool = ((...args: Parameters<typeof server.registerTool>) => {
+    const tool = server.registerTool(...args);
+    if (!allowed[args[0] as AgentTool]) tool.disable();
+    return tool;
+  }) as typeof server.registerTool;
 
-  server.registerTool(
+  addTool(
     'read_guide',
     {
       description:
@@ -73,7 +89,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     async ({ guide }) => ({ content: [{ type: 'text' as const, text: await readGuide(guide) }] }),
   );
 
-  server.registerTool(
+  addTool(
     'list_profiles',
     {
       description:
@@ -88,7 +104,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     ({ kind, printer, search }) => answer(() => core.profiles.list(kind, { printer, search })),
   );
 
-  server.registerTool(
+  addTool(
     'get_profile',
     {
       description:
@@ -99,7 +115,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     ({ kind, name }) => answer(() => core.profiles.get(kind, name)),
   );
 
-  server.registerTool(
+  addTool(
     'save_profile',
     {
       description:
@@ -121,7 +137,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     (change) => answer(() => core.profiles.save(change)),
   );
 
-  server.registerTool(
+  addTool(
     'get_upload_command',
     {
       description:
@@ -155,7 +171,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     .nullable()
     .describe('Project or folder from list_files. null is none');
 
-  server.registerTool(
+  addTool(
     'list_files',
     {
       description:
@@ -170,7 +186,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     (choice) => answer(() => core.library.find(choice)),
   );
 
-  server.registerTool(
+  addTool(
     'get_file',
     {
       description:
@@ -186,7 +202,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
       })),
   );
 
-  server.registerTool(
+  addTool(
     'write_document',
     {
       description:
@@ -205,7 +221,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
       }),
   );
 
-  server.registerTool(
+  addTool(
     'save_folder',
     {
       description:
@@ -232,7 +248,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
       }),
   );
 
-  server.registerTool(
+  addTool(
     'move_files',
     {
       description: 'Moves files into a project or folder, or out of all of them.',
@@ -242,7 +258,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     ({ ids, folderId }) => answer(() => core.library.move(ids, folderId)),
   );
 
-  server.registerTool(
+  addTool(
     'rename_file',
     {
       description:
@@ -253,7 +269,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     ({ id, name }) => answer(() => core.library.rename(id, name)),
   );
 
-  server.registerTool(
+  addTool(
     'slice',
     {
       description:
@@ -263,7 +279,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     (request) => answer(async () => describeJob(await core.jobs.start(request), link)),
   );
 
-  server.registerTool(
+  addTool(
     'list_jobs',
     {
       description:
@@ -277,7 +293,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     (choice) => answer(() => listJobs(core, choice)),
   );
 
-  server.registerTool(
+  addTool(
     'get_job',
     {
       description:
@@ -288,7 +304,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     ({ id }) => answer(async () => describeJob(await core.jobs.get(id, WAIT_MS), link)),
   );
 
-  server.registerTool(
+  addTool(
     'list_printers',
     {
       description:
@@ -301,12 +317,13 @@ the command from get_upload_command. Look at them with get_calibration, call sug
         const guards = core.guard.list();
         return (await core.printers.list()).map((printer) => {
           const guard = guards.find(({ printer: name }) => name === printer.name);
-          return { ...printer, emergencyPause: { on: !!guard?.forAgents, ...guard?.paused } };
+          const on = !!guard?.forAgents && allowed.emergency_pause;
+          return { ...printer, emergencyPause: { on, ...guard?.paused } };
         });
       }),
   );
 
-  server.registerTool(
+  addTool(
     'get_camera_photo',
     {
       description:
@@ -325,7 +342,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     },
   );
 
-  server.registerTool(
+  addTool(
     'get_checks',
     {
       description:
@@ -358,7 +375,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     },
   );
 
-  server.registerTool(
+  addTool(
     'list_spools',
     {
       description: 'Lists the filament spools with their filament profile and remaining weight.',
@@ -375,7 +392,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     color: z.string().optional().describe('Hex color of the filament, such as #f3f0e8'),
     note: z.string().optional(),
   });
-  server.registerTool(
+  addTool(
     'save_spool',
     {
       description:
@@ -401,7 +418,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     ...(state === 'waiting' && { confirmAt: `${pages}/${page}/${id}` }),
   });
 
-  server.registerTool(
+  addTool(
     'start_print',
     {
       description:
@@ -416,7 +433,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     (request) => answer(async () => describe(await core.printRequests.ask(request))),
   );
 
-  server.registerTool(
+  addTool(
     'get_print_request',
     {
       description:
@@ -427,7 +444,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     ({ id }) => answer(async () => describe(await core.printRequests.answerFor(id, WAIT_MS))),
   );
 
-  server.registerTool(
+  addTool(
     'control_printer',
     {
       description:
@@ -450,7 +467,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
       ),
   );
 
-  server.registerTool(
+  addTool(
     'emergency_pause',
     {
       description:
@@ -464,7 +481,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     ({ printer, reason }) => answer(() => core.guard.pause(printer, reason)),
   );
 
-  server.registerTool(
+  addTool(
     'get_control_request',
     {
       description:
@@ -476,7 +493,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
       answer(async () => describe(await core.controlRequests.answerFor(id, WAIT_MS), 'controls')),
   );
 
-  server.registerTool(
+  addTool(
     'start_calibration',
     {
       description:
@@ -491,7 +508,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     (request) => answer(() => core.calibrations.start(request)),
   );
 
-  server.registerTool(
+  addTool(
     'list_calibrations',
     {
       description:
@@ -502,7 +519,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     ({ filament }) => answer(() => core.calibrations.list(filament)),
   );
 
-  server.registerTool(
+  addTool(
     'get_calibration',
     {
       description:
@@ -523,7 +540,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     },
   );
 
-  server.registerTool(
+  addTool(
     'suggest_calibration',
     {
       description:
@@ -539,7 +556,7 @@ the command from get_upload_command. Look at them with get_calibration, call sug
     ({ id, value, reason }) => answer(() => core.calibrations.suggest(id, value, reason)),
   );
 
-  server.registerTool(
+  addTool(
     'accept_calibration',
     {
       description:

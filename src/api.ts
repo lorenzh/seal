@@ -62,6 +62,7 @@ const settingsChange = z.strictObject({
     .partial()
     .optional(),
   notifications: z.partialRecord(z.enum(NOTICE_KINDS), z.boolean()).optional(),
+  cleanup: z.strictObject({ afterDays: z.number().int().min(0).max(3650) }).optional(),
 });
 
 const calibrationRequest = z.strictObject({
@@ -129,10 +130,12 @@ const ROUTES: Route[] = [
   route('GET', '/inspections', ({ core, query }) =>
     core.inspections.list({
       printer: query.get('printer') ?? undefined,
+      file: query.get('file') ?? undefined,
       before: query.get('before') ?? undefined,
       limit: query.get('limit') === '1' ? 1 : undefined,
     }),
   ),
+  route('GET', '/inspections/prints', ({ core }) => core.inspections.prints()),
   route('POST', '/inspections', async ({ core, request }) =>
     core.inspections.lookNow(
       (await body(request, z.strictObject({ printer: z.string() }))).printer,

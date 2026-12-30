@@ -41,6 +41,17 @@ export class Spools {
     }));
   }
 
+  /** When each job was printed last. */
+  lastPrints(): Map<string, string> {
+    const { jobId, startedAt } = spoolPrints;
+    const prints = this.db
+      .select({ jobId, startedAt })
+      .from(spoolPrints)
+      .orderBy(asc(spoolPrints.startedAt))
+      .all();
+    return new Map(prints.map((print) => [print.jobId, print.startedAt]));
+  }
+
   async get(id: string): Promise<Spool> {
     const spool = (await this.list()).find((entry) => entry.id === id);
     if (!spool) throw new RequestError(`There is no spool with the id "${id}"`);

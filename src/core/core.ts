@@ -97,7 +97,10 @@ export async function openCore(
     profiles,
   );
   const cleanup = new Cleanup(
-    { jobs, models, documents, library, calibrations, spools, profiles, printers, printRequests },
+    {
+      ...{ jobs, models, documents, library, calibrations, spools, profiles, printers },
+      ...{ printRequests, inspections, settings },
+    },
     audit,
   );
   return {

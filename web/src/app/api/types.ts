@@ -259,15 +259,19 @@ export type NoticeChoice = Record<
   'requests' | 'finished' | 'help' | 'emergency' | 'checks',
   boolean
 >;
+/** After so many days without use a job is deleted. 0 keeps all of them. */
+export type Cleanup = { afterDays: number };
 export type Settings = {
   developer: boolean;
   monitoring: Monitoring;
   notifications: NoticeChoice;
+  cleanup: Cleanup;
 };
 export type SettingsChange = {
   developer?: boolean;
   monitoring?: Partial<Omit<Monitoring, 'hasKey'>> & { key?: string };
   notifications?: Partial<NoticeChoice>;
+  cleanup?: Cleanup;
 };
 
 /** What the model answered about a print, from 0 for no to 1 for yes. */
@@ -293,6 +297,18 @@ export type Check = {
   reported: boolean;
   /** Whether the owner sees a problem on the photos. */
   trouble: 'yes' | 'no' | 'unclear' | null;
+};
+/** All checks of one job, in short. `file` is empty for checks without a print. */
+export type CheckedPrint = {
+  file: string;
+  printer: string;
+  checks: number;
+  firstAt: string;
+  lastAt: string;
+  /** How many of them saw a problem. */
+  found: number;
+  /** How many of them got no answer. */
+  failed: number;
 };
 /** What came back when the owner asked again about the photos of a check. */
 export type NewAnswers = Pick<Check, 'model' | 'answers' | 'tokens' | 'raw'>;

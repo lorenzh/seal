@@ -1,14 +1,21 @@
-import { requireOwner } from './actor.ts';
+import { actAs, requireOwner } from './actor.ts';
 import type { Audit } from './audit.ts';
 import type { Calibrations } from './calibrations.ts';
+import { SLICER } from './guard.ts';
+import type { Inspections } from './inspections.ts';
 import { type Jobs, modelIds } from './jobs.ts';
 import type { Documents, Library, LibraryFile } from './library.ts';
 import type { Models } from './models.ts';
 import type { PrintRequests } from './print-requests.ts';
 import type { Printers } from './printers.ts';
+import { isFileOf } from './prints.ts';
 import type { Profiles } from './profiles.ts';
 import { RequestError } from './request-error.ts';
+import type { Settings } from './settings.ts';
 import type { Spools } from './spools.ts';
+
+const HOUR_MS = 60 * 60_000;
+const DAY_MS = 24 * HOUR_MS;
 
 type Parts = {
   jobs: Jobs;
@@ -20,6 +27,8 @@ type Parts = {
   profiles: Profiles;
   printers: Printers;
   printRequests: PrintRequests;
+  inspections: Inspections;
+  settings: Settings;
 };
 
 /** Deletes what the owner does not need any more, unless something else still needs it. */
@@ -30,17 +39,56 @@ export class Cleanup {
   ) {}
 
   /**
-   * Deletes a job with its G-code. Its models stay in the library. Only one that is not there goes too, when
-   * no other job uses it. A calibration is nothing without its job, so it goes too. The value it found stays
-   * in the profile.
+   * Deletes a job with its G-code and the checks of its prints. Its models stay in the library. Only one
+   * that is not there goes too, when no other job uses it. A calibration is nothing without its job, so it
+   * goes too. The value it found stays in the profile.
    */
   async removeJob(id: string): Promise<void> {
     requireOwner();
-    const { jobs, calibrations } = this.parts;
     this.checkNotAsked((asked) => asked.jobId === id);
+    await this.discard(id);
+  }
+
+  /** Tidies up now, and then every hour. */
+  start(): void {
+    const next = async () => {
+      await this.removeOld().catch((error) => console.error('Deleting old jobs failed:', error));
+      setTimeout(next, HOUR_MS).unref();
+    };
+    next();
+  }
+
+  /**
+   * Deletes the jobs that nobody used for as long as the owner chose, and old checks that belong to no job.
+   * Slicing, printing and a check of a print count as use. Calibrations stay, because they are the record of
+   * a profile, and so does what an agent asks for.
+   */
+  async removeOld(): Promise<void> {
+    const { jobs, spools, inspections, settings, printRequests } = this.parts;
+    const { afterDays } = settings.get().cleanup;
+    if (!afterDays) return;
+    const oldest = new Date(Date.now() - afterDays * DAY_MS).toISOString();
+    const printed = spools.lastPrints();
+    // Also a print that someone started at the printer itself.
+    const checked = inspections.prints().filter(({ lastAt }) => lastAt >= oldest);
+    for (const { id, setup } of jobs.finishedBefore(oldest)) {
+      const used =
+        (printed.get(id) ?? '') >= oldest || checked.some(({ file }) => isFileOf(file, id));
+      if (setup || used || printRequests.isOpen((asked) => asked.jobId === id)) continue;
+      await actAs(SLICER, () => this.discard(id));
+    }
+    const left = jobs.ids();
+    await inspections.remove(
+      ({ file, at }) => at < oldest && !left.some((id) => isFileOf(file, id)),
+    );
+  }
+
+  private async discard(id: string): Promise<void> {
+    const { jobs, calibrations, inspections } = this.parts;
     const job = await jobs.remove(id);
     this.audit.add('job-removed', job.modelName);
     await calibrations.removeOfJob(id);
+    await inspections.remove(({ file }) => isFileOf(file, id));
     await this.removeModels(modelIds(job.request));
   }
 

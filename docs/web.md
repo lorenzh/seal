@@ -67,7 +67,8 @@ thin lines, one blue accent, and a small sky that shows how far the print is. Th
   goes to the page of its topic, or gets a page of its own. `/account` still leads there.
 - Developer mode is a setting of the server. `ui/raw-data.ts` shows what the server sent, on jobs, printers and checks,
   and nothing when the mode is off.
-- `/printer/checks` shows what the monitoring saw, see [monitoring](monitoring.md).
+- `/printer/checks` lists the prints that the monitoring looked at, and `/printer/checks/print?file=` the checks of one,
+  see [monitoring](monitoring.md). The job page links there.
 - On the printer page the camera is hidden until someone taps the camera button, or someone used the emergency pause. The page of a print request
   shows it at once, next to the model, because that is where someone has to check the plate. A visible
   camera asks for one picture after the other, at most 5 a second, and only while it is visible. When none

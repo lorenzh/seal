@@ -36,6 +36,7 @@ import { RemoveButton } from '../ui/remove-button';
 import { PartViewer } from '../viewer/part-viewer';
 import type { Size } from '../viewer/scene';
 import { describeSettings, pauseText, sameSettings, tidy } from './job-settings';
+import { JobChecks } from './job-checks';
 import { isPlain, objectsOf, plainObject, sameObjects } from './plate';
 import { PlateEditor } from './plate-editor';
 import { PrintDialog, type PrintDialogContext } from './print-dialog';
@@ -53,6 +54,7 @@ import { SettingsEditor } from './settings-editor';
     HlmNativeSelectOption,
     HlmToggleGroup,
     HlmToggleGroupItem,
+    JobChecks,
     NgIcon,
     PartViewer,
     PlateEditor,
@@ -220,6 +222,10 @@ import { SettingsEditor } from './settings-editor';
                 <dd class="font-mono text-sm">{{ job.profileCommit.slice(0, 7) }}</dd>
               </dl>
             }
+          }
+
+          @if (done(); as job) {
+            <app-job-checks class="contents" [job]="job.id" />
           }
 
           <app-raw-data class="px-4 pb-4" [value]="job()" />
@@ -488,7 +494,7 @@ export class JobPage {
     const more = this.job()?.setup
       ? ' Its calibration and photos go too. The value in the profile stays.'
       : '';
-    return `Delete ${this.title()} and its G-code? This cannot be undone. The model stays in Files if it is there.${more}`;
+    return `Delete ${this.title()}, its G-code and the checks of its prints? This cannot be undone. The model stays in Files if it is there.${more}`;
   });
 
   protected readonly remove = async (): Promise<void> => {

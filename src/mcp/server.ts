@@ -332,13 +332,17 @@ the command from get_upload_command. Look at them with get_calibration, call sug
         'Reads what the print monitoring of slicer saw: it sends camera photos of running prints to a model and records the answers. The newest first. Each answer goes from 0 for no to 1 for yes, questions has their meaning, and from sure on it counts as a yes. problem says why a check failed, reported whether the user got a notification, trouble whether the user sees a problem on the photos. score counts, over all rated checks, the problems and how many of them were noticed, and the fine ones and how many of them were false alarms. Pass id to read one check with the photos that were sent. The model is often wrong, so look at the photos before you rely on it. Empty when the user did not turn the monitoring on.',
       inputSchema: z.object({
         printer: z.string().optional().describe('Name from list_printers'),
+        file: z
+          .string()
+          .optional()
+          .describe('Only the checks of this print, with the file name from list_printers or a check'),
         before: z.string().optional().describe('Id of a check, to read older ones than it'),
         id: z.string().optional().describe('Only this check, with its photos'),
       }),
       annotations: { readOnlyHint: true },
     },
-    async ({ printer, before, id }) => {
-      if (id === undefined) return answer(() => core.inspections.list({ printer, before }));
+    async ({ printer, file, before, id }) => {
+      if (id === undefined) return answer(() => core.inspections.list({ printer, file, before }));
       const photos: Uint8Array[] = [];
       const described = await answer(async () => {
         const check = core.inspections.get(id);

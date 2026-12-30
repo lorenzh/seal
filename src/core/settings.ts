@@ -33,10 +33,14 @@ export const NOTICE_KINDS = Object.keys(NOTICES) as NoticeKind[];
 /** Which ones the devices of the owner get. */
 export type Notifications = Record<NoticeKind, boolean>;
 
+/** `afterDays` without use slicer deletes a job. 0 keeps all of them. */
+export type CleanupSettings = { afterDays: number };
+
 export type StoredSettings = {
   developer: boolean;
   monitoring: Monitoring;
   notifications: Notifications;
+  cleanup: CleanupSettings;
 };
 
 /** What the owner sees. Not the key, only whether there is one. */
@@ -44,11 +48,13 @@ export type ShownSettings = {
   developer: boolean;
   monitoring: Omit<Monitoring, 'key'> & { hasKey: boolean };
   notifications: Notifications;
+  cleanup: CleanupSettings;
 };
 export type SettingsChange = {
   developer?: boolean;
   monitoring?: Partial<Monitoring>;
   notifications?: Partial<Notifications>;
+  cleanup?: CleanupSettings;
 };
 
 const DEFAULTS: StoredSettings = {
@@ -63,6 +69,7 @@ const DEFAULTS: StoredSettings = {
     laterMinutes: 5,
   },
   notifications: { requests: true, finished: true, help: true, emergency: true, checks: true },
+  cleanup: { afterDays: 30 },
 };
 
 /** What the owner chooses for the whole server. */
@@ -83,18 +90,19 @@ export class Settings {
         ...DEFAULTS.notifications,
         ...(stored.notifications as Partial<Notifications>),
       },
+      cleanup: { ...DEFAULTS.cleanup, ...(stored.cleanup as Partial<CleanupSettings>) },
     };
   }
 
   show(): ShownSettings {
     requireOwner();
-    const { developer, monitoring, notifications } = this.get();
+    const { developer, monitoring, notifications, cleanup } = this.get();
     const { key, ...rest } = monitoring;
-    return { developer, monitoring: { ...rest, hasKey: key !== '' }, notifications };
+    return { developer, monitoring: { ...rest, hasKey: key !== '' }, notifications, cleanup };
   }
 
   /** Changes the given details. An empty key removes it, and turns the monitoring off. */
-  change({ developer, monitoring, notifications }: SettingsChange): ShownSettings {
+  change({ developer, monitoring, notifications, cleanup }: SettingsChange): ShownSettings {
     requireOwner();
     const before = this.get();
     if (developer !== undefined && developer !== before.developer) {
@@ -122,6 +130,12 @@ export class Settings {
         const state = after[kind] ? 'on' : 'off';
         this.audit.add('settings-changed', `Notifications ${NOTICES[kind]} ${state}`);
       }
+    }
+    if (cleanup && cleanup.afterDays !== before.cleanup.afterDays) {
+      this.save('cleanup', cleanup);
+      const { afterDays } = cleanup;
+      const what = afterDays ? `are deleted after ${afterDays} days without use` : 'stay';
+      this.audit.add('settings-changed', `Old jobs ${what}`);
     }
     return this.show();
   }

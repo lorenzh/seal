@@ -1,4 +1,4 @@
-import type { Check, CheckAnswers, Checks } from '../api/types';
+import type { Check, CheckAnswers, CheckedPrint, Checks } from '../api/types';
 
 export const ANSWERS: [keyof CheckAnswers, string][] = [
   ['loose', 'Part came off'],
@@ -31,6 +31,24 @@ export function verdictOf(
   if ((answers.visible ?? 1) < HIDDEN)
     return { text: 'Cannot see the part well enough', bad: false };
   return { text: 'Nothing found', bad: false };
+}
+
+/** All checks of a print in one line. */
+export function resultOf({
+  checks,
+  found,
+  failed,
+}: Pick<CheckedPrint, 'checks' | 'found' | 'failed'>): Verdict {
+  const all = checks === 1 ? '1 check' : `${checks} checks`;
+  if (found) return { text: `${all}, ${found} with a possible problem`, bad: true };
+  if (failed === checks) return { text: `${all}, none with an answer`, bad: true };
+  const without = failed ? `, ${failed} without an answer` : '';
+  return { text: `${all}, nothing found${without}`, bad: false };
+}
+
+/** Whether a file on a printer was made from this job, see `core/prints.ts`. */
+export function isFileOf(file: string, jobId: string): boolean {
+  return file.endsWith(`-${jobId.slice(-8)}.gcode`);
 }
 
 /** What the ratings say so far. Nothing before there is one. */

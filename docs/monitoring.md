@@ -36,7 +36,10 @@ slicer takes three photos, four seconds apart, and asks five questions about the
 strands, does a single strand stick up, is there a lump at the nozzle, and can the part be seen at all. Every answer is a number from 0 to 1.
 
 - **How often** is up to the owner: every x minutes up to a layer, then every y minutes. A printer that does not tell its
-  layer counts the first 20 minutes as the first layers. It does not look while the nozzle heats up.
+  layer counts the first 20 minutes as the first layers.
+- **It starts with the first layer.** Before that the printer reports `printing` while it heats up, levels and cleans
+  its nozzle, and the plate is empty. The KE reports layer 0 until the first layer begins, and 1 from then on. For a
+  printer that never tells its layer, it starts at 1 percent.
 - **From 0.7 on** an answer counts as a yes. slicer then looks again every 15 seconds, up to three times, each time with
   new photos. The print head may hide the place in one of them. Only when one of these looks finds the same problem, it
   sends a notification. It does that once for each kind of problem and print. After three failed checks in a row it says that
@@ -52,6 +55,9 @@ strands, does a single strand stick up, is there a lump at the nozzle, and can t
   pixels wide.
 - **Ask again.** In developer mode a check can be asked again with its old photos, to compare questions. It changes
   nothing about the check. Photos from before the close-ups are smaller, so they show less than new ones.
+- **Each job has its own checks.** The page "Checks" lists the jobs, and a job shows its checks also when it is done.
+  They belong together by the file name on the printer, which ends with a part of the job id. Printing a job again adds
+  to its checks.
 - "Try it" in the settings makes one check at any time.
 
 ### TypeSafe
@@ -72,4 +78,5 @@ Agents
 read the checks with `get_checks`, photos included, but not the raw answers. They see no settings, start no check and
 rate none.
 
-The photos of the newest 300 checks stay in `data/inspections/`. They are not in the activity log.
+The photos stay in `data/inspections/` and go with their job, see "Old jobs" in the settings. Without that, or when
+the jobs are new, slicer still keeps only the newest 3000 checks. They are not in the activity log.

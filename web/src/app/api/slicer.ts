@@ -243,9 +243,10 @@ export class Slicer {
     return this.change(this.http.patch<Settings>('/api/settings', change));
   }
 
-  checks(before?: string): Promise<Checks> {
+  /** The checks of one print. */
+  checks(file: string, before?: string): Promise<Checks> {
     return firstValueFrom(
-      this.http.get<Checks>('/api/inspections', { params: before ? { before } : {} }),
+      this.http.get<Checks>('/api/inspections', { params: { file, ...(before && { before }) } }),
     );
   }
 

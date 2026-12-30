@@ -6,8 +6,8 @@ Read [docs/plan.md](docs/plan.md) before the first change: it holds the design, 
 
 ## Status
 
-Milestone 5 is built: a library of models and documents, slicing, profiles, spools, printing and guided calibration over MCP and in
-the web interface.
+Milestones 1 to 5 are done, 6 to 8 are built: a library of models and documents, slicing, profiles, spools, printing and guided calibration over MCP and in
+the web interface, access from outside, printers of other makers, and watching prints.
 Printing works on a real Ender-3 V3 KE. The connections for other printers only ran
 against simulated ones. Read [docs/slicing.md](docs/slicing.md) before changing how Orca is
 called, [docs/printing.md](docs/printing.md) before changing how the printer is called,
@@ -38,7 +38,7 @@ Run `bun run test:orca` after every change to `src/orca/`, `src/core/`, `scripts
 
 ## Stack
 
-Same as the owner's other services: Bun, strict TypeScript, `bun test`, Biome. The web interface has its
+Bun, strict TypeScript, `bun test`, Biome. The web interface has its
 own `package.json`, because Angular needs an older TypeScript: Angular, Spartan, Tailwind, Vitest.
 
 ## Where things go
@@ -60,6 +60,7 @@ Create a folder with its first file, not before.
 | `src/api.ts` | The JSON API of the web interface. Checks its input and calls the core |
 | `src/http.ts` | Routes for MCP, the API, uploads, downloads and the web interface |
 | `scripts/` | Steps of the image build |
+| `site/` | The project page. Its texts are true for `main` |
 | `web/src/app/` | The web interface |
 | `web/libs/ui/` | Spartan components, copied in and adjusted |
 | `test/fixtures/` | Small STL files and example profiles |

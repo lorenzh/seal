@@ -1,14 +1,26 @@
+<img src="site/brand/seal.webp" alt="Seal, a harbor seal with a coral bandana" width="150" align="right">
+
 # Seal
 
-One OrcaSlicer for every computer at home. The server runs in a container or directly on Linux, and keeps all
-printer, process and filament profiles in one place. Coding agents use it over MCP, people in the browser.
+**Your agent slices. You start the print.** Seal is a home for OrcaSlicer on your own computer. It keeps your printer,
+process and filament profiles in one place. Coding agents like Claude Code and Codex use it over MCP, and you open it in
+the browser, on the phone too.
 
-**Status:** milestone 5 of [the plan](docs/plan.md). Upload an STL, slice it, look at its layers, manage
-profiles and spools, calibrate a filament, and print, over MCP or in the web interface.
+- Upload an STL, slice it, look at its layers and print it.
+- Keep track of your spools, and calibrate a filament step by step.
+- Agents can do all of that too, but they only ask for a print. You confirm it.
+- Every change of a profile is a Git commit with its reason.
 
-- Agents (Claude Code, Codex) do everything through MCP, people in the web interface.
-- Profiles change only through the server. Every change is a Git commit in the data volume.
-- Both use the same core, so the same rules apply.
+<p>
+<img src="site/shots/ask.webp" alt="A print request from Claude, with the part, the time and two boxes to tick" width="240">
+<img src="site/shots/layers.webp" alt="The layers of a plant pot, with a button to pause at one" width="240">
+<img src="site/shots/spools.webp" alt="Six spools with the grams that are left" width="240">
+</p>
+
+**How far it is:** I print with it on a Creality Ender-3 V3 KE. The connections for other printers only ran against
+simulated ones so far, see [Add a printer](#add-a-printer). It runs on Linux, and I haven't tried anything else.
+
+Seal is an independent project and not affiliated with OrcaSlicer.
 
 ## Run it
 
@@ -203,3 +215,18 @@ Seal deletes a job by itself when nobody sliced or printed it for 30 days. Chang
 
 Older versions kept the printers in `data/printers.json`. The server takes that file over when it starts, and
 renames it to `printers.json.imported`.
+
+## Help
+
+Something doesn't work, or you tried another printer? [Open an issue](https://github.com/lorenzh/seal/issues). For a
+security problem, please read [SECURITY.md](SECURITY.md) first.
+
+If you want to change something, start with [AGENTS.md](AGENTS.md). It is written for coding agents, and people find the
+commands and the rules there too. [The plan](docs/plan.md) explains the design.
+
+## License
+
+[MIT](LICENSE). OrcaSlicer isn't part of this repository. You download it yourself, or your computer does when it builds
+the image. It has its own license, the [AGPL-3.0](https://github.com/OrcaSlicer/OrcaSlicer/blob/main/LICENSE.txt). The components in
+`web/libs/ui` come from [Spartan](https://github.com/spartan-ng/spartan) and are [MIT](web/libs/ui/LICENSE) too, and the fonts in `site/fonts` are under
+the SIL Open Font License.

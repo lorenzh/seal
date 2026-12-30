@@ -636,3 +636,21 @@ details .answer {
     gap: 18px;
   }
 }
+
+.built-with {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  margin-top: 1.25rem;
+  color: inherit;
+  font-size: 1.0625rem;
+  text-decoration: none;
+}
+.built-with strong {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.built-with:hover strong {
+  text-decoration-thickness: 2px;
+}

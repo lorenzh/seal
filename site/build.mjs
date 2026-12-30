@@ -82,7 +82,8 @@ ${family.join('\n')}
 <main id="main"><div class="p-hero"><div class="p-wrap">
 <div><h1>${headline}</h1>
 <p class="p-lead">${lead}</p>
-<div class="p-actions"><a class="p-button is-main" href="#install">Install</a><a class="p-button" href="${repo}">Seal on GitHub</a></div></div>
+<div class="p-actions"><a class="p-button is-main" href="#install">Install</a><a class="p-button" href="${repo}">Seal on GitHub</a></div>
+<a class="built-with" href="https://collie.losoft.dev/"><img src="brand/collie-logo.webp" alt="" width="36" height="36"><span>Built with <strong>Collie</strong></span></a></div>
 <div class="p-stage"><img class="p-animal" src="brand/seal.webp" alt="Seal, a harbor seal made of printed layers, with a coral bandana" width="664" height="820">
 <div class="p-card"><p class="p-bubble">${run.prompt}</p>
 <ul class="p-steps">${run.steps.map(([who, did]) => `<li><b>${who}</b><p>${did}</p></li>`).join('')}</ul></div></div>

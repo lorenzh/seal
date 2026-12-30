@@ -13,8 +13,11 @@ import { fileTitle, type Printers } from './printers.ts';
 import { RequestError } from './request-error.ts';
 import type { Monitoring, ProblemKind, Settings } from './settings.ts';
 
-/** From here on it counts as a yes. What lies below stays visible to the owner. */
-const SURE = 0.7;
+/**
+ * From here on it counts as a yes. What lies below stays visible to the owner. A tangle on a real failure got 0.5,
+ * and 0.22 was the most on a good print. See docs/monitoring.md.
+ */
+const SURE: Record<ProblemKind, number> = { loose: 0.7, tangle: 0.35, strand: 0.7, blob: 0.7 };
 /** What counts as the first layers when a printer does not know its layer. */
 const FIRST_MS = 20 * 60_000;
 const PAGE = 30;
@@ -419,7 +422,7 @@ function aboutLayer(layer: number, total?: number): string {
 
 /** The problems that it is sure to see. */
 function seen({ answers }: Pick<Inspection, 'answers'>): [ProblemKind, string][] {
-  return PROBLEMS.filter(([name]) => (answers?.[name] ?? 0) >= SURE);
+  return PROBLEMS.filter(([name]) => (answers?.[name] ?? 0) >= SURE[name]);
 }
 
 /**

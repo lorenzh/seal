@@ -101,10 +101,13 @@ export async function judge(
   };
 }
 
-/** A problem has to show in two photos, so the second highest answer counts. To see the part, one is enough. */
+/**
+ * A problem has to show in two photos, so the second highest answer counts. To see the part, one is enough. So
+ * it is for a tangle: on a real failure only the sharp photo showed it, and good prints never came close.
+ */
 function combine(name: Question, values: number[]): number {
   const [highest = 0, second = highest] = values.toSorted((a, b) => b - a);
-  return name === 'visible' ? highest : second;
+  return name === 'visible' || name === 'tangle' ? highest : second;
 }
 
 async function ask(

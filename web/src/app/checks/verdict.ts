@@ -1,4 +1,4 @@
-import type { Check, CheckAnswers, CheckedPrint, Checks } from '../api/types';
+import type { Check, CheckAnswers, CheckedPrint, Checks, Sure } from '../api/types';
 
 export const ANSWERS: [keyof CheckAnswers, string][] = [
   ['loose', 'Part came off'],
@@ -18,14 +18,23 @@ const HIDDEN = 0.3;
 
 export type Verdict = { text: string; bad: boolean };
 
+/** Whether an answer counts as a problem. Before the limits are loaded, none does. */
+export function isYes(
+  answers: Partial<CheckAnswers>,
+  name: keyof CheckAnswers,
+  sure?: Sure,
+): boolean {
+  return name !== 'visible' && (answers[name] ?? 0) >= (sure?.[name] ?? Infinity);
+}
+
 /** The answers in a few words. */
 export function verdictOf(
   { answers, problem }: Pick<Check, 'answers' | 'problem'>,
-  sure: number,
+  sure: Sure | undefined,
 ): Verdict {
   if (!answers) return { text: problem ?? 'No answer', bad: true };
   const seen = Object.entries(PROBLEMS)
-    .filter(([name]) => (answers[name as keyof CheckAnswers] ?? 0) >= sure)
+    .filter(([name]) => isYes(answers, name as keyof CheckAnswers, sure))
     .map(([, words]) => words);
   if (seen.length) return { text: `Looks like ${seen.join(' and ')}`, bad: true };
   if ((answers.visible ?? 1) < HIDDEN)

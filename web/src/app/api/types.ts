@@ -319,10 +319,11 @@ export type CheckedPrint = {
 };
 /** What came back when the owner asked again about the photos of a check. */
 export type NewAnswers = Pick<Check, 'model' | 'answers' | 'tokens' | 'raw'>;
-/** From `sure` on an answer counts as a yes. */
+/** From here on an answer about a problem counts as a yes. */
+export type Sure = Record<Exclude<keyof CheckAnswers, 'visible'>, number>;
 export type Checks = {
   questions: Record<keyof CheckAnswers, string>;
-  sure: number;
+  sure: Sure;
   /** Over all checks that the owner rated. */
   score: { problems: number; noticed: number; fine: number; falseAlarms: number };
   entries: Check[];

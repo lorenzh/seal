@@ -2,14 +2,15 @@ import type { Check } from '../api/types';
 import { rhythmOf } from '../settings/monitoring-page';
 import { isFileOf, perPhoto, resultOf, scoreText, verdictOf } from './verdict';
 
-const FINE = { loose: 0.1, tangle: 0.69, strand: 0.2, blob: 0.1, visible: 0.9 };
+const FINE = { loose: 0.1, tangle: 0.34, strand: 0.2, blob: 0.1, visible: 0.9 };
+const SURE = { loose: 0.7, tangle: 0.35, strand: 0.7, blob: 0.7 };
 const verdict = (check: Partial<Check>) =>
-  verdictOf({ answers: FINE, problem: null, ...check } as Check, 0.7);
+  verdictOf({ answers: FINE, problem: null, ...check } as Check, SURE);
 
 describe('verdictOf', () => {
   it('names only what the model is sure about', () => {
     expect(verdict({})).toEqual({ text: 'Nothing found', bad: false });
-    expect(verdict({ answers: { ...FINE, tangle: 0.7, blob: 1 } })).toEqual({
+    expect(verdict({ answers: { ...FINE, loose: 0.69, tangle: 0.35, blob: 1 } })).toEqual({
       text: 'Looks like loose strands and a lump at the nozzle',
       bad: true,
     });

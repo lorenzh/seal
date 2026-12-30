@@ -11,7 +11,7 @@ help against that. They are separate on purpose, and both are off until the owne
 | Code | `src/core/guard.ts` | `src/core/inspections.ts`, `src/vision/` |
 
 **Not tried on the real printer yet:** the emergency pause, and the stop after it. The monitoring runs with a
-real key since 2026-12-29. It missed the one real problem of its first nine checks, see below.
+real key since 2026-12-29. It missed both real problems so far, see below.
 
 ## Emergency pause
 
@@ -35,14 +35,14 @@ real key since 2026-12-29. It missed the one real problem of its first nine chec
 Seal takes three photos, four seconds apart, and asks five questions about them: did a part come off, are there loose
 strands, does a single strand stick up, is there a lump at the nozzle, and can the part be seen at all. Every answer is a number from 0 to 1.
 Each photo is a request of its own. A problem counts when two of the three photos show it, so the second highest answer
-is the one of the check. To see the part, one photo is enough.
+is the one of the check. For loose strands and to see the part, one photo is enough.
 
 - **How often** is up to the owner: every x minutes up to a layer, then every y minutes. A printer that does not tell its
   layer counts the first 20 minutes as the first layers.
 - **It starts with the first layer.** Before that the printer reports `printing` while it heats up, levels and cleans
   its nozzle, and the plate is empty. The KE reports layer 0 until the first layer begins, and 1 from then on. For a
   printer that never tells its layer, it starts at 1 percent.
-- **From 0.7 on** an answer counts as a yes. Seal then looks again every 15 seconds, up to three times, each time with
+- **From 0.7 on** an answer counts as a yes, for loose strands from 0.35 on, see "A real failure". Seal then looks again every 15 seconds, up to three times, each time with
   new photos. The print head may hide the place in one of them. Only when one of these looks finds the same problem, it
   sends a notification. It does that once for each kind of problem and print, also when
   the server started again in between. After three failed checks in a row it says that
@@ -118,8 +118,31 @@ So the question alone is no clear gain. Then each photo was sent on its own, 39 
 | Pasted parts found, one photo each | 6 of 8 | 7 of 8 |
 
 A high answer mostly comes from one of the three photos, and together they hide which one. The pasted parts are only a
-stand-in: no photo of a part that really came loose was there to measure. Since then Seal asks about each photo on its own.
+stand-in: no photo of a part that really came loose was there to measure yet. Since then Seal asks about each photo on its own.
 In developer mode the page "Checks" shows the answers of each photo.
+
+### A real failure
+
+On 2026-12-30 thin black parts came off the plate during a print. An agent saw it at 20:35 and used the emergency pause.
+The monitoring had looked at 20:25 and 20:30, when the photos already showed it, and said nothing. The highest answers of
+the three photos:
+
+| | Good checks | 20:25 | 20:30 |
+| --- | --- | --- | --- |
+| `loose` | up to 0.62 | 0.69 | 0.67 |
+| `tangle` | up to 0.22 | 0.50 | 0.54 |
+| `strand` | up to 0.57 | 0.54 | 0.67 |
+
+"Good" are the 70 other checks that asked about each photo on its own. The plate moves, so only one photo in each check
+was sharp. The blurred ones of the same parts got 0.32 and 0.33 for `loose`. Two photos never agreed, and no answer
+reached 0.7.
+
+Only `tangle` keeps a clear distance to good prints. So one photo is enough for it, and a yes starts at 0.35. With that,
+the check at 20:25 is a yes. Seal still looks again before it does something. In the 193 older checks, which asked about all
+photos at once, `tangle` never got above 0.22 either.
+
+- **This rests on one failure.** A part that comes off without loose strands is still easy to miss.
+- At 20:20 some parts had already moved, and no answer shows it.
 
 ### What leaves the house
 

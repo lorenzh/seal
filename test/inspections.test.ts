@@ -221,6 +221,26 @@ describe('the monitoring', () => {
     expect(paused()).toHaveLength(2);
   });
 
+  test('pauses for parts that came loose, with the answers of a real failure', async () => {
+    const paused = () => printer.commands.filter(({ method }) => method === 'set');
+    change({ pause: true });
+    // The highest answers on good prints.
+    const good = { ...FINE, loose: 0.51, tangle: 0.22, strand: 0.3 };
+    answers = [good, good];
+    await inspections.look();
+    expect(paused()).toEqual([]);
+    expect(asked).toHaveLength(1);
+
+    answers = [
+      { loose: 0.47, tangle: 0.5, strand: 0.24, blob: 0.14, visible: 0.84 },
+      { loose: 0.5, tangle: 0.54, strand: 0.36, blob: 0.22, visible: 0.86 },
+    ];
+    later(1);
+    await inspections.look();
+    expect(paused().map(({ params }) => params)).toEqual([{ pause: 1 }]);
+    expect(news).toEqual([expect.stringContaining('is paused')]);
+  });
+
   test('only tells about a strand, but still pauses when a part comes off later', async () => {
     const paused = () => printer.commands.filter(({ method }) => method === 'set');
     change({ pause: true });
@@ -367,7 +387,10 @@ describe('the monitoring', () => {
     asOwner(() => server.core.settings.change({ developer: true }));
     const { id } = await asOwner(() => server.core.inspections.lookNow('Ender'));
     const listed = await server.call('get_checks', { printer: 'Ender' });
-    expect(listed).toMatchObject({ sure: 0.7, entries: [{ id, answers: FINE, raw: null }] });
+    expect(listed).toMatchObject({
+      sure: { loose: 0.7, tangle: 0.35 },
+      entries: [{ id, answers: FINE, raw: null }],
+    });
     expect((await server.call('get_checks', { printer: 'Other' })).entries).toEqual([]);
     const { content } = await server.client.callTool({ name: 'get_checks', arguments: { id } });
     const kinds = (content as { type: string }[]).map(({ type }) => type);
@@ -430,7 +453,7 @@ describe('TypeSafe', () => {
     expect(questions.blob).not.toHaveProperty('criteria');
   });
 
-  test('counts a problem only when two photos show it', async () => {
+  test('counts a problem only when two photos show it, but a tangle from one on', async () => {
     const judged = async (...values: number[]) => {
       let next = 0;
       const { answers } = await judge(
@@ -443,11 +466,11 @@ describe('TypeSafe', () => {
           return Response.json({ ...reply, answers: Object.fromEntries(each) });
         },
       );
-      return [answers.loose, answers.visible];
+      return [answers.loose, answers.visible, answers.tangle];
     };
-    expect(await judged(0.2, 0.9, 0.3)).toEqual([0.3, 0.9]);
-    expect(await judged(0.8, 0.1, 0.9)).toEqual([0.8, 0.9]);
-    expect(await judged(0.8)).toEqual([0.8, 0.8]);
+    expect(await judged(0.2, 0.9, 0.3)).toEqual([0.3, 0.9, 0.9]);
+    expect(await judged(0.8, 0.1, 0.9)).toEqual([0.8, 0.9, 0.9]);
+    expect(await judged(0.8)).toEqual([0.8, 0.8, 0.8]);
   });
 
   test('explains a failure without the key', async () => {

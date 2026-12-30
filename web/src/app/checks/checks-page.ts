@@ -13,11 +13,11 @@ import {
 import { RouterLink } from '@angular/router';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { errorText, Seal, showError } from '../api/seal';
-import type { Check, Checks, NewAnswers } from '../api/types';
+import type { Check, Checks, NewAnswers, Sure } from '../api/types';
 import { BackLink } from '../ui/back-link';
 import { clock, day, modelTitle } from '../ui/format';
 import { RawData } from '../ui/raw-data';
-import { ANSWERS, isFileOf, perPhoto, verdictOf } from './verdict';
+import { ANSWERS, isFileOf, isYes, perPhoto, verdictOf } from './verdict';
 
 const REFRESH_MS = 15_000;
 
@@ -61,8 +61,8 @@ const REFRESH_MS = 15_000;
     <div class="scroll-area">
       <div class="mx-auto grid max-w-4xl grid-cols-[minmax(0,1fr)] px-4 py-5">
         <p class="max-w-prose text-muted-foreground">
-          Seal asks about each photo on its own, and a problem counts when two photos show it. {{ sure() }} % or more is
-          a yes. Every photo is also sent as two enlarged halves.
+          Seal asks about each photo on its own, and a problem counts when two photos show it. For loose strands one is
+          enough, because only a sharp photo shows them. {{ limits() }} Every photo is also sent as two enlarged halves.
         </p>
         <p class="mt-3 max-w-prose text-muted-foreground">
           Help to find out how good it is: look at the photos and say what you see. "Needs fixing" means that you
@@ -172,7 +172,14 @@ export class ChecksPage {
   protected readonly more = signal(false);
   protected readonly problem = signal('');
   protected readonly loaded = computed(() => !!this.facts());
-  protected readonly sure = computed(() => Math.round((this.facts()?.sure ?? 0.7) * 100));
+  protected readonly limits = computed(() => {
+    const { sure } = this.facts() ?? {};
+    const percent = (value: number) => `${Math.round(value * 100)} %`;
+    return (
+      sure &&
+      `A yes starts at ${percent(sure.tangle)} for them and at ${percent(sure.loose)} for the rest.`
+    );
+  });
   protected readonly checks = computed(() => this.entries().map((check) => this.describe(check)));
   protected readonly title = computed(() => modelTitle(this.file()) || 'Tried without a print');
   /** The job that was printed, unless it is deleted by now. */
@@ -238,7 +245,7 @@ export class ChecksPage {
   }
 
   private describe(check: Check) {
-    const { sure = 1 } = this.facts() ?? {};
+    const { sure } = this.facts() ?? {};
     const again = this.again()[check.id];
     const { id, at, printer, layer, answers, trouble, raw, reported } = check;
     const about = [
@@ -261,16 +268,16 @@ export class ChecksPage {
     };
   }
 
-  private bars(answers: Check['answers'], sure: number, raw: unknown) {
+  private bars(answers: Check['answers'], sure: Sure | undefined, raw: unknown) {
     return ANSWERS.flatMap(([name, label]) => {
       const value = answers?.[name];
-      if (value === undefined) return [];
+      if (!answers || value === undefined) return [];
       return {
         ...{ name, label, percent: Math.round(value * 100) },
         photos: perPhoto(raw, name)
           .map((percent) => `${percent} %`)
           .join(', '),
-        ...{ bad: name !== 'visible' && value >= sure, question: this.facts()?.questions[name] },
+        ...{ bad: isYes(answers, name, sure), question: this.facts()?.questions[name] },
       };
     });
   }

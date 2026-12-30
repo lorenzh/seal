@@ -51,7 +51,7 @@ export class LastCheck {
     computation: (value, previous) => value ?? previous?.value,
   });
   protected readonly check = computed(() => {
-    const { entries: [entry] = [], sure = 1 } = this.last() ?? {};
+    const { entries: [entry] = [], sure } = this.last() ?? {};
     if (entry?.file !== this.file()) return undefined;
     return { time: clock(new Date(entry.at)), ...verdictOf(entry, sure) };
   });

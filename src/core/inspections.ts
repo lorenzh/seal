@@ -1,6 +1,6 @@
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { desc, eq, lt } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, lt } from 'drizzle-orm';
 import type { Db } from '../db/database.ts';
 import { inspections } from '../db/schema.ts';
 import { PrinterError, type PrinterStatus } from '../printer/printer.ts';
@@ -18,7 +18,8 @@ const SURE = 0.7;
 /** What counts as the first layers when a printer does not know its layer. */
 const FIRST_MS = 20 * 60_000;
 const PAGE = 30;
-const KEPT = 300;
+/** So that photos never fill the disk. Usually they go with their job before that. */
+const KEPT = 3000;
 /** After this many failures in a row the owner hears that nobody looks. */
 const MOST_FAILURES = 3;
 
@@ -36,6 +37,19 @@ const PHOTOS = 3;
 const SECOND_LOOKS = 3;
 
 export type Inspection = typeof inspections.$inferSelect;
+
+/** All checks of one job, in short. `file` is empty for checks without a print. */
+export type CheckedPrint = {
+  file: string;
+  printer: string;
+  checks: number;
+  firstAt: string;
+  lastAt: string;
+  /** How many of them saw a problem. */
+  found: number;
+  /** How many of them got no answer. */
+  failed: number;
+};
 
 /** What slicer remembers about a print while it runs. */
 type Followed = {
@@ -69,21 +83,35 @@ export class Inspections {
   /** The newest first, with the questions that the answers belong to. Agents may read them too. */
   list({
     printer,
+    file,
     before,
     limit = PAGE,
   }: {
     printer?: string;
+    file?: string;
     before?: string;
     limit?: number;
   } = {}) {
+    const ofPrinter = printer === undefined ? undefined : eq(inspections.printer, printer);
     const entries = this.db
       .select()
       .from(inspections)
-      .where(before === undefined ? undefined : lt(inspections.id, before))
+      .where(
+        and(
+          ofPrinter,
+          file === undefined ? undefined : eq(inspections.file, file),
+          before === undefined ? undefined : lt(inspections.id, before),
+        ),
+      )
       .orderBy(desc(inspections.id))
-      .all()
-      .filter((entry) => printer === undefined || entry.printer === printer);
-    const score = scoreOf(entries);
+      .limit(limit + 1)
+      .all();
+    const rated = this.db
+      .select({ answers: inspections.answers, trouble: inspections.trouble })
+      .from(inspections)
+      .where(and(ofPrinter, isNotNull(inspections.trouble)))
+      .all();
+    const score = scoreOf(rated);
     const developer = currentActor() === 'owner' && this.settings.get().developer;
     return {
       ...{ questions: QUESTIONS, sure: SURE, more: entries.length > limit, score },
@@ -92,6 +120,30 @@ export class Inspections {
         .slice(0, limit)
         .map((entry) => (developer ? entry : { ...entry, raw: null })),
     };
+  }
+
+  /** One entry for each job that was checked. The same job has the same file when it prints again. */
+  prints(): CheckedPrint[] {
+    const { file, printer, at, answers } = inspections;
+    const checks = this.db
+      .select({ file, printer, at, answers })
+      .from(inspections)
+      .orderBy(desc(inspections.id))
+      .all();
+    // The newest check comes first, so the job that was checked last does too.
+    return [...Map.groupBy(checks, (check) => check.file)].map(([name, all]) => ({
+      ...{ file: name, printer: all[0]?.printer ?? '', checks: all.length },
+      ...{ firstAt: all.at(-1)?.at ?? '', lastAt: all[0]?.at ?? '' },
+      found: all.filter((check) => seen(check).length).length,
+      failed: all.filter((check) => !check.answers).length,
+    }));
+  }
+
+  /** Deletes checks with their photos. `Cleanup` decides which ones. */
+  async remove(unwanted: (check: { file: string; at: string }) => boolean): Promise<void> {
+    const { id, file, at } = inspections;
+    const all = this.db.select({ id, file, at }).from(inspections).all();
+    for (const check of all) if (unwanted(check)) await this.drop(check.id);
   }
 
   get(id: string): Inspection {
@@ -179,9 +231,7 @@ export class Inspections {
         if (!printer.online) return;
         const { name, status } = printer;
         if (status.state !== 'printing') return;
-        // It still heats up, so there is nothing to see.
-        const { temperature, target } = status.nozzle;
-        if (!status.camera || !target || temperature < target - 15 || this.busy.has(name)) return;
+        if (!status.camera || !hasBegun(status) || this.busy.has(name)) return;
         const print = this.follow(name, status.file);
         if (Date.now() - print.lookedAt < pace(status, print, monitoring)) return;
         print.lookedAt = Date.now();
@@ -312,15 +362,28 @@ export class Inspections {
   /** The photos show the room, so they do not stay for ever. */
   private async prune(): Promise<void> {
     const ids = this.db.select({ id: inspections.id }).from(inspections);
-    for (const { id } of ids.orderBy(desc(inspections.id)).all().slice(KEPT)) {
-      this.db.delete(inspections).where(eq(inspections.id, id)).run();
-      await rm(join(this.dir, id), { recursive: true, force: true });
-    }
+    for (const { id } of ids.orderBy(desc(inspections.id)).all().slice(KEPT)) await this.drop(id);
+  }
+
+  private async drop(id: string): Promise<void> {
+    this.db.delete(inspections).where(eq(inspections.id, id)).run();
+    await rm(join(this.dir, id), { recursive: true, force: true });
   }
 
   private change(id: string, details: Partial<Inspection>): void {
     this.db.update(inspections).set(details).where(eq(inspections.id, id)).run();
   }
+}
+
+/**
+ * Whether the first layer is under way. Before that a printer heats up, levels and cleans its nozzle, and
+ * reports `printing` all the time. There is nothing to see on the plate then.
+ */
+function hasBegun({ nozzle, layer, totalLayers, progressPercent }: PrinterStatus): boolean {
+  if (!nozzle.target || nozzle.temperature < nozzle.target - 15) return false;
+  if (layer > 0) return true;
+  // Some printers never tell the layer. Then the first percent has to do.
+  return totalLayers === 0 && progressPercent >= 1;
 }
 
 function aboutLayer(layer: number, total?: number): string {
@@ -329,7 +392,7 @@ function aboutLayer(layer: number, total?: number): string {
 }
 
 /** The problems that it is sure to see. */
-function seen({ answers }: Inspection): [Question, string][] {
+function seen({ answers }: Pick<Inspection, 'answers'>): [Question, string][] {
   return PROBLEMS.filter(([name]) => (answers?.[name] ?? 0) >= SURE);
 }
 
@@ -337,11 +400,11 @@ function seen({ answers }: Inspection): [Question, string][] {
  * How often the owner agreed. Problems and good prints are counted apart: almost all photos are fine, so
  * a single number would look good even when every problem was missed.
  */
-function scoreOf(entries: Inspection[]) {
+function scoreOf(entries: Pick<Inspection, 'answers' | 'trouble'>[]) {
   const rated = (trouble: Inspection['trouble']) =>
     entries.filter((entry) => entry.answers && entry.trouble === trouble);
   const [problems, fine] = [rated('yes'), rated('no')];
-  const noticed = (some: Inspection[]) => some.filter((entry) => seen(entry).length).length;
+  const noticed = (some: typeof entries) => some.filter((entry) => seen(entry).length).length;
   return {
     ...{ problems: problems.length, noticed: noticed(problems) },
     ...{ fine: fine.length, falseAlarms: noticed(fine) },

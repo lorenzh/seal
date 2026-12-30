@@ -177,8 +177,11 @@ folder to `machine/`, `process/` and `filament/` in `data/profiles/`, then resta
 commits them.
 
 You delete files, jobs, spools and your own profiles on their pages in the web interface. Agents cannot. A job takes
-its G-code with it, but its model stays on the Files page. A deleted model stays on the disk until the last job
+its G-code and the checks of its prints with it, but its model stays on the Files page. A deleted model stays on the disk until the last job
 that needs it is gone. A project takes everything in it along. Deleted profiles stay in the Git history.
+
+slicer deletes a job by itself when nobody sliced or printed it for 30 days. Change that, or turn it off, under
+"Old jobs" in the settings. Calibrations stay.
 
 Older versions kept the printers in `data/printers.json`. The server takes that file over when it starts, and
 renames it to `printers.json.imported`.

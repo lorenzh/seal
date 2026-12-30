@@ -3,7 +3,7 @@ import { exists, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { actAs } from '../src/core/actor.ts';
-import { calibrations, jobs } from '../src/db/schema.ts';
+import { calibrations, inspections, jobs, spoolPrints } from '../src/db/schema.ts';
 import { connect } from './client.ts';
 import { FakePrinter } from './fake-printer.ts';
 
@@ -165,6 +165,74 @@ test('a calibration goes with its job, the others stay', async () => {
   expect((await server.core.calibrations.list()).map((entry) => entry.id)).toEqual([id(2)]);
   expect(await exists(data('calibrations', id(1)))).toBe(false);
   expect(await exists(data('calibrations', id(2), 'a.jpg'))).toBe(true);
+});
+
+const DAY_MS = 24 * 60 * 60_000;
+const ago = (days: number) => new Date(Date.now() - days * DAY_MS).toISOString();
+/** A check of the print of a job, or of another file. */
+const check = (last: number, file: string, at: string) => ({
+  ...{ id: `check-${last}`, at, printer: 'Ender', file, layer: 1, photos: 1, reported: false },
+});
+const fileOf = (last: number) => `part-${id(last).slice(-8)}.gcode`;
+const checks = () => server.core.inspections.list().entries.map((entry) => entry.id);
+
+test('the checks of a job go with it, and no others', async () => {
+  server.core.db.insert(jobs).values([job(1, 'a'), job(2, 'b')]).run();
+  server.core.db
+    .insert(inspections)
+    .values([check(1, fileOf(1), ago(0)), check(2, fileOf(2), ago(0)), check(3, '', ago(0))])
+    .run();
+  await Bun.write(data('inspections', 'check-1', '0.jpg'), 'photo');
+  await removeJob(1);
+  expect(checks()).toEqual(['check-3', 'check-2']);
+  expect(await exists(data('inspections', 'check-1'))).toBe(false);
+});
+
+test('deletes jobs that nobody used for 30 days, as long as the owner wants that', async () => {
+  const { id: spoolId } = await server.call('save_spool', {
+    ...{ name: 'White', filamentProfile: 'PLA', remainingGrams: 500 },
+  });
+  const old = (last: number) => ({ ...job(last, 'm'), createdAt: ago(31) });
+  const setup = { layerChangeGcode: 'G4 P0' };
+  const { result: _, ...unfinished } = { ...old(6), status: 'queued' as const };
+  server.core.db
+    .insert(jobs)
+    // Unused, new, printed again, watched, a calibration, not finished.
+    .values([old(1), { ...job(2, 'm'), createdAt: ago(29) }, old(3), old(4), { ...old(5), setup }])
+    .run();
+  server.core.db.insert(jobs).values(unfinished).run();
+  server.core.db
+    .insert(spoolPrints)
+    .values([
+      { spoolId, jobId: id(1), grams: 2, startedAt: ago(31) },
+      { spoolId, jobId: id(3), grams: 2, startedAt: ago(31) },
+      { spoolId, jobId: id(3), grams: 2, startedAt: ago(3) },
+    ])
+    .run();
+  server.core.db
+    .insert(inspections)
+    .values([
+      ...[check(1, fileOf(1), ago(31)), check(2, fileOf(4), ago(31))],
+      ...[check(3, fileOf(4), ago(1)), check(4, 'gone.gcode', ago(31)), check(5, '', ago(1))],
+    ])
+    .run();
+  await Bun.write(data('jobs', id(1), 'part.gcode'), 'G28\n');
+
+  const days = (afterDays: number) =>
+    asOwner(() => server.core.settings.change({ cleanup: { afterDays } })).cleanup;
+  expect(days(0)).toEqual({ afterDays: 0 });
+  await server.core.cleanup.removeOld();
+  expect(await server.core.jobs.list()).toHaveLength(6);
+
+  days(30);
+  await server.core.cleanup.removeOld();
+  const left = (await server.core.jobs.list()).map((entry) => entry.id);
+  expect(left).toEqual([6, 5, 4, 3, 2].map(id));
+  expect(await exists(data('jobs', id(1)))).toBe(false);
+  expect(checks()).toEqual(['check-5', 'check-3', 'check-2']);
+  expect(server.core.audit.list().entries[0]).toMatchObject({
+    ...{ agent: 'slicer', action: 'job-removed', subject: 'part.stl' },
+  });
 });
 
 test('deletes only a profile that nothing uses, and keeps its history', async () => {

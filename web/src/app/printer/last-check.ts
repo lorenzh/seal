@@ -22,7 +22,8 @@ const REFRESH_MS = 15_000;
   imports: [RouterLink],
   template: `
     <a
-      routerLink="/printer/checks"
+      routerLink="/printer/checks/print"
+      [queryParams]="{ file: file() }"
       class="flex min-h-11 flex-wrap items-center gap-x-3 rounded-lg outline-none focus-visible:ring-3"
     >
       <span class="min-w-0 flex-1 basis-40 wrap-anywhere">

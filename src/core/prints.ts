@@ -163,7 +163,16 @@ export function printTitle(plan: {
 /** The printer's firmware is picky about names, and an upload must not replace another file. */
 function printerFileName(modelName: string, jobId: string): string {
   const name = modelName.replace(/\.stl$/i, '').replace(/[^A-Za-z0-9._-]+/g, '_');
-  return `${name.slice(0, 60)}-${jobId.slice(-8)}.gcode`;
+  return `${name.slice(0, 60)}${endOfFile(jobId)}`;
+}
+
+/** Whether a file on a printer was made from this job. */
+export function isFileOf(file: string, jobId: string): boolean {
+  return file.endsWith(endOfFile(jobId));
+}
+
+function endOfFile(jobId: string): string {
+  return `-${jobId.slice(-8)}.gcode`;
 }
 
 function formatTime(seconds: number): string {

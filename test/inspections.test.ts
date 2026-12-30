@@ -116,6 +116,47 @@ describe('the monitoring', () => {
     expect(asked).toEqual([]);
   });
 
+  test('waits for the first layer while the printer heats up, levels and cleans', async () => {
+    // What the KE reports then: hot, printing, and no layer yet.
+    const preparing = { ...printer.status, printProgress: 0, layer: 0, TotalLayer: 0 };
+    for (const more of [{}, { TotalLayer: 15 }, { TotalLayer: 15, printProgress: 2 }]) {
+      printer.status = { ...preparing, ...more };
+      await inspections.look();
+      later(1);
+    }
+    expect(asked).toEqual([]);
+    layer(1);
+    await inspections.look();
+    expect(asked).toHaveLength(1);
+  });
+
+  test('goes by the progress when a printer never tells its layer', async () => {
+    printer.status = { ...printer.status, printProgress: 1, layer: 0, TotalLayer: 0 };
+    await inspections.look();
+    expect(asked).toMatchObject([{ about: '' }]);
+  });
+
+  test('keeps the checks of each print together', async () => {
+    const print = (file: string) => {
+      layer(1);
+      printer.status = { ...printer.status, printFileName: `/usr/data/${file}` };
+    };
+    print('first-11111111.gcode');
+    answers = [{ ...FINE, blob: 0.9 }, FINE, FINE, FINE];
+    await inspections.look();
+    print('second-22222222.gcode');
+    answers = [new VisionError('TypeSafe is overloaded')];
+    await inspections.look();
+    expect(inspections.prints()).toMatchObject([
+      { file: 'second-22222222.gcode', printer: 'Ender', checks: 1, found: 0, failed: 1 },
+      { file: 'first-11111111.gcode', printer: 'Ender', checks: 4, found: 1, failed: 0 },
+    ]);
+    const { entries: some, more } = inspections.list({ file: 'first-11111111.gcode', limit: 3 });
+    expect(some.map(({ file }) => file)).toEqual(Array(3).fill('first-11111111.gcode'));
+    expect(more).toBe(true);
+    expect(await server.call('get_checks', { file: 'other.gcode' })).toMatchObject({ entries: [] });
+  });
+
   test('tells the owner once, only after a second look, and never touches the printer', async () => {
     const bad = { ...FINE, tangle: 0.95 };
     answers = [bad, FINE, { ...FINE, loose: 0.9 }, FINE];

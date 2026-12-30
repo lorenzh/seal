@@ -16,6 +16,7 @@ const login = await openLogin(core, SLICER_DATA);
 core.printWatch.start();
 core.guard.start();
 core.inspections.start();
+core.cleanup.start();
 const server = Bun.serve({
   port: PORT,
   fetch: createFetchHandler(login, [url, ...otherUrls], WEB_DIR),

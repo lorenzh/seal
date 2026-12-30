@@ -4,8 +4,11 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
+  input,
   signal,
+  untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -14,11 +17,11 @@ import type { Check, Checks, NewAnswers } from '../api/types';
 import { BackLink } from '../ui/back-link';
 import { clock, day, modelTitle } from '../ui/format';
 import { RawData } from '../ui/raw-data';
-import { ANSWERS, scoreText, verdictOf } from './verdict';
+import { ANSWERS, isFileOf, verdictOf } from './verdict';
 
 const REFRESH_MS = 15_000;
 
-/** Every look that slicer took at a print: the photos that were sent and what came back. */
+/** Every look that slicer took at one print: the photos that were sent and what came back. */
 @Component({
   selector: 'app-checks-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,23 +49,22 @@ const REFRESH_MS = 15_000;
                 </dl>
     </ng-template>
     <div class="pane-bar">
-      <app-back-link class="lg:block!" to="/printer" label="Back to the printers" />
-      <h1 class="pane-title">Checks</h1>
-      <a hlmBtn variant="outline" routerLink="/settings/monitoring">Settings</a>
+      <app-back-link class="lg:block!" to="/printer/checks" label="All checks" />
+      <h1 class="pane-title">{{ title() }}</h1>
+      @if (job(); as job) {
+        <a hlmBtn variant="outline" [routerLink]="['/jobs', job.id]">Job</a>
+      }
     </div>
     <div class="scroll-area">
       <div class="mx-auto grid max-w-4xl grid-cols-[minmax(0,1fr)] px-4 py-5">
         <p class="max-w-prose text-muted-foreground">
-          What TypeSafe answered about your prints. {{ sure() }} % or more counts as a yes. {{ pauses() ? 'When a second check agrees, slicer pauses the print.' : 'slicer only tells you about it, the print goes on.' }} Every photo is also sent as two enlarged halves.
+          {{ sure() }} % or more counts as a yes. Every photo is also sent as two enlarged halves.
         </p>
         <p class="mt-3 max-w-prose text-muted-foreground">
           Help to find out how good it is: look at the photos and say whether there is a problem. Say Yes when you
           would go to the printer now, because a part is loose, plastic sticks up or a lump hangs at the nozzle.
           Flat marks on the plate are fine.
         </p>
-        @for (line of score(); track line) {
-          <p class="mt-3">{{ line }}</p>
-        }
         <ul class="mt-2 divide-y">
           @for (check of checks(); track check.id) {
             <li class="grid grid-cols-[minmax(0,1fr)] gap-3 py-5">
@@ -128,9 +130,7 @@ const REFRESH_MS = 15_000;
           } @empty {
             @if (loaded()) {
               <li class="py-5">
-                No checks yet. Turn on the monitoring in the
-                <a class="text-blue underline underline-offset-3" routerLink="/settings/monitoring">settings</a>,
-                or try it there once.
+                slicer has not looked at this print.
               </li>
             }
           }
@@ -148,6 +148,9 @@ const REFRESH_MS = 15_000;
   `,
 })
 export class ChecksPage {
+  /** From the address: the file on the printer. Empty for checks without a print. */
+  readonly file = input('', { transform: (file: string | undefined) => file ?? '' });
+
   protected readonly slicer = inject(Slicer);
   protected readonly options = [
     { name: 'Yes', trouble: 'yes' },
@@ -156,7 +159,7 @@ export class ChecksPage {
   ] as const;
   /** Everything that was loaded so far, the newest first. */
   protected readonly entries = signal<Check[]>([]);
-  private readonly facts = signal<Pick<Checks, 'questions' | 'sure' | 'score'> | undefined>(
+  private readonly facts = signal<Pick<Checks, 'questions' | 'sure'> | undefined>(
     undefined,
   );
   /** The check that is asked about again, and what came back. Only until the page is left. */
@@ -167,18 +170,31 @@ export class ChecksPage {
   protected readonly loaded = computed(() => !!this.facts());
   protected readonly sure = computed(() => Math.round((this.facts()?.sure ?? 0.7) * 100));
   protected readonly checks = computed(() => this.entries().map((check) => this.describe(check)));
-  protected readonly pauses = computed(() => !!this.slicer.settings()?.monitoring.pause);
-  protected readonly score = computed(() => scoreText(this.facts()?.score));
+  protected readonly title = computed(() => modelTitle(this.file()) || 'Tried without a print');
+  /** The job that was printed, unless it is deleted by now. */
+  protected readonly job = computed(() =>
+    this.slicer.jobs().find(({ id }) => isFileOf(this.file(), id)),
+  );
 
   constructor() {
-    this.load();
+    effect(() => {
+      this.file();
+      untracked(() => {
+        this.entries.set([]);
+        this.facts.set(undefined);
+        this.load();
+      });
+    });
     const timer = setInterval(() => !document.hidden && this.load(), REFRESH_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 
   protected async load(before?: string): Promise<void> {
+    const file = this.file();
     try {
-      const { entries, more, ...facts } = await this.slicer.checks(before);
+      const { entries, more, ...facts } = await this.slicer.checks(file, before);
+      // Another print is open by now.
+      if (file !== this.file()) return;
       // The first load and older ones say whether there is still more below.
       if (before || !this.loaded()) this.more.set(more);
       this.facts.set(facts);
@@ -193,8 +209,6 @@ export class ChecksPage {
     try {
       const { raw, ...rated } = await this.slicer.rateCheck(id, trouble);
       this.merge([{ ...rated, raw: this.slicer.developer() ? raw : null }]);
-      // The score counts all checks, also those that are not on the page.
-      await this.load();
     } catch (error) {
       showError(error);
     }
@@ -222,9 +236,8 @@ export class ChecksPage {
   private describe(check: Check) {
     const { sure = 1 } = this.facts() ?? {};
     const again = this.again()[check.id];
-    const { id, at, printer, file, layer, answers, trouble, raw, reported } = check;
+    const { id, at, printer, layer, answers, trouble, raw, reported } = check;
     const about = [
-      modelTitle(file) || 'No print',
       printer,
       layer ? `layer ${layer}` : '',
       reported ? 'you got a notification' : '',

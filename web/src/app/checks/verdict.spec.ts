@@ -1,6 +1,6 @@
 import type { Check } from '../api/types';
 import { rhythmOf } from '../settings/monitoring-page';
-import { scoreText, verdictOf } from './verdict';
+import { isFileOf, resultOf, scoreText, verdictOf } from './verdict';
 
 const FINE = { loose: 0.1, tangle: 0.69, strand: 0.2, blob: 0.1, visible: 0.9 };
 const verdict = (check: Partial<Check>) =>
@@ -20,6 +20,22 @@ describe('verdictOf', () => {
     const failed = verdict({ answers: null, problem: 'TypeSafe cannot be reached' });
     expect(failed).toEqual({ text: 'TypeSafe cannot be reached', bad: true });
   });
+});
+
+it('says in one line what the checks of a print saw', () => {
+  const text = (checks: number, found = 0, failed = 0) => resultOf({ checks, found, failed });
+  expect(text(1)).toEqual({ text: '1 check, nothing found', bad: false });
+  expect(text(9, 2, 1)).toEqual({ text: '9 checks, 2 with a possible problem', bad: true });
+  expect(text(9, 0, 1).text).toBe('9 checks, nothing found, 1 without an answer');
+  // Nobody looked, so that is no good news.
+  expect(text(3, 0, 3)).toEqual({ text: '3 checks, none with an answer', bad: true });
+});
+
+it('knows which job a file on the printer belongs to', () => {
+  const id = '01a2c62e-b83e-7580-bdd5-c0826f7b1406';
+  expect(isFileOf('Ramen_braun_3-6f7b1406.gcode', id)).toBe(true);
+  expect(isFileOf('Ramen_braun_2-83a56fc5.gcode', id)).toBe(false);
+  expect(isFileOf('', id)).toBe(false);
 });
 
 it('says in words how often slicer looks', () => {

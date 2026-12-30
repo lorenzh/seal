@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt } from 'drizzle-orm';
 import { type Db, withoutNulls } from '../db/database.ts';
 import { jobs } from '../db/schema.ts';
 import { OrcaError } from '../orca/cli.ts';
@@ -140,6 +140,24 @@ export class Jobs {
   /** The newest jobs first. */
   async list(limit = 100): Promise<Job[]> {
     return this.db.select().from(jobs).orderBy(desc(jobs.id)).limit(limit).all().map(asJob);
+  }
+
+  /** Finished jobs that were sliced before this time. */
+  finishedBefore(time: string): Job[] {
+    return this.db
+      .select()
+      .from(jobs)
+      .where(and(lt(jobs.createdAt, time), inArray(jobs.status, ['done', 'failed'])))
+      .all()
+      .map(asJob);
+  }
+
+  ids(): string[] {
+    return this.db
+      .select({ id: jobs.id })
+      .from(jobs)
+      .all()
+      .map(({ id }) => id);
   }
 
   /** Returns a job. Waits up to `waitMs` for an unfinished one. */

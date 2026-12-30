@@ -33,6 +33,11 @@ export const routes: Routes = [
   {
     path: 'printer/checks',
     title: 'Checks · slicer',
+    loadComponent: () => import('./checks/prints-page').then((m) => m.CheckedPrintsPage),
+  },
+  {
+    path: 'printer/checks/print',
+    title: 'Checks · slicer',
     loadComponent: () => import('./checks/checks-page').then((m) => m.ChecksPage),
   },
   {
@@ -97,6 +102,10 @@ export const routes: Routes = [
       {
         path: 'monitoring',
         loadComponent: () => import('./settings/monitoring-page').then((m) => m.MonitoringPage),
+      },
+      {
+        path: 'cleanup',
+        loadComponent: () => import('./settings/cleanup-page').then((m) => m.CleanupPage),
       },
       {
         path: 'activity',

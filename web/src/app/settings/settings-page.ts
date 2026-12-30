@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
+  lucideArchive,
   lucideBell,
   lucideBot,
   lucideCodeXml,
@@ -18,6 +19,7 @@ import { Slicer } from '../api/slicer';
   imports: [NgIcon, RouterLink, RouterLinkActive, RouterOutlet],
   providers: [
     provideIcons({
+      lucideArchive,
       lucideBell,
       lucideBot,
       lucideCodeXml,
@@ -56,6 +58,8 @@ export class SettingsPage {
   protected readonly pages = computed(() => {
     const settings = this.slicer.settings();
     const state = (on: boolean | undefined) => (on === undefined ? '' : on ? 'On' : 'Off');
+    const days = (after: number | undefined) =>
+      after === undefined ? '' : after ? `${after} days` : 'Never';
     return [
       {
         ...{ path: 'account', icon: 'lucideUserRound', name: 'Account', state: '' },
@@ -72,6 +76,10 @@ export class SettingsPage {
       {
         ...{ path: 'monitoring', icon: 'lucideScanEye', name: 'Print monitoring' },
         ...{ about: 'Looks for failed prints', state: state(settings?.monitoring.on) },
+      },
+      {
+        ...{ path: 'cleanup', icon: 'lucideArchive', name: 'Old jobs' },
+        ...{ about: 'When slicer deletes them', state: days(settings?.cleanup.afterDays) },
       },
       {
         ...{ path: 'activity', icon: 'lucideHistory', name: 'Activity', state: '' },

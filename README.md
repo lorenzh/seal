@@ -22,8 +22,8 @@ there's a [page about it](https://seal.losoft.dev).
 **How far it is:** I print with it on a Creality Ender-3 V3 KE. The connections for other printers only ran against
 simulated ones so far, see [Add a printer](#add-a-printer). It runs on Linux, and I haven't tried anything else.
 
-Seal slices with the CLI of OrcaSlicer that is installed on your computer. It is an independent project and not affiliated
-with OrcaSlicer.
+Seal slices with the OrcaSlicer that is installed on your computer, but only through its CLI. The app never opens. Seal is
+an independent project and not affiliated with OrcaSlicer.
 
 ## Run it
 

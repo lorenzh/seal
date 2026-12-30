@@ -89,6 +89,7 @@ ${family.join('\n')}
 </div></div>
 
 <section class="p-wrap section" id="features"><h2>What Seal can do</h2>
+<p class="intro">Seal slices with OrcaSlicer, but only through its CLI. The OrcaSlicer app never opens.</p>
 <dl class="features">${features.map(([name, text]) => `<div><dt>${name}</dt><dd>${text}</dd></div>`).join('')}</dl></section>
 
 <section class="p-wrap section" id="examples"><h2>What you can ask for</h2>
@@ -120,7 +121,7 @@ ${family.join('\n')}
 <ul class="printers">${printers.map(([name, models, tested]) => `<li><strong>${name}</strong><span>${models}</span><b${tested ? ' class="yes"' : ''}>${tested ? 'Printed with it' : 'Only simulated'}</b></li>`).join('')}</ul></section>
 
 <section class="p-wrap section" id="install"><h2>Install</h2>
-<p class="intro">You need Docker, or a Linux computer with Bun. Seal slices with the CLI of OrcaSlicer that is installed on your computer.</p>
+<p class="intro">You need Docker, or a Linux computer with Bun. Seal only uses the CLI of the OrcaSlicer that is installed on your computer.</p>
 ${choice('How to install', installs)}
 <p class="after">Then open <code>localhost:8765</code> and choose a password. Other devices can’t reach Seal yet. <a href="${repo}#run-it">Open it for your home network</a></p>
 <h3 class="next">Connect your agent</h3>

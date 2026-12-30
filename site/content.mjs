@@ -104,7 +104,7 @@ export const questions = (repo) => [
   ],
   [
     'Which slicer does it use?',
-    'The CLI of OrcaSlicer, installed on your own computer. Seal doesn’t include it. You download it yourself, or the Docker build does. I’m not affiliated with OrcaSlicer, which has its own license, the AGPL-3.0.',
+    'OrcaSlicer, but only through its CLI. It’s installed on your own computer, Seal doesn’t include it. You download it yourself, or the Docker build does. I’m not affiliated with OrcaSlicer, which has its own license, the AGPL-3.0.',
   ],
   [
     'Does anything leave my home?',

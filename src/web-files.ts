@@ -1,5 +1,24 @@
 import { join } from 'node:path';
 
+/**
+ * The browser runs only code that came as a file of this server, and asks no other one. Should text of a
+ * stranger ever end up in the page as HTML, it can do nothing.
+ */
+const POLICY = [
+  "default-src 'self'",
+  // For the pictures in PDF files.
+  "script-src 'self' 'wasm-unsafe-eval'",
+  // Angular puts the styles of its components into the page.
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  // No other site may put the page in a frame and have someone click on it.
+  "frame-ancestors 'none'",
+].join('; ');
+
 /** Written by `scripts/compress-web.ts`, the smaller one first. */
 const COMPRESSED = [
   ['br', '.br'],
@@ -36,8 +55,7 @@ export async function webFile(dir: string, pathname: string, accepts = ''): Prom
   return new Response(page, {
     headers: {
       'Cache-Control': 'no-cache',
-      // No other site may put the page in a frame and have someone click on it.
-      'Content-Security-Policy': "frame-ancestors 'none'",
+      'Content-Security-Policy': POLICY,
     },
   });
 }

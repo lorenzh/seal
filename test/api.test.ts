@@ -284,6 +284,13 @@ test('serves the web interface without hiding what is missing', async () => {
   expect(await get(`/jobs/${job('1', '').id}/gcode`)).toEqual([200, 'G28\n']);
 });
 
+test('the page runs no code from elsewhere', async () => {
+  const policy = (await server.request('/')).headers.get('Content-Security-Policy');
+  expect(policy).toContain("default-src 'self'");
+  expect(policy).toContain("frame-ancestors 'none'");
+  expect(policy).not.toMatch(/script-src[^;]*'unsafe-(inline|eval)'/);
+});
+
 test('sends compressed files to browsers that take them', async () => {
   const web = join(dir, 'web');
   await Bun.write(join(web, 'main-ABCD1234.js.br'), 'brotli');

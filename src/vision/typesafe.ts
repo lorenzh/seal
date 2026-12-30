@@ -26,6 +26,18 @@ export const QUESTIONS = {
 } as const;
 export type Question = keyof typeof QUESTIONS;
 
+/**
+ * What a yes and a no mean, where the question alone is not enough. Fine strings between two parts are
+ * strands too, but nobody has to do something about them. See docs/monitoring.md for how it was measured.
+ */
+const CRITERIA: Partial<Record<Question, { true: string; false: string }>> = {
+  strand: {
+    true: 'A strand stands up from the plate or a part, or forms a loop or an arch above it, clearly higher than the printed parts next to it. Or several strands lie or hang in a pile.',
+    false:
+      'No strand, or only fine strings that run low between neighbouring parts, short stubs on a part, and flat leftovers or crumbs on the plate.',
+  },
+};
+
 const NOTES = [
   'The camera sits at the front, close to the build plate. Its pictures are often grey, dark or blurred, because the plate moves.',
   'A healthy first layer looks like thin flat lines or patches on the dark plate.',
@@ -72,7 +84,7 @@ export async function judge(
   const views = await Promise.all(photos.map(viewsOf));
   const questions = Object.entries(QUESTIONS).map(([name, instructions]) => [
     name,
-    { type: 'noul', instructions },
+    { type: 'noul', instructions, criteria: CRITERIA[name as Question] },
   ]);
   const state = {
     ...{ situation: `Photos of one 3D printer, taken a few seconds apart. ${about}`, notes: NOTES },

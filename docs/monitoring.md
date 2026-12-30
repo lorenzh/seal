@@ -51,8 +51,11 @@ strands, does a single strand stick up, is there a lump at the nozzle, and can t
   part that came off, many loose strands and a lump at the nozzle. A single strand only sends a notification, because it
   can be cut off later. When a part comes off after that, slicer still pauses. After a resume the same kind of problem does
   not pause that print again.
-- **How good is it?** On the page "Checks" the owner says whether the photos show a problem, and slicer
-  counts noticed problems and false alarms apart. "Cannot tell" does not count. 
+- **How good is it?** On the page "Checks" the owner says what the photos show: nothing, something harmless, or
+  something that needs fixing. slicer counts noticed problems and false alarms apart. An alarm about something harmless is
+  a false one, and "Cannot tell" does not count.
+- **The model does not learn from these answers.** TypeSafe trains nothing with them. They are the measure for a better
+  question, see below.
 - **Close-ups.** Every photo goes out as an overview and as its two halves, enlarged and brightened. On the first real print
   a strand stood up from a part, and with overviews alone the model answered 0.06. The strand was about 60 of 1920
   pixels wide.
@@ -69,6 +72,25 @@ strands, does a single strand stick up, is there a lump at the nozzle, and can t
 [System One API](https://docs.typesafe.ai/api/system-one). Its support for images is not finished, and every request has
 to say so in a header. The version of the model is pinned, because another one may answer differently. For another
 provider, write a second function like `judge` and pass it to `openCore`.
+
+### A strand that matters
+
+At first the model was only asked whether a strand sticks up. It answered yes for the fine strings between parts that every
+print has, and the owner called those harmless. So the question now says what a yes and a no mean. Measured on
+2026-12-30 with `jev-1.16.0` and the threshold 0.7:
+
+| | Before | With the meaning | And with photos as examples |
+| --- | --- | --- | --- |
+| False alarms, 34 real checks, most of them picked because they had alarmed or scored high | 13 | 0 | 0 |
+| False alarms, 81 other real checks | 0 | 0 | not tried |
+| Highest answer there | 0.65 | 0.40 | not tried |
+| Strands drawn into clean photos | 9 of 12 | 11 of 12 | 11 of 12 |
+
+- Photos that the owner rated, sent along as examples, did not help on top, and cost more. So slicer does not send any.
+- The owner rated only 16 of the 34, and none of the 81. The other loud ones were looked at in part, and showed only fine
+  strings. All of these prints finished or went on without help.
+- **Drawn strands are not real ones.** The only real problem so far is missed before and after, with 0.19 and 0.11. Its photos are
+  blurred and small. When there are more photos that need fixing, measure again.
 
 ### What leaves the house
 

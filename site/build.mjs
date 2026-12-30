@@ -16,7 +16,7 @@ import {
 process.chdir(fileURLToPath(new URL('.', import.meta.url)));
 const repo = 'https://github.com/lorenzh/seal';
 const site = 'https://seal.losoft.dev/';
-const title = 'Seal: your agent slices, you start the print';
+const title = 'Seal: print what your coding agent designs';
 
 // The page names the version of OrcaSlicer, so it has to follow the Dockerfile.
 const orca = /ORCA_VERSION=(\S+)/.exec(readFileSync('../Dockerfile', 'utf8'))?.[1];
@@ -79,7 +79,7 @@ ${family.join('\n')}
 <a class="icon-link" href="${repo}" aria-label="Seal on GitHub">${icon('github')}</a>
 <button id="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="links">${icon('menu')}</button></div></header>
 <main id="main"><div class="p-hero"><div class="p-wrap">
-<div><h1>${headline.replace('. ', '. <br>')}</h1>
+<div><h1>${headline}</h1>
 <p class="p-lead">${lead}</p>
 <div class="p-actions"><a class="p-button is-main" href="#install">Install</a><a class="p-button" href="${repo}">Seal on GitHub</a></div></div>
 <div class="p-stage"><img class="p-animal" src="brand/seal.webp" alt="Seal, a harbor seal made of printed layers, with a coral bandana" width="664" height="820">
@@ -88,12 +88,12 @@ ${family.join('\n')}
 <p class="p-source">${run.source}</p></div></div>
 </div></div>
 
-<section class="p-wrap section story"><h2>One slicer for all of us</h2>
-<p>I used to copy my OrcaSlicer profiles from one computer to the next by hand.</p>
-<p>Now there’s one OrcaSlicer at home, on a computer that’s always on. It has the profiles, the spools and the printer, and my agents and I use the same ones. When Claude builds me a part, it can get it ready to print right away.</p></section>
+<section class="p-wrap section story"><h2>I was copying profiles by hand</h2>
+<p>Whenever I changed an OrcaSlicer profile, I had to copy it to my other computers. Now all profiles are on one computer at home, and every change is a Git commit.</p>
+<p>Claude Code and Codex slice with the same profiles as I do. When Claude designs a part for me, I can print it without opening a slicer.</p></section>
 
-<section class="p-wrap section" id="examples"><h2>Just ask</h2>
-<p class="intro">All three are from my first two days with Seal. I only tidied up the prompts.</p>
+<section class="p-wrap section" id="examples"><h2>What I asked for</h2>
+<p class="intro">These are from my first two days with Seal. I’ve translated and shortened the prompts.</p>
 <div class="examples">${examples
   .map(
     ({ label, prompt, result }) =>
@@ -102,33 +102,33 @@ ${family.join('\n')}
   )
   .join('\n')}</div></section>
 
-<section class="p-wrap section" id="control"><div class="split"><div><h2>You have the last word</h2>
-<p class="intro">A printer gets hot and moves by itself. So the agent does the preparation, and the start is up to you. You see the part, the time and the camera before you say yes.</p>
+<section class="p-wrap section" id="control"><div class="split"><div><h2>Only you can start a print</h2>
+<p class="intro">An agent sends you a request. You see the part, how long it takes and the camera, if your printer has one. Then you confirm with a passkey, a code or your password.</p>
 <dl class="rules">${rules.map(([name, text]) => `<div><dt>${name}</dt><dd>${text}</dd></div>`).join('')}</dl></div>
 <div class="phones">${phone('ask', 'A print request in Seal: Claude wants to print plant-pot, 1 hour 40 minutes, 38 g of Coral PLA, with two boxes to tick')}</div></div></section>
 
-<section class="p-wrap section"><div class="split is-turned"><div><h2>Or do it yourself</h2>
-<p>You don’t need an agent for any of this. Add an STL on your phone, pick a spool, slice it and go through the layers. You can let the printer pause at a layer, to put in a nut for example.</p>
-<p>Seal knows how much is left on each spool. It refuses a print when the filament won’t last.</p></div>
+<section class="p-wrap section"><div class="split is-turned"><div><h2>It works without an agent too</h2>
+<p>Add an STL on your phone, pick a spool, slice it and look at the layers. If a nut goes inside the part, add a pause at that layer.</p>
+<p>Seal subtracts the filament of each print from the spool. If there isn’t enough left, the print doesn’t start.</p></div>
 <div class="phones">${phone('layers', 'The layers of a plant pot up to layer 190 of 310, with a button to pause there')}${phone('spools', 'Six spools with their color and the grams that are left')}</div></div></section>
 
-<section class="p-wrap section" id="monitoring"><h2>It can watch, but don’t rely on it</h2><div class="result">
-<div><p>A part came off the plate once, and the blob almost took my hotend with it. Since then Seal can send photos of a print to a model by <a href="https://typesafe.ai">TypeSafe</a> and tell me when something looks wrong. It’s off until you turn it on.</p>
-<p>I don’t have photos of a part that really came loose, so I pasted loose parts into good ones. It found most of them. But the only real problem so far, a strand that stuck up, it missed.</p>
-<p><a href="${repo}/blob/main/docs/monitoring.md">How I measured it</a></p></div>
+<section class="p-wrap section" id="monitoring"><h2>Monitoring missed the one real problem</h2><div class="result">
+<div><p>I had to stop a print because the parts came off the plate. The blob almost destroyed my hotend. Now Seal can send photos of a print to a model by <a href="https://typesafe.ai">TypeSafe</a>, and I get a notification if something looks wrong.</p>
+<p>To test it, I pasted loose parts into photos of good prints. The only real problem since then was a strand that stuck up from a part. The model missed it. Monitoring is off until you turn it on.</p>
+<p><a href="${repo}/blob/main/docs/monitoring.md">All measurements</a></p></div>
 <table><caption>Is a part loose? Measured on December 30, 2026</caption><thead><tr><th scope="col">What it saw</th><th scope="col">Alarm</th></tr></thead>
 <tbody><tr><th scope="row">Loose part pasted in</th><td>7 of 8</td></tr><tr><th scope="row">Good prints</th><td>0 of 39</td></tr></tbody></table></div></section>
 
 <section class="p-wrap section" id="printers"><h2>Printers</h2>
-<p class="intro">I only have an Ender-3 V3 KE. The others ran against a simulated printer so far. If you have one of them, stay next to the first print and <a href="${repo}/blob/main/docs/printing.md#try-a-connection-on-a-real-printer">tell me how it went</a>.</p>
+<p class="intro">I only have an Ender-3 V3 KE. I tested the other connections with a simulated printer. If you have one of these, stay next to it for the first print and <a href="${repo}/blob/main/docs/printing.md#try-a-connection-on-a-real-printer">tell me what happened</a>.</p>
 <ul class="printers">${printers.map(([name, models, tested]) => `<li><strong>${name}</strong><span>${models}</span><b${tested ? ' class="yes"' : ''}>${tested ? 'Printed with it' : 'Only simulated'}</b></li>`).join('')}</ul></section>
 
 <section class="p-wrap section" id="install"><h2>Install</h2>
-<p class="intro">Seal runs on your own computer, with Docker or directly on Linux.</p>
+<p class="intro">You need Docker, or a Linux computer with Bun.</p>
 ${choice('How to install', installs)}
-<p class="after">Then open <code>localhost:8765</code> and choose a password. At first only this computer can reach it. <a href="${repo}#run-it">How to open it for your home network</a></p>
+<p class="after">Then open <code>localhost:8765</code> and choose a password. Other devices can’t reach Seal yet. <a href="${repo}#run-it">Open it for your home network</a></p>
 <h3 class="next">Connect your agent</h3>
-<p class="intro">It opens a page in your browser that asks you.</p>
+<p class="intro">Your browser opens and asks you if the agent may use Seal.</p>
 ${choice('Which agent', connects)}
 <p class="after"><a href="${repo}#connect-an-agent">Other agents and keys</a></p></section>
 

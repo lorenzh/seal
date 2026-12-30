@@ -1,45 +1,48 @@
 // The texts of the page. Everything here has to be true for the version on `main`.
-export const headline = 'Your agent slices. You start the print.';
+export const headline = 'Print what your coding agent designs.';
 export const lead =
-  'Seal is a home for OrcaSlicer on your own computer. Claude Code, Codex and other agents use it over MCP, and you open it on your phone.';
+  'Seal runs OrcaSlicer on your own computer. Claude Code or Codex can slice a model there and ask you to print it. You start the print on your phone.';
 
 // A real print from December 28, 2026. The request was German.
 export const run = {
   prompt: 'Can you make the outside fuzzy? […] But only the side facing out.',
   steps: [
-    ['Claude', 'Sliced it again and checked the toolpaths. The cable openings stay smooth.'],
-    ['Seal', 'Asked me on my phone: 11 hours, 359 g of Cotton White.'],
-    ['Me', 'Looked at the plate through the camera and said yes.'],
+    ['Claude', 'Sliced it again and checked that the cable openings stay smooth.'],
+    [
+      'Seal',
+      'Sent a request to my phone, which was on Do Not Disturb. 11 hours, 359 g of filament.',
+    ],
+    ['Me', 'Started the print at 9:50 pm.'],
   ],
-  source: 'The stand for my laptop, asked in German. It turned out well.',
+  source: 'The stand for my laptop, on December 28. I asked in German.',
 };
 
 export const examples = [
   {
-    label: 'Add your spools',
+    label: 'Add spools',
     prompt: 'Here are photos of my spools. Read the labels and add them.',
     result:
-      'Nine photos became seven spools and four filament profiles. For two more it couldn’t make out the color, so it asked me.',
+      'Claude read nine labels and added seven spools. It couldn’t see the color of the other two and asked me.',
   },
   {
     label: 'Calibrate a filament',
     prompt: 'This is a photo of the pressure advance test. Which value is right?',
     result:
-      'The corner was sharpest between 16 and 20 mm. It saved 0.038 instead of 0.048, together with the photo.',
+      'The corner was sharpest between 16 and 20 mm. Claude saved 0.038, before that it was 0.048.',
   },
   {
-    label: 'Tidy up',
+    label: 'Clean up',
     prompt: 'Can you clean up my jobs a bit?',
     result:
-      'It can’t, because only I can delete. So it gave me a list of four jobs that I never printed, with a reason for each.',
+      'Agents aren’t allowed to delete. I got a list of four jobs I’d never printed, with a reason for each.',
   },
 ];
 
 export const rules = [
-  ['Start', 'An agent can only ask. You confirm with a passkey, a code or your password.'],
-  ['Stop', 'You can always pause and stop. An agent has to ask for that too.'],
-  ['Delete', 'Agents never delete a model, a job or a spool.'],
-  ['Tools', 'You choose which tools they get. All are on at first.'],
+  ['Request', 'It’s valid for one print and for 30 minutes.'],
+  ['Pause', 'Agents have to ask for that too, unless you allow the emergency pause for a print.'],
+  ['Delete', 'Agents can’t delete models, jobs or spools.'],
+  ['Tools', 'You can switch off each tool that agents get.'],
 ];
 
 export const printers = [
@@ -55,12 +58,12 @@ export const installs = [
   [
     'With Docker',
     `${clone}\nmkdir -p data\ndocker compose up -d --build`,
-    'Your computer builds the image itself and downloads OrcaSlicer 2.5.5 for it. There’s no finished image.',
+    'This downloads OrcaSlicer 2.5.5 and builds the image on your computer.',
   ],
   [
     'Without Docker',
     `${clone}\nbun run setup ~/Downloads/OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.5.5.AppImage\nbun start`,
-    'For Linux on x86-64. You need Bun, Git and the AppImage of <a href="https://github.com/OrcaSlicer/OrcaSlicer/releases/tag/v2.5.5">OrcaSlicer 2.5.5</a>. The OrcaSlicer you already use stays as it is.',
+    'You need Linux on x86-64, Bun, Git and the AppImage of <a href="https://github.com/OrcaSlicer/OrcaSlicer/releases/tag/v2.5.5">OrcaSlicer 2.5.5</a>. Seal makes its own copy, so the OrcaSlicer you already use stays as it is.',
   ],
 ];
 export const connects = [
@@ -71,22 +74,22 @@ export const connects = [
 export const questions = (repo) => [
   [
     'Can an agent start my printer?',
-    'No. It can ask, and the request is good for that one print and for 30 minutes. There’s one thing it may do alone, and only if you tick it for a print: pause it in an emergency.',
+    'No, it can only ask you. If you allow the emergency pause for a print, it can pause that print without asking. It can’t resume it.',
   ],
   [
-    'Does it belong to OrcaSlicer?',
-    'No. Seal is an independent project and not affiliated with OrcaSlicer. It runs OrcaSlicer to slice, but doesn’t bring it along. OrcaSlicer has its own license, the AGPL-3.0.',
+    'Is this an OrcaSlicer project?',
+    'No, I’m not affiliated with OrcaSlicer. Seal uses it to slice, but you download it yourself or the Docker build does. OrcaSlicer is licensed under the AGPL-3.0, Seal under MIT.',
   ],
   [
-    'What leaves my home?',
-    'Your models, profiles and spools stay on your computer. An agent sees what it reads through Seal. Notifications go through the push service of your browser. If you turn on print monitoring, photos of the print go to TypeSafe.',
+    'Does anything leave my home?',
+    'Your agent sees the models, profiles and photos it opens. Notifications go through the push service of your browser. Photos go to TypeSafe only if you turn on monitoring. Everything else stays on your computer.',
   ],
   [
     'Does it run on a Mac or on Windows?',
-    'I run it on Linux and haven’t tried anything else. Without Docker it only works on Linux.',
+    'I’ve only tried Linux. Without Docker, it won’t run on anything else.',
   ],
   [
-    'Can I open it when I’m not at home?',
-    `Yes, behind a proxy with HTTPS. Then you can also install it as an app and get notifications. <a href="${repo}/blob/main/docs/login.md">How to set it up</a>`,
+    'Can I use it when I’m not at home?',
+    `Yes, with a proxy with HTTPS in front of it. <a href="${repo}/blob/main/docs/login.md">Setting up the proxy</a>`,
   ],
 ];

@@ -159,9 +159,7 @@ export class ChecksPage {
   ] as const;
   /** Everything that was loaded so far, the newest first. */
   protected readonly entries = signal<Check[]>([]);
-  private readonly facts = signal<Pick<Checks, 'questions' | 'sure'> | undefined>(
-    undefined,
-  );
+  private readonly facts = signal<Pick<Checks, 'questions' | 'sure'> | undefined>(undefined);
   /** The check that is asked about again, and what came back. Only until the page is left. */
   protected readonly asking = signal('');
   private readonly again = signal<Record<string, NewAnswers>>({});

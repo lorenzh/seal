@@ -129,7 +129,11 @@ export class Settings {
       }
       if (!Bun.deepEquals(after, before.monitoring)) {
         this.save('monitoring', after);
-        const state = after.on ? (after.pause ? `on, may pause prints${causes(after)}` : 'on') : 'off';
+        const state = after.on
+          ? after.pause
+            ? `on, may pause prints${causes(after)}`
+            : 'on'
+          : 'off';
         const key = after.key === before.monitoring.key ? '' : ', another API key';
         this.audit.add('settings-changed', `Print monitoring ${state}${key}`);
       }

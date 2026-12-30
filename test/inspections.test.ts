@@ -144,6 +144,8 @@ describe('the monitoring', () => {
     print('first-11111111.gcode');
     answers = [{ ...FINE, blob: 0.9 }, FINE, FINE, FINE];
     await inspections.look();
+    // The last answer of the printer counts for a moment.
+    later(1);
     print('second-22222222.gcode');
     answers = [new VisionError('TypeSafe is overloaded')];
     await inspections.look();

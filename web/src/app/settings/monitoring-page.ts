@@ -49,7 +49,11 @@ const CAUSES: { kind: ProblemKind; label: string }[] = [
           whether something went wrong, and tells you.
         </p>
         <p class="text-muted-foreground">
-          Nobody knows yet how often it is right, so do not rely on it. The photos leave your home: TypeSafe
+          Do not rely on it: nobody knows yet how often it is right, and it was only tested on an Ender-3 V3 KE.
+          Keep an eye on the printer. If it can detect failed prints itself, use that.
+        </p>
+        <p class="text-muted-foreground">
+          The photos leave your home: TypeSafe
           gets what the camera sees, without your name and without the name of the print.
         </p>
       </div>

@@ -14,6 +14,10 @@ An agent used the emergency pause on the real printer on 2026-12-30, and it paus
 pause by the monitoring, and the stop after 10 minutes. The monitoring runs with a real key since 2026-12-29. It missed
 both real problems, and was changed after that, see "A real failure".
 
+All of this comes from one setup: an Ender-3 V3 KE with its own camera. On another printer the pause may take longer or not
+work, and another camera may give other answers. Keep an eye on the printer. If it can detect failed prints itself, use that,
+alone or together with Seal.
+
 ## Emergency pause
 
 1. The owner ticks it when they start or confirm a print, or on the Printers page. It is good for exactly that file on

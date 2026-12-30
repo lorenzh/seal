@@ -18,6 +18,7 @@ import { Seal } from '../api/seal';
             Does nothing now: agents do not have the tool emergency_pause. Turn it on in the settings, under MCP.
           } @else {
             Agents may pause this print when they see a problem. Only you can resume it.
+            Only tested on an Ender-3 V3 KE, so keep an eye on the print.
           }
         </span>
       </span>

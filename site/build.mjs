@@ -112,6 +112,7 @@ ${family.join('\n')}
 
 <section class="p-wrap section" id="monitoring"><h2>Get a warning when a print goes wrong</h2><div class="result">
 <div><p>Seal can send photos of a running print to a model by <a href="https://typesafe.ai">TypeSafe</a>. If a part comes loose or something else looks wrong, you get a notification. Monitoring is off until you turn it on.</p>
+<p>I’ve only tested the emergency pause with my own setup, an Ender-3 V3 KE and its camera. Please keep an eye on your print. If your printer can detect failed prints itself, use that.</p>
 <p><a href="${repo}/blob/main/docs/monitoring.md">All measurements</a></p></div>
 <table><caption>Is a part loose? Measured on December 30, 2026</caption><thead><tr><th scope="col">What it saw</th><th scope="col">Alarm</th></tr></thead>
 <tbody><tr><th scope="row">Loose part pasted in</th><td>6 of 8</td></tr><tr><th scope="row">Good prints</th><td>1 of 262</td></tr></tbody></table></div></section>

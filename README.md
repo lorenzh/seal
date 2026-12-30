@@ -180,7 +180,8 @@ A part that comes off the plate can end as a lump around the nozzle. Two things 
   you allow it there, it also pauses the print when a second check confirms a problem that you chose. Nobody knows
   yet how often it is right. "Checks" shows every photo and answer.
 
-Neither one replaces a look at the printer. See [monitoring](docs/monitoring.md).
+**Do not rely on either of them.** The pause was only tested with one setup, an Ender-3 V3 KE with its own camera. Keep an
+eye on your printer while it prints. If it can detect failed prints itself, use that, alone or together with Seal. See [monitoring](docs/monitoring.md).
 
 ## Calibrate a filament
 

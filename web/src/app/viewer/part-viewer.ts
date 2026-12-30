@@ -15,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucidePause, lucideX } from '@ng-icons/lucide';
+import { lucideBox, lucidePause, lucideX } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmSlider } from '@spartan-ng/helm/slider';
 import { HlmToggleGroup, HlmToggleGroupItem } from '@spartan-ng/helm/toggle-group';
@@ -24,6 +24,7 @@ import { millimeters } from '../jobs/job-settings';
 import { plainObject, sameObjects } from '../jobs/plate';
 import { HEX_COLOR } from '../ui/format';
 import { Theme } from '../ui/theme';
+import { Edges } from './edges';
 import { layersUpTo, layerTops, type Toolpath } from './gcode';
 import { PartScene, type Size } from './scene';
 
@@ -37,7 +38,7 @@ type Loaded = { models: Map<string, ArrayBuffer> } | { toolpath: Toolpath };
   selector: 'app-part-viewer',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [HlmButton, HlmSlider, HlmToggleGroup, HlmToggleGroupItem, NgIcon],
-  providers: [provideIcons({ lucidePause, lucideX })],
+  providers: [provideIcons({ lucideBox, lucidePause, lucideX })],
   host: { class: '@container relative block bg-linear-to-b from-haze to-background' },
   template: `
     <canvas
@@ -47,6 +48,7 @@ type Loaded = { models: Map<string, ArrayBuffer> } | { toolpath: Toolpath };
       [attr.aria-label]="view() === 'layers' ? 'Layers of the part' : 'Model of the part'"
     ></canvas>
 
+    <div class="absolute top-3 left-3 flex max-w-[calc(100%-5.25rem)] flex-wrap items-center gap-2">
     @if (jobId()) {
       <div
         hlmToggleGroup
@@ -55,12 +57,24 @@ type Loaded = { models: Map<string, ArrayBuffer> } | { toolpath: Toolpath };
         [value]="view()"
         (valueChange)="view.set($any($event))"
         aria-label="What to show"
-        class="absolute top-3 left-3 gap-0.5 rounded-xl border bg-background p-1"
+        class="gap-0.5 rounded-xl border bg-background p-1"
       >
         <button hlmToggleGroupItem class="rounded-lg! px-3! @max-3xs:px-1.5!" value="model">Model</button>
         <button hlmToggleGroupItem class="rounded-lg! px-3! @max-3xs:px-1.5!" value="layers">Layers</button>
       </div>
     }
+      <button
+        hlmBtn
+        type="button"
+        variant="outline"
+        class="min-h-11 min-w-11 bg-background! aria-pressed:border-blue aria-pressed:text-blue @max-3xs:px-0"
+        [attr.aria-pressed]="edges.on()"
+        (click)="edges.set(!edges.on())"
+      >
+        <ng-icon name="lucideBox" aria-hidden="true" />
+        <span class="@max-3xs:sr-only">Edges</span>
+      </button>
+    </div>
 
     @if (view() === 'layers' && layers() > 1) {
       <div
@@ -179,6 +193,7 @@ export class PartViewer {
     [...new Set(this.shown().map((object) => object.modelId))].join(),
   );
 
+  protected readonly edges = inject(Edges);
   private readonly theme = inject(Theme);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly scene = signal<PartScene | undefined>(undefined);
@@ -246,6 +261,7 @@ export class PartViewer {
       } else scene.showToolpath(loaded.toolpath);
     });
     effect(() => this.scene()?.setPauses(this.pauses()));
+    effect(() => this.scene()?.setEdges(this.edges.on()));
     effect(() => {
       this.loaded();
       this.scene()?.setLayer(this.layer());

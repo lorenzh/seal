@@ -87,6 +87,8 @@ thin lines, one blue accent, and a seal with a spool on its nose that shows how 
   screen. Its worker and fonts are copied to `pdfjs/` by `angular.json`. Text in a PDF cannot be selected.
 - The pictures in the job list come from `/models/<id>/preview.png`. The server draws them in grey from
   the STL and keeps them in memory (`src/core/preview.ts`), the page adds the colour of the filament.
+- "Edges" in the viewer draws a line along every edge, for models and layers alike. `web/src/app/viewer/outlines.ts`
+  finds them in the picture, where the direction or the depth of the surface jumps. The choice stays on the device.
 - The layer preview reads the G-code in a worker (`web/src/app/viewer/gcode.ts`) and draws all lines in
   one call.
 - The profile editor offers settings with a single value. Lists and G-code are shown, but only agents

@@ -28,7 +28,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PlateObject } from '../api/types';
-import type { PlateArea, Toolpath } from './gcode';
+import { KIND, type PlateArea, type Toolpath } from './gcode';
+import { Outlines } from './outlines';
 
 /** Width, depth and height in millimeters. */
 export type Size = [number, number, number];
@@ -53,29 +54,40 @@ const LINE_VERTEX = /* glsl */ `
   attribute vec4 ends;
   attribute vec4 shape;
   uniform float topStart;
+  uniform float swell;
   varying float vLight;
   varying float vTop;
+  varying vec3 vFace;
   ${LIGHT}
   void main() {
     vec2 along = ends.zw - ends.xy;
     vec2 forward = along / max(length(along), 0.0001);
     vec3 side = vec3(-forward.y, forward.x, 0.0);
+    // Narrower at the top, so that the next layer hides the top of this one at a wall.
+    float wide = swell > 1.0 && position.z > 0.0 ? swell - 0.3 : swell;
     vec3 point = vec3(mix(ends.xy, ends.zw, position.x + 0.5), shape.x - shape.z * 0.5);
-    point += side * position.y * shape.y + vec3(0.0, 0.0, position.z * shape.z);
+    point += side * position.y * shape.y * wide + vec3(0.0, 0.0, position.z * shape.z);
     point.xy += forward * position.x * shape.y * 0.5;
     vec3 turned = vec3(forward, 0.0) * normal.x + side * normal.y + vec3(0.0, 0.0, normal.z);
     vLight = light(turned) * (shape.w == 1.0 ? 0.93 : shape.w == 2.0 ? 0.75 : 1.0);
     vTop = float(gl_InstanceID) >= topStart ? 1.0 : 0.0;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(point, 1.0);
+    // The lines inside have no edges of their own, or they would hide the shape behind a net.
+    vFace = shape.w == ${KIND.inside}.0 ? vec3(0.0, 0.0, 1.0) : turned;
+    vec4 seen = modelViewMatrix * vec4(point, 1.0);
+    // Where wide lines overlap, the top of one has to win against the side of the other.
+    if (swell > 1.0 && normal.z < 0.5) seen.z *= 1.0002;
+    gl_Position = projectionMatrix * seen;
   }`;
 
 const MODEL_VERTEX = /* glsl */ `
   varying float vLight;
   varying float vTop;
+  varying vec3 vFace;
   ${LIGHT}
   void main() {
     vLight = light(normal);
     vTop = 0.0;
+    vFace = normal;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }`;
 
@@ -89,6 +101,13 @@ const FRAGMENT = /* glsl */ `
     #include <colorspace_fragment>
   }`;
 
+/** The direction of a face as a color, to find the edges. */
+const FACES = /* glsl */ `
+  varying vec3 vFace;
+  void main() {
+    gl_FragColor = vec4(normalize(vFace) * 0.5 + 0.5, 1.0);
+  }`;
+
 /** The build plate with a part on it. Draws only when something changes, which saves the battery. */
 export class PartScene {
   private readonly renderer: WebGLRenderer;
@@ -99,6 +118,7 @@ export class PartScene {
     part: { value: new Color() },
     highlight: { value: new Color() },
     topStart: { value: 0 },
+    swell: { value: 1 },
   };
   /** Only drawn from above. From below, the grid alone leaves the underside of the part in view. */
   private readonly bedMaterial = new MeshBasicMaterial();
@@ -113,6 +133,10 @@ export class PartScene {
   /** Around the models. Empty when the layers are shown. */
   private readonly models = new Box3();
   private part?: Mesh<BufferGeometry, ShaderMaterial>;
+  /** The same part once more, drawn only to find its edges. */
+  private faces?: Mesh<BufferGeometry, ShaderMaterial>;
+  private readonly outlines: Outlines;
+  private withEdges = true;
   private layerEnds: Uint32Array = new Uint32Array();
   private frame = 0;
   private framed = false;
@@ -120,6 +144,8 @@ export class PartScene {
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer.setClearColor(0x000000, 0);
+    this.outlines = new Outlines(this.renderer);
     this.camera.up.set(0, 0, 1);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.addEventListener('change', () => this.requestDraw());
@@ -143,9 +169,16 @@ export class PartScene {
     if (hsl.l < 0.06) this.uniforms.part.value.setHSL(hsl.h, hsl.s, 0.06);
     this.uniforms.highlight.value.set(highlight);
     this.bedMaterial.color.set(bed);
+    this.outlines.setColors(this.uniforms.part.value, this.bedMaterial.color);
     this.gridMaterial.color.set(grid);
     this.pauseMaterial.color.set(highlight);
     this.pauseEdge.color.set(highlight);
+    this.requestDraw();
+  }
+
+  /** Whether every edge has a line. */
+  setEdges(on: boolean): void {
+    this.withEdges = on;
     this.requestDraw();
   }
 
@@ -243,7 +276,9 @@ export class PartScene {
     this.scene.remove(this.part);
     this.part.geometry.dispose();
     this.part.material.dispose();
+    this.faces?.material.dispose();
     this.part = undefined;
+    this.faces = undefined;
     this.requestDraw();
   }
 
@@ -253,6 +288,7 @@ export class PartScene {
     this.clearPlate();
     for (const material of [this.pauseMaterial, this.pauseEdge]) material.dispose();
     this.controls.dispose();
+    this.outlines.dispose();
     this.renderer.dispose();
   }
 
@@ -266,6 +302,15 @@ export class PartScene {
     this.part = new Mesh(geometry, material);
     this.part.frustumCulled = false;
     this.scene.add(this.part);
+    this.faces = new Mesh(
+      geometry,
+      new ShaderMaterial({
+        // Wider lines close the tiny gaps between them, which are no edges.
+        uniforms: { ...this.uniforms, swell: { value: 1.5 } },
+        ...{ vertexShader, fragmentShader: FACES },
+      }),
+    );
+    this.faces.frustumCulled = false;
   }
 
   private showPlate({ x: [left, right], y: [front, back] }: PlateArea): void {
@@ -322,7 +367,10 @@ export class PartScene {
 
   private requestDraw(): void {
     cancelAnimationFrame(this.frame);
-    this.frame = requestAnimationFrame(() => this.renderer.render(this.scene, this.camera));
+    this.frame = requestAnimationFrame(() => {
+      this.renderer.render(this.scene, this.camera);
+      if (this.faces && this.withEdges) this.outlines.draw(this.faces, this.camera);
+    });
   }
 }
 

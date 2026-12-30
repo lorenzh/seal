@@ -1,0 +1,585 @@
+/* The Seal site: its colours, the header and the parts that base.css does not have. base.css is the
+   look that Collie, Basset, Taube and Seal share. It is a copy of
+   .vitepress/theme/base/base.css in lorenzh/taube-site; change them together. */
+@font-face {
+  font-family: Onest;
+  src: url(fonts/onest.woff2) format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url(fonts/jetbrains-mono.woff2) format('woff2');
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --p-bg-1: #fae6cd;
+  --p-bg-2: #e6f1f5;
+  --p-bar: #fbf1e2;
+  --p-page: #fff;
+  --p-text: #24344a;
+  --p-soft: #56616f;
+  --p-card: #fff;
+  --p-field: #fbf3e8;
+  --p-line: #ead9c2;
+  --p-button: #b63d33;
+  --p-button-text: #fff;
+  --p-accent: #b63d33;
+  --p-family-height: 44px;
+}
+.p-project.collie {
+  --p-bg-1: #e3f0e4;
+  --p-bg-2: #fbf3e4;
+  --p-text: #14342b;
+  --p-soft: #476058;
+}
+.p-project.basset {
+  --p-bg-1: #dcebfd;
+  --p-bg-2: #fdf3e6;
+  --p-text: #152a52;
+  --p-soft: #4a5b7e;
+}
+.p-project.taube {
+  --p-bg-1: #e6e0fb;
+  --p-bg-2: #e2f3f0;
+  --p-text: #2b2352;
+  --p-soft: #5a5380;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --p-bg-1: #33231f;
+    --p-bg-2: #182833;
+    --p-bar: #251c1a;
+    --p-page: #181413;
+    --p-text: #faf2e8;
+    --p-soft: #d2c4b6;
+    --p-card: #40302b;
+    --p-field: #4e3c36;
+    --p-line: #5a473f;
+    --p-button: #ffb2a4;
+    --p-button-text: #3b1511;
+    --p-accent: #ffb2a4;
+  }
+  .p-project.collie {
+    --p-bg-1: #0f2b24;
+    --p-bg-2: #17221c;
+    --p-text: #eef6ef;
+    --p-soft: #b2cabf;
+  }
+  .p-project.basset {
+    --p-bg-1: #101f3d;
+    --p-bg-2: #1c1f30;
+    --p-text: #eff4ff;
+    --p-soft: #b4c3e0;
+  }
+  .p-project.taube {
+    --p-bg-1: #211b40;
+    --p-bg-2: #142a30;
+    --p-text: #f4f1ff;
+    --p-soft: #c3bbe2;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  scroll-padding-top: 90px;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--p-page);
+  color: var(--p-text);
+  font:
+    400 1.0625rem / 1.6 Onest,
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
+}
+[hidden] {
+  display: none !important;
+}
+img {
+  max-width: 100%;
+}
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+code,
+pre {
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+}
+:focus-visible {
+  outline: 3px solid var(--p-accent);
+  outline-offset: 2px;
+}
+.skip {
+  position: absolute;
+  left: 12px;
+  top: -100px;
+  z-index: 3;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--p-button);
+  color: var(--p-button-text);
+}
+.skip:focus {
+  top: 8px;
+}
+
+/* Header */
+.head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--p-bg-1);
+}
+.head .p-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 64px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  min-height: 44px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.brand img {
+  width: 36px;
+  height: 36px;
+}
+.head nav {
+  display: flex;
+}
+.head nav a,
+.icon-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.head nav a:hover,
+.head nav [aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+.icon-link {
+  padding: 0 12px;
+}
+#menu {
+  display: none;
+}
+@media (max-width: 760px) {
+  .ready #menu {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-right: -10px;
+    border: 0;
+    background: none;
+  }
+  .head .p-wrap {
+    flex-wrap: wrap;
+  }
+  .head nav {
+    order: 1;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    padding-bottom: 12px;
+    margin-inline: -14px;
+  }
+  .ready .head nav:not(.open) {
+    display: none;
+  }
+  .ready .head nav {
+    flex-direction: column;
+  }
+}
+
+/* Seal holds on to the edge of the card with both flippers. */
+.p-hero {
+  --p-animal-left: 26%;
+  --p-animal-overlap: -34px;
+}
+.p-hero .p-animal {
+  width: min(230px, 52%);
+}
+.p-hero .p-card {
+  padding-top: 52px;
+}
+
+/* Sections */
+.section {
+  padding-block: 88px 0;
+}
+.section h2 {
+  margin: 0 0 12px;
+  font-size: 1.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.section > .intro {
+  max-width: 41.25rem;
+  margin: 0 0 28px;
+  color: var(--p-soft);
+}
+.story p {
+  max-width: 45rem;
+  margin: 0 0 18px;
+  font-size: 1.25rem;
+}
+.examples {
+  display: grid;
+  gap: 20px;
+}
+@media (min-width: 960px) {
+  .examples {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.example {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  border-radius: 28px;
+  background: var(--p-field);
+}
+.example h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.example blockquote {
+  margin: 0;
+}
+.example .came-back {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--p-line);
+}
+.came-back strong {
+  color: var(--p-accent);
+  font-weight: 600;
+}
+.came-back p {
+  margin: 4px 0 0;
+}
+.came-back .where {
+  margin-top: 12px;
+  color: var(--p-soft);
+  font-size: 0.9375rem;
+}
+.copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--p-page);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.copy:hover {
+  box-shadow: 0 0 0 2px var(--p-button);
+}
+.after {
+  margin: 24px 0 0;
+}
+.after a,
+.intro a,
+.command p a,
+.result a,
+.answer a {
+  color: var(--p-accent);
+}
+
+.result {
+  display: grid;
+  gap: 24px 64px;
+}
+.result p {
+  margin: 0 0 14px;
+}
+@media (min-width: 960px) {
+  .result {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+caption {
+  padding-bottom: 8px;
+  color: var(--p-soft);
+  text-align: left;
+}
+th,
+td {
+  padding: 14px 8px 14px 0;
+  border-bottom: 1px solid var(--p-line);
+  text-align: left;
+  font-weight: 500;
+}
+thead th {
+  color: var(--p-soft);
+}
+td {
+  font-variant-numeric: tabular-nums;
+}
+td:last-child {
+  color: var(--p-accent);
+  font-weight: 600;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pills button {
+  min-height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--p-field);
+  font-weight: 500;
+}
+.pills button[aria-pressed='true'] {
+  background: var(--p-button);
+  color: var(--p-button-text);
+}
+/* Install */
+.command + .command {
+  margin-top: 20px;
+}
+.ready .command + .command {
+  margin-top: 0;
+}
+.ready .command > strong {
+  display: none;
+}
+.code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 0 10px;
+  padding: 18px 22px;
+  border-radius: 20px;
+  background: var(--p-field);
+}
+.code pre {
+  flex: 1 1 300px;
+  min-width: 0;
+  margin: 0;
+  overflow-x: auto;
+  font-size: 0.9375rem;
+  line-height: 1.8;
+}
+.command p {
+  margin: 0;
+  color: var(--p-soft);
+}
+
+/* Questions */
+.questions {
+  max-width: 45rem;
+}
+details {
+  max-width: 45rem;
+  border-bottom: 1px solid var(--p-line);
+}
+summary {
+  padding: 16px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+details .answer {
+  margin: 0 0 20px;
+}
+
+#status {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 3;
+  transform: translateX(-50%);
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: var(--p-button);
+  color: var(--p-button-text);
+}
+#status:empty {
+  visibility: hidden;
+}
+
+/* A text next to pictures of the phone. */
+.split {
+  display: grid;
+  gap: 40px 64px;
+}
+.split h2 + p,
+.split p {
+  max-width: 41.25rem;
+  margin: 0 0 18px;
+}
+.split .intro {
+  color: var(--p-soft);
+}
+.phones {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+}
+.phones picture {
+  flex: 0 1 300px;
+  min-width: 0;
+}
+.phone {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 28px;
+  box-shadow: 0 0 0 1px var(--p-line);
+}
+@media (max-width: 560px) {
+  .phones {
+    gap: 12px;
+  }
+  .phone {
+    border-radius: 18px;
+  }
+}
+@media (min-width: 960px) {
+  .split {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+  .is-turned .phones {
+    order: -1;
+  }
+}
+.rules {
+  margin: 28px 0 0;
+}
+.rules div {
+  display: grid;
+  gap: 0 24px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--p-line);
+}
+.rules dt {
+  color: var(--p-accent);
+  font-weight: 600;
+}
+.rules dd {
+  margin: 0;
+}
+@media (min-width: 560px) {
+  .rules div {
+    grid-template-columns: 5rem 1fr;
+  }
+}
+
+/* Printers */
+.printers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.printers li {
+  display: grid;
+  gap: 0 32px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--p-line);
+}
+.printers strong,
+.printers b {
+  font-weight: 600;
+}
+.printers b {
+  color: var(--p-soft);
+  font-weight: 500;
+}
+.printers .yes {
+  color: var(--p-accent);
+  font-weight: 600;
+}
+.printers span {
+  color: var(--p-soft);
+}
+@media (min-width: 760px) {
+  .printers li {
+    grid-template-columns: 15rem 1fr 9rem;
+  }
+}
+
+.next {
+  margin: 48px 0 8px;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.next + .intro {
+  margin: 0 0 20px;
+  color: var(--p-soft);
+}
+
+/* Four projects need more room than three. */
+@media (max-width: 520px) {
+  .p-family img {
+    display: none;
+  }
+}
+@media (min-width: 1080px) {
+  .p-more-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .p-more-grid .p-project {
+    grid-template-columns: 92px 1fr;
+    gap: 18px;
+  }
+}

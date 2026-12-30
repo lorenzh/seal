@@ -18,7 +18,8 @@ import { SettingsPane } from './settings-pane';
       <div class="grid grid-cols-[minmax(0,1fr)] gap-1">
         <p class="text-muted-foreground">
           @if (signIn) {
-            Give your agent this address. It opens a page here that asks you first.
+            Give your agent this address. It opens a page here that asks you first. An agent that cannot do that
+            needs a key.
           } @else {
             Give your agent this address and a key.
           }
@@ -61,12 +62,36 @@ import { SettingsPane } from './settings-pane';
       }
       @if (key(); as key) {
         <div class="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl bg-muted p-4">
-          <p>Copy this key now, it is not shown again.</p>
-          <p class="font-mono text-sm wrap-anywhere select-all">{{ key }}</p>
-          <div class="flex flex-wrap gap-2">
-            <button hlmBtn variant="outline" (click)="copy(key)">Copy</button>
-            <button hlmBtn (click)="this.key.set('')">I have saved it</button>
-          </div>
+          <p>Copy the key now, it is not shown again. Your agent sends it as an HTTP header.</p>
+          <dl class="divide-y border-y">
+            @for (field of fields(key); track field.name) {
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                <div class="min-w-0 flex-1 basis-40">
+                  <dt class="text-sm text-muted-foreground">{{ field.name }}</dt>
+                  <dd class="font-mono text-sm wrap-anywhere select-all">{{ field.value }}</dd>
+                </div>
+                <button
+                  hlmBtn
+                  variant="outline"
+                  [attr.aria-label]="'Copy ' + field.name"
+                  (click)="copy(field.name, field.value)"
+                >
+                  Copy
+                </button>
+              </div>
+            }
+          </dl>
+          <p class="text-sm text-muted-foreground">
+            The transport is HTTP, also called Streamable HTTP. When your agent has a field for a bearer token
+            or API key instead of headers, enter only the key.
+          </p>
+          <button
+            hlmBtn
+            class="h-auto min-h-11 max-w-full justify-self-start whitespace-normal lg:min-h-9"
+            (click)="this.key.set('')"
+          >
+            I have saved it
+          </button>
         </div>
       } @else if (adding()) {
         <app-question-form [question]="addition" (closed)="close($event)" />
@@ -120,12 +145,22 @@ export class AgentsPage {
     return `${hasKey ? 'With a key' : 'Signed in'}, added ${day(addedAt)}, ${used}`;
   }
 
-  protected copy(key: string): void {
+  /** What the agent needs, named like the fields in most of them. */
+  protected fields(key: string): { name: string; value: string }[] {
+    return [
+      { name: 'Address', value: this.address },
+      { name: 'Header name', value: 'Authorization' },
+      { name: 'Header value', value: `Bearer ${key}` },
+      { name: 'Only the key', value: key },
+    ];
+  }
+
+  protected copy(name: string, value: string): void {
     // Browsers have no clipboard on addresses without HTTPS.
-    const copied = navigator.clipboard?.writeText(key) ?? Promise.reject();
+    const copied = navigator.clipboard?.writeText(value) ?? Promise.reject();
     copied.then(
-      () => toast.success('Key copied'),
-      () => toast.error('Select the key and copy it by hand'),
+      () => toast.success(`${name} copied`),
+      () => toast.error('Select it and copy it by hand'),
     );
   }
 

@@ -56,7 +56,7 @@ claude mcp add --scope user --transport http slicer https://slicer.example.org/m
 codex mcp add slicer --url https://slicer.example.org/mcp
 ```
 
-At home without HTTPS, and for scripts, the agent needs a key. Create it under "Agents" in the settings or here:
+At home without HTTPS, for scripts, and when an agent cannot sign in that way, it needs a key. Create it under "Agents" in the settings or here:
 
 ```bash
 docker compose exec slicer-server bun src/access-cli.ts key add claude
@@ -69,6 +69,9 @@ claude mcp add --scope user --transport http slicer http://192.0.2.10:8765/mcp \
   --header "Authorization: Bearer $SLICER_KEY"
 codex mcp add slicer --url http://192.0.2.10:8765/mcp --bearer-token-env-var SLICER_KEY
 ```
+
+Other agents have a form for this: the header is `Authorization` and its value `Bearer`, a space and the key. The
+settings show both to copy when you add a key.
 
 Agents can ask for prints, but only you can start them. The settings remove agents and show what each one
 did.

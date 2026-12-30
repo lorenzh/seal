@@ -137,8 +137,8 @@ const ROUTES: Route[] = [
   ),
   route('POST', '/inspections/:id/again', ({ core, id }) => core.inspections.askAgain(id)),
   route('PATCH', '/inspections/:id', async ({ core, id, request }) => {
-    const { right } = await body(request, z.strictObject({ right: z.boolean().nullable() }));
-    return core.inspections.rate(id, right);
+    const rating = z.strictObject({ trouble: z.enum(['yes', 'no', 'unclear']).nullable() });
+    return core.inspections.rate(id, (await body(request, rating)).trouble);
   }),
   route(
     'GET',

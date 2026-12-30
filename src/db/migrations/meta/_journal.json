@@ -64,6 +64,20 @@
       "when": 1798584341472,
       "tag": "0008_guard_and_monitoring",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798589478464,
+      "tag": "0009_check_ratings",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798589478768,
+      "tag": "0010_drop_old_ratings",
+      "breakpoints": true
     }
   ]
 }

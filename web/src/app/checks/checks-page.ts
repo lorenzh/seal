@@ -14,7 +14,7 @@ import type { Check, Checks, NewAnswers } from '../api/types';
 import { BackLink } from '../ui/back-link';
 import { clock, day, modelTitle } from '../ui/format';
 import { RawData } from '../ui/raw-data';
-import { ANSWERS, verdictOf } from './verdict';
+import { ANSWERS, scoreText, verdictOf } from './verdict';
 
 const REFRESH_MS = 15_000;
 
@@ -55,10 +55,15 @@ const REFRESH_MS = 15_000;
         <p class="max-w-prose text-muted-foreground">
           What TypeSafe answered about your prints. {{ sure() }} % or more counts as a yes. slicer only tells
           you about it, the print goes on. Every photo is also sent as two enlarged halves.
-          @if (rated(); as rated) {
-            <span class="text-foreground">{{ rated }}</span>
-          }
         </p>
+        <p class="mt-3 max-w-prose text-muted-foreground">
+          Help to find out how good it is: look at the photos and say whether there is a problem. Say Yes when you
+          would go to the printer now, because a part is loose, plastic sticks up or a lump hangs at the nozzle.
+          Flat marks on the plate are fine.
+        </p>
+        @for (line of score(); track line) {
+          <p class="mt-3">{{ line }}</p>
+        }
         <ul class="mt-2 divide-y">
           @for (check of checks(); track check.id) {
             <li class="grid grid-cols-[minmax(0,1fr)] gap-3 py-5">
@@ -84,14 +89,14 @@ const REFRESH_MS = 15_000;
               }
               @if (check.answers.length) {
                 <ng-container [ngTemplateOutlet]="bars" [ngTemplateOutletContext]="{ $implicit: check.answers }" />
-                <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Was this right?">
-                  <span class="mr-1 text-muted-foreground">Was this right?</span>
+                <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Is there a problem on the photos?">
+                  <span class="mr-1 text-muted-foreground">Is there a problem?</span>
                   @for (option of options; track option.name) {
                     <button
                       hlmBtn
-                      [variant]="check.right === option.right ? 'secondary' : 'ghost'"
-                      [attr.aria-pressed]="check.right === option.right"
-                      (click)="rate(check.id, check.right === option.right ? null : option.right)"
+                      [variant]="check.trouble === option.trouble ? 'secondary' : 'ghost'"
+                      [attr.aria-pressed]="check.trouble === option.trouble"
+                      (click)="rate(check.id, check.trouble === option.trouble ? null : option.trouble)"
                     >
                       {{ option.name }}
                     </button>
@@ -146,12 +151,15 @@ const REFRESH_MS = 15_000;
 export class ChecksPage {
   protected readonly slicer = inject(Slicer);
   protected readonly options = [
-    { name: 'Yes', right: true },
-    { name: 'No', right: false },
-  ];
+    { name: 'Yes', trouble: 'yes' },
+    { name: 'No', trouble: 'no' },
+    { name: 'Cannot tell', trouble: 'unclear' },
+  ] as const;
   /** Everything that was loaded so far, the newest first. */
   protected readonly entries = signal<Check[]>([]);
-  private readonly facts = signal<Pick<Checks, 'questions' | 'sure'> | undefined>(undefined);
+  private readonly facts = signal<Pick<Checks, 'questions' | 'sure' | 'score'> | undefined>(
+    undefined,
+  );
   /** The check that is asked about again, and what came back. Only until the page is left. */
   protected readonly asking = signal('');
   private readonly again = signal<Record<string, NewAnswers>>({});
@@ -160,11 +168,7 @@ export class ChecksPage {
   protected readonly loaded = computed(() => !!this.facts());
   protected readonly sure = computed(() => Math.round((this.facts()?.sure ?? 0.7) * 100));
   protected readonly checks = computed(() => this.entries().map((check) => this.describe(check)));
-  protected readonly rated = computed(() => {
-    const rated = this.entries().filter(({ right }) => right !== null);
-    const right = rated.filter((check) => check.right).length;
-    return rated.length ? `Right so far: ${right} of ${rated.length} that you rated.` : '';
-  });
+  protected readonly score = computed(() => scoreText(this.facts()?.score));
 
   constructor() {
     this.load();
@@ -185,10 +189,12 @@ export class ChecksPage {
     }
   }
 
-  protected async rate(id: string, right: boolean | null): Promise<void> {
+  protected async rate(id: string, trouble: Check['trouble']): Promise<void> {
     try {
-      const { raw, ...rated } = await this.slicer.rateCheck(id, right);
+      const { raw, ...rated } = await this.slicer.rateCheck(id, trouble);
       this.merge([{ ...rated, raw: this.slicer.developer() ? raw : null }]);
+      // The score counts all checks, also those that are not on the page.
+      await this.load();
     } catch (error) {
       showError(error);
     }
@@ -216,7 +222,7 @@ export class ChecksPage {
   private describe(check: Check) {
     const { sure = 1 } = this.facts() ?? {};
     const again = this.again()[check.id];
-    const { id, at, printer, file, layer, answers, right, raw, reported } = check;
+    const { id, at, printer, file, layer, answers, trouble, raw, reported } = check;
     const about = [
       modelTitle(file) || 'No print',
       printer,
@@ -224,7 +230,7 @@ export class ChecksPage {
       reported ? 'you got a notification' : '',
     ];
     return {
-      ...{ id, right, raw, ...verdictOf(check, sure) },
+      ...{ id, trouble, raw, ...verdictOf(check, sure) },
       when: `${day(at)}, ${clock(new Date(at))}`,
       about: about.filter(Boolean).join(', '),
       photos: Array.from({ length: check.photos }, (_, i) => `/api/inspections/${id}/photos/${i}`),

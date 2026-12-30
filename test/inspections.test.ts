@@ -158,7 +158,25 @@ describe('the monitoring', () => {
     ] as const) {
       await expect(asOwner(() => inspections.photoFile(entry, name))).rejects.toThrow('gone');
     }
-    expect(asOwner(() => inspections.rate(id, false)).right).toBe(false);
+  });
+
+  test('counts missed problems and false alarms apart, from what the owner sees', async () => {
+    const bad = { ...FINE, blob: 0.9 };
+    const rate = async (answer: typeof FINE | Error, trouble: 'yes' | 'no' | 'unclear') => {
+      answers = [answer];
+      const { id } = await asOwner(() => inspections.lookNow('Ender'));
+      expect(asOwner(() => inspections.rate(id, trouble)).trouble).toBe(trouble);
+    };
+    await rate(bad, 'yes');
+    await rate(FINE, 'yes');
+    await rate(bad, 'no');
+    await rate(FINE, 'no');
+    await rate(FINE, 'no');
+    await rate(FINE, 'unclear');
+    // Without an answer there is nothing to count.
+    await rate(new VisionError('overloaded'), 'yes');
+    const { score } = asOwner(() => inspections.list({ limit: 1 }));
+    expect(score).toEqual({ problems: 2, noticed: 1, fine: 3, falseAlarms: 1 });
   });
 
   test('asks again about the same photos without changing the check', async () => {

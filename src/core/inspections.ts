@@ -78,9 +78,10 @@ export class Inspections {
       .orderBy(desc(inspections.id))
       .all()
       .filter((entry) => printer === undefined || entry.printer === printer);
+    const score = scoreOf(entries);
     const developer = currentActor() === 'owner' && this.settings.get().developer;
     return {
-      ...{ questions: QUESTIONS, sure: SURE, more: entries.length > limit },
+      ...{ questions: QUESTIONS, sure: SURE, more: entries.length > limit, score },
       // The whole answer is long, and only a developer reads it.
       entries: entries
         .slice(0, limit)
@@ -94,12 +95,12 @@ export class Inspections {
     return { ...entry, raw: null };
   }
 
-  /** The owner says whether slicer was right, to find out how good it is. */
-  rate(id: string, right: boolean | null): Inspection {
+  /** The owner says whether the photos show a problem, to find out how good the answers are. */
+  rate(id: string, trouble: Inspection['trouble']): Inspection {
     requireOwner();
     const [entry] = this.db
       .update(inspections)
-      .set({ right })
+      .set({ trouble })
       .where(eq(inspections.id, id))
       .returning()
       .all();
@@ -245,7 +246,7 @@ export class Inspections {
     const entry: Inspection = {
       ...{ id, at: new Date().toISOString(), printer, file: status.file, layer: status.layer },
       ...{ photos: 0, model: null, answers: null, tokens: null, milliseconds: null, raw: null },
-      ...{ problem: null, reported: false, right: null },
+      ...{ problem: null, reported: false, trouble: null },
     };
     try {
       const photos: Uint8Array[] = [];
@@ -303,6 +304,21 @@ function aboutLayer(layer: number, total?: number): string {
 /** The problems that it is sure to see. */
 function seen({ answers }: Inspection): [Question, string][] {
   return PROBLEMS.filter(([name]) => (answers?.[name] ?? 0) >= SURE);
+}
+
+/**
+ * How often the owner agreed. Problems and good prints are counted apart: almost all photos are fine, so
+ * a single number would look good even when every problem was missed.
+ */
+function scoreOf(entries: Inspection[]) {
+  const rated = (trouble: Inspection['trouble']) =>
+    entries.filter((entry) => entry.answers && entry.trouble === trouble);
+  const [problems, fine] = [rated('yes'), rated('no')];
+  const noticed = (some: Inspection[]) => some.filter((entry) => seen(entry).length).length;
+  return {
+    ...{ problems: problems.length, noticed: noticed(problems) },
+    ...{ fine: fine.length, falseAlarms: noticed(fine) },
+  };
 }
 
 /** How long to wait between two looks. */

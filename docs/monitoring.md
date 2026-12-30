@@ -40,8 +40,8 @@ strands, does a single strand stick up, is there a lump at the nozzle, and can t
 - **From 0.7 on** an answer counts as a yes. slicer then looks a second time after 15 seconds, and sends one
   notification for each kind of problem and print when both agree. After three failed checks in a row it says that
   nobody looks.
-- **It never touches the printer.** On the page "Checks" the owner says whether an answer was right. Only when enough of
-  those show that it is good, it makes sense to talk about a pause.
+- **It never touches the printer.** On the page "Checks" the owner says whether the photos show a problem, and slicer
+  counts noticed problems and false alarms apart. "Cannot tell" does not count. Only when enough of those show that it is good, it makes sense to talk about a pause.
 - **Close-ups.** Every photo goes out as an overview and as its two halves, enlarged and brightened. On the first real print
   a strand stood up from a part, and with overviews alone the model answered 0.06. The strand was about 60 of 1920
   pixels wide.

@@ -259,8 +259,8 @@ export class Slicer {
     return firstValueFrom(this.http.post<NewAnswers>(`/api/inspections/${id}/again`, {}));
   }
 
-  rateCheck(id: string, right: boolean | null): Promise<Check> {
-    return firstValueFrom(this.http.patch<Check>(`/api/inspections/${id}`, { right }));
+  rateCheck(id: string, trouble: Check['trouble']): Promise<Check> {
+    return firstValueFrom(this.http.patch<Check>(`/api/inspections/${id}`, { trouble }));
   }
 
   refusePrint(id: string): Promise<unknown> {

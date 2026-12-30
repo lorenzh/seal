@@ -1,6 +1,6 @@
 import type { Check } from '../api/types';
 import { rhythmOf } from '../settings/monitoring-page';
-import { verdictOf } from './verdict';
+import { scoreText, verdictOf } from './verdict';
 
 const FINE = { loose: 0.1, tangle: 0.69, strand: 0.2, blob: 0.1, visible: 0.9 };
 const verdict = (check: Partial<Check>) =>
@@ -26,4 +26,10 @@ it('says in words how often slicer looks', () => {
   const times = { firstLayers: 3, firstMinutes: 1, laterMinutes: 5 };
   expect(rhythmOf(times)).toBe('slicer looks every minute up to layer 3, then every 5 minutes.');
   expect(rhythmOf({ ...times, firstLayers: 0 })).toBe('slicer looks every 5 minutes.');
+});
+
+it('shows missed problems even when most checks were fine', () => {
+  const score = { problems: 1, noticed: 0, fine: 8, falseAlarms: 0 };
+  expect(scoreText(score)).toEqual(['Noticed 0 of 1 problem.', '0 false alarms on 8 fine checks.']);
+  expect(scoreText({ ...score, problems: 0, fine: 0 })).toEqual([]);
 });

@@ -277,8 +277,8 @@ export type Check = {
   problem: string | null;
   /** Whether the owner got a notification. */
   reported: boolean;
-  /** What the owner thinks. */
-  right: boolean | null;
+  /** Whether the owner sees a problem on the photos. */
+  trouble: 'yes' | 'no' | 'unclear' | null;
 };
 /** What came back when the owner asked again about the photos of a check. */
 export type NewAnswers = Pick<Check, 'model' | 'answers' | 'tokens' | 'raw'>;
@@ -286,6 +286,8 @@ export type NewAnswers = Pick<Check, 'model' | 'answers' | 'tokens' | 'raw'>;
 export type Checks = {
   questions: Record<keyof CheckAnswers, string>;
   sure: number;
+  /** Over all checks that the owner rated. */
+  score: { problems: number; noticed: number; fine: number; falseAlarms: number };
   entries: Check[];
   more: boolean;
 };

@@ -164,7 +164,7 @@ test('no agent turns it on, reads the settings or starts a check', async () => {
     ['PATCH', '/settings', { developer: true }],
     ['POST', '/inspections', { printer: 'Ender' }],
     ['POST', '/inspections/x/again', {}],
-    ['PATCH', '/inspections/x', { right: true }],
+    ['PATCH', '/inspections/x', { trouble: 'yes' }],
     ['GET', '/diagnostics', undefined],
   ] as const) {
     expect((await server.api(method, path, content)).status).toBe(403);

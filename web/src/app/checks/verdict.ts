@@ -1,4 +1,4 @@
-import type { Check, CheckAnswers } from '../api/types';
+import type { Check, CheckAnswers, Checks } from '../api/types';
 
 export const ANSWERS: [keyof CheckAnswers, string][] = [
   ['loose', 'Part came off'],
@@ -31,4 +31,19 @@ export function verdictOf(
   if ((answers.visible ?? 1) < HIDDEN)
     return { text: 'Cannot see the part well enough', bad: false };
   return { text: 'Nothing found', bad: false };
+}
+
+/** What the ratings say so far. Nothing before there is one. */
+export function scoreText(score: Checks['score'] | undefined): string[] {
+  if (!score) return [];
+  const { problems, noticed, fine, falseAlarms } = score;
+  const all = (count: number, one: string, more: string) => `${count} ${count === 1 ? one : more}`;
+  return [
+    ...(problems ? [`Noticed ${noticed} of ${all(problems, 'problem', 'problems')}.`] : []),
+    ...(fine
+      ? [
+          `${all(falseAlarms, 'false alarm', 'false alarms')} on ${all(fine, 'fine check', 'fine checks')}.`,
+        ]
+      : []),
+  ];
 }

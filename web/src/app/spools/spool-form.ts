@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   input,
   linkedSignal,
@@ -10,7 +11,6 @@ import {
 } from '@angular/core';
 import { FormField, form, min, required } from '@angular/forms/signals';
 import { Router } from '@angular/router';
-import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
@@ -43,7 +43,7 @@ const NEW = { name: '', filamentProfile: '', remainingGrams: 1000, color: '#d9dd
       <app-back-link to="/spools" label="All spools" />
       <h1 class="pane-title">{{ spool()?.name ?? 'New spool' }}</h1>
     </div>
-    <form class="flex min-h-0 flex-1 flex-col" (submit)="save($event)">
+    <form class="flex min-h-0 flex-1 flex-col" (submit)="add($event)" (change)="save()">
       <div class="scroll-area grid content-start gap-4 p-4">
         <div class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5">
           <label hlmLabel for="name">Name on the label</label>
@@ -75,6 +75,10 @@ const NEW = { name: '', filamentProfile: '', remainingGrams: 1000, color: '#d9dd
           <textarea hlmInput id="note" rows="3" class="h-auto! py-2" [formField]="fields.note"></textarea>
         </div>
 
+        @if (spool() && !fields().valid()) {
+          <p role="alert" class="text-destructive">Not saved. A spool needs a name, a weight and a profile.</p>
+        }
+
         @if (prints().length) {
           <section class="border-t pt-4">
             <h2 class="mb-2">Used by</h2>
@@ -87,11 +91,11 @@ const NEW = { name: '', filamentProfile: '', remainingGrams: 1000, color: '#d9dd
           </section>
         }
       </div>
-      <div class="grid border-t p-3 lg:p-4">
-        <button hlmBtn type="submit" [disabled]="!changed() || !fields().valid() || saving()">
-          {{ spool() ? 'Save' : 'Add spool' }}
-        </button>
-      </div>
+      @if (!spool()) {
+        <div class="grid border-t p-3 lg:p-4">
+          <button hlmBtn type="submit" [disabled]="!fields().valid() || adding()">Add spool</button>
+        </div>
+      }
     </form>
     @if (spool(); as spool) {
       <app-remove-button
@@ -109,22 +113,26 @@ export class SpoolForm {
   private readonly seal = inject(Seal);
   private readonly router = inject(Router);
   protected readonly short = shortName;
-  protected readonly saving = signal(false);
+  protected readonly adding = signal(false);
 
   protected readonly spool = computed(() =>
     this.seal.spools().find((spool) => spool.id === this.id()),
   );
   private readonly saved = computed(() => valuesOf(this.spool()), { equal: sameValues });
-  /** Starts again for another spool or when this one changed on the server. */
-  private readonly model = linkedSignal(() => ({ ...this.saved() }));
+  /** Starts again for another spool. When this one changed on the server, it keeps what is being edited. */
+  private readonly model = linkedSignal<{ id?: string; saved: typeof NEW }, typeof NEW>({
+    source: () => ({ id: this.spool()?.id, saved: this.saved() }),
+    computation: ({ id, saved }, previous) =>
+      previous && previous.source.id === id
+        ? { ...saved, ...editsOf(previous.value, previous.source.saved) }
+        : { ...saved },
+  });
   protected readonly fields = form(this.model, (path) => {
     required(path.name);
     required(path.filamentProfile);
     required(path.remainingGrams);
     min(path.remainingGrams, 0);
   });
-  protected readonly changed = computed(() => !sameValues(this.model(), this.saved()));
-
   private readonly profiles = httpResource<ProfileList>(() => {
     const printer = this.seal.printers().map(({ profile }) => profile);
     return { url: '/api/profiles/filament', params: { printer } };
@@ -148,34 +156,47 @@ export class SpoolForm {
       .reverse();
   });
 
+  constructor() {
+    // Someone may go back while a field is still in use.
+    inject(DestroyRef).onDestroy(() => this.save());
+  }
+
   protected readonly remove = async (): Promise<void> => {
     await this.seal.removeSpool(this.id() ?? '');
     await this.router.navigate(['/spools']);
   };
 
-  protected async save(event: Event): Promise<void> {
+  protected async add(event: Event): Promise<void> {
     event.preventDefault();
+    if (this.spool()) return this.save();
     if (!this.fields().valid()) return;
-    this.saving.set(true);
+    this.adding.set(true);
     try {
-      const [id, before, now] = [this.id(), this.saved(), this.model()];
-      if (id) {
-        // Only what was edited: a print may have changed the weight in the meantime.
-        const edited = Object.entries(now).filter(
-          ([key, value]) => value !== before[key as keyof typeof before],
-        );
-        await this.seal.changeSpool(id, Object.fromEntries(edited));
-        toast.success('Saved');
-      } else {
-        const spool = await this.seal.addSpool(now);
-        await this.router.navigate(['/spools', spool.id], { replaceUrl: true });
-      }
+      const spool = await this.seal.addSpool(this.model());
+      await this.router.navigate(['/spools', spool.id], { replaceUrl: true });
     } catch (error) {
       showError(error);
     } finally {
-      this.saving.set(false);
+      this.adding.set(false);
     }
   }
+
+  /** Saves a spool that exists already, as soon as someone leaves a field. */
+  protected async save(): Promise<void> {
+    const id = this.spool()?.id;
+    // Only what was edited: a print may have changed the weight in the meantime.
+    const edits = editsOf(this.model(), this.saved());
+    if (!id || !this.fields().valid() || !Object.keys(edits).length) return;
+    if (await this.seal.save(() => this.seal.changeSpool(id, edits))) return;
+    if (this.spool()?.id === id) this.model.set({ ...this.saved() });
+  }
+}
+
+function editsOf(now: typeof NEW, before: typeof NEW): Partial<typeof NEW> {
+  const edited = Object.entries(now).filter(
+    ([key, value]) => value !== before[key as keyof typeof NEW],
+  );
+  return Object.fromEntries(edited);
 }
 
 function valuesOf(spool: Spool | undefined): typeof NEW {

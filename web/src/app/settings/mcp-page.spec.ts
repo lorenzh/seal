@@ -27,7 +27,11 @@ async function open(component: typeof McpPage | typeof GuardChoice, pause: boole
   await new Promise((done) => setTimeout(done));
   fixture.detectChanges();
   const page = fixture.nativeElement as HTMLElement;
-  const sent = () => http.expectOne({ method: 'PATCH', url: '/api/settings' }).request.body;
+  const sent = async () => {
+    // What is being saved waits for its turn.
+    await new Promise((done) => setTimeout(done));
+    return http.expectOne({ method: 'PATCH', url: '/api/settings' }).request.body;
+  };
   return { page, sent };
 }
 
@@ -37,7 +41,7 @@ it('turns one tool off', async () => {
     l.textContent?.includes('start_print'),
   );
   label?.querySelector<HTMLElement>('[role=checkbox]')?.click();
-  expect(sent()).toEqual({ tools: { start_print: false } });
+  expect(await sent()).toEqual({ tools: { start_print: false } });
 });
 
 it('turns a whole topic on when one of its tools is off', async () => {
@@ -45,7 +49,7 @@ it('turns a whole topic on when one of its tools is off', async () => {
   // A topic with one tool needs no button.
   expect(page.querySelectorAll('section button[hlmbtn]')).toHaveLength(1);
   page.querySelector<HTMLElement>('section button[hlmbtn]')?.click();
-  expect(sent()).toEqual({ tools: { start_print: true, emergency_pause: true } });
+  expect(await sent()).toEqual({ tools: { start_print: true, emergency_pause: true } });
 });
 
 it('says that the emergency pause does nothing without its tool', async () => {

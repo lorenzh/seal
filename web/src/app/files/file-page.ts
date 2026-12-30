@@ -2,10 +2,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   input,
   linkedSignal,
-  signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -13,7 +13,7 @@ import { lucideDownload, lucidePencil } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
-import { Seal, showError } from '../api/seal';
+import { Seal } from '../api/seal';
 import { BackLink } from '../ui/back-link';
 import { day, fileSize, modelTitle, shortName } from '../ui/format';
 import { RemoveButton } from '../ui/remove-button';
@@ -91,7 +91,7 @@ import { fileTitle, isMarkdown } from './tree';
           [class]="file.kind === 'document' ? 'max-xl:border-b' : ''"
           [class.max-xl:hidden]="file.kind === 'document' && !details()"
         >
-          <form class="grid grid-cols-[minmax(0,1fr)] gap-4 p-4" (submit)="save($event)">
+          <div class="grid grid-cols-[minmax(0,1fr)] gap-4 p-4">
             <div class="grid gap-1.5">
               <label hlmLabel for="file-name">Name</label>
               <input
@@ -101,17 +101,16 @@ import { fileTitle, isMarkdown } from './tree';
                 maxlength="120"
                 required
                 [value]="name()"
+                enterkeyhint="done"
                 (input)="name.set($any($event.target).value)"
+                (change)="save()"
               />
             </div>
             <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
               <label hlmLabel for="file-place">Project</label>
-              <app-place-select selectId="file-place" [(value)]="place" />
+              <app-place-select selectId="file-place" [value]="place()" (valueChange)="place.set($event); save()" />
             </div>
-            @if (changed()) {
-              <button hlmBtn type="submit" variant="outline" [disabled]="busy()">Save</button>
-            }
-          </form>
+          </div>
           <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 border-t px-4 py-4 tabular-nums [&_dd]:text-right">
             <dt class="text-muted-foreground">Size</dt>
             <dd>{{ size(file.bytes) }}</dd>
@@ -165,7 +164,6 @@ export class FilePage {
   protected readonly title = fileTitle;
   protected readonly size = fileSize;
   protected readonly date = day;
-  protected readonly busy = signal(false);
   /** Only matters where the document needs the whole screen. */
   protected readonly details = linkedSignal({ source: this.id, computation: () => false });
 
@@ -185,7 +183,7 @@ export class FilePage {
     source: () => `${this.id()} ${this.savedPlace()}`,
     computation: () => this.savedPlace(),
   });
-  protected readonly changed = computed(
+  private readonly changed = computed(
     () => this.name().trim() !== this.savedName() || this.place() !== this.savedPlace(),
   );
   protected readonly jobs = computed(() =>
@@ -207,21 +205,22 @@ export class FilePage {
     return `Delete ${this.savedName()}? This cannot be undone.${jobs}`;
   });
 
-  protected async save(event: Event): Promise<void> {
-    event.preventDefault();
-    if (!this.changed()) return;
-    this.busy.set(true);
-    try {
-      const [name, folderId] = [this.name().trim(), this.place()];
-      await this.seal.changeFile(this.id(), {
-        ...(name !== this.savedName() && { name }),
-        ...(folderId !== this.savedPlace() && { folderId }),
-      });
-    } catch (error) {
-      showError(error);
-    } finally {
-      this.busy.set(false);
-    }
+  constructor() {
+    // Someone may go back while the name is still in use.
+    inject(DestroyRef).onDestroy(() => this.file() && this.save());
+  }
+
+  protected async save(): Promise<void> {
+    const [id, name, folderId] = [this.id(), this.name().trim(), this.place()];
+    if (!name) this.name.set(this.savedName());
+    if (!name || !this.changed()) return;
+    const change = {
+      ...(name !== this.savedName() && { name }),
+      ...(folderId !== this.savedPlace() && { folderId }),
+    };
+    if (await this.seal.save(() => this.seal.changeFile(id, change))) return;
+    this.name.set(this.savedName());
+    this.place.set(this.savedPlace());
   }
 
   protected readonly remove = async (): Promise<void> => {

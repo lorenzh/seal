@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideVideo } from '@ng-icons/lucide';
+import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
@@ -156,8 +157,8 @@ import { goesOn, problemOf, STATES } from './states';
                     <span>Done at {{ printer.end }}</span>
                   </p>
                 }
-                @if (stopping()?.printer === printer.name) {
-                  <app-question-form [question]="stopping()!.question" (closed)="stopping.set(undefined)" />
+                @if (asking()?.printer === printer.name) {
+                  <app-question-form [question]="asking()!.question" (closed)="asking.set(undefined)" />
                 } @else if (printer.goesOn) {
                   <p class="text-muted-foreground">It goes on as soon as the nozzle is hot.</p>
                 } @else {
@@ -167,8 +168,8 @@ import { goesOn, problemOf, STATES } from './states';
                         {{ busy() === printer.name ? 'Resuming' : 'Resume' }}
                       </button>
                     } @else {
-                      <button hlmBtn variant="outline" [disabled]="!!busy()" (click)="control(printer.name, 'pause', status.file)">
-                        {{ busy() === printer.name ? 'Pausing' : 'Pause' }}
+                      <button hlmBtn variant="outline" [disabled]="!!busy()" (click)="askToPause(printer.name, status.file)">
+                        Pause…
                       </button>
                     }
                     <button hlmBtn variant="outline" [disabled]="!!busy()" (click)="askToStop(printer.name, status.file)">
@@ -258,7 +259,7 @@ export class PrinterPage {
 
   /** The printer that a command is on its way to. */
   protected readonly busy = signal('');
-  protected readonly stopping = signal<{ printer: string; question: Question } | undefined>(
+  protected readonly asking = signal<{ printer: string; question: Question } | undefined>(
     undefined,
   );
 
@@ -284,13 +285,19 @@ export class PrinterPage {
   }
 
   protected guard(printer: string, on: boolean, file: string): Promise<void> {
-    return this.command(printer, () => this.seal.guardPrint(printer, on, file));
+    const done = `Emergency pause is ${on ? 'on' : 'off'}`;
+    return this.command(printer, () => this.seal.guardPrint(printer, on, file), done);
   }
 
-  private async command(printer: string, run: () => Promise<unknown>): Promise<void> {
+  private async command(
+    printer: string,
+    run: () => Promise<unknown>,
+    done?: string,
+  ): Promise<void> {
     this.busy.set(printer);
     try {
       await run();
+      if (done) toast.success(done, { id: 'saved' });
     } catch (error) {
       showError(error);
       this.seal.refresh();
@@ -299,8 +306,20 @@ export class PrinterPage {
     }
   }
 
+  /** One tap by accident must not do anything to a print. */
+  protected askToPause(printer: string, file: string): void {
+    this.asking.set({
+      printer,
+      question: {
+        title: `Pause ${modelTitle(file)}? You can resume it here.`,
+        button: 'Pause the print',
+        run: () => this.seal.controlPrint(printer, 'pause', file),
+      },
+    });
+  }
+
   protected askToStop(printer: string, file: string): void {
-    this.stopping.set({
+    this.asking.set({
       printer,
       question: {
         title: `Stop ${modelTitle(file)}? It cannot go on after that. The spool was charged for the whole print, so correct its weight.`,
@@ -311,12 +330,8 @@ export class PrinterPage {
   }
 
   protected async changePlate(printer: string, plate: Plate): Promise<void> {
-    try {
-      await this.seal.changePlate(printer, plate);
-    } catch (error) {
-      showError(error);
-      this.seal.refresh();
-    }
+    const saved = await this.seal.save(() => this.seal.changePlate(printer, plate));
+    if (!saved) this.seal.refresh();
   }
 
   private describe(printer: Printer) {

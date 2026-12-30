@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, linkedSignal } from '@angular/core';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
-import { Seal, showError } from '../api/seal';
+import { Seal } from '../api/seal';
 import type { ToolTopic } from '../api/types';
 import { SettingsPane } from './settings-pane';
 
@@ -34,7 +34,6 @@ import { SettingsPane } from './settings-pane';
                 hlmBtn
                 variant="ghost"
                 [attr.aria-label]="'Turn ' + (anyOff(topic) ? 'on' : 'off') + ' all: ' + topic.topic"
-                [disabled]="busy()"
                 (click)="chooseAll(topic)"
               >
                 {{ anyOff(topic) ? 'All on' : 'All off' }}
@@ -45,7 +44,6 @@ import { SettingsPane } from './settings-pane';
             <label class="flex min-h-11 items-center gap-3 py-1">
               <hlm-checkbox
                 [checked]="tool.on"
-                [disabled]="busy()"
                 (checkedChange)="choose([tool.name], $event)"
               />
               <span class="min-w-0 flex-1">
@@ -61,8 +59,7 @@ import { SettingsPane } from './settings-pane';
 })
 export class McpPage {
   private readonly seal = inject(Seal);
-  protected readonly topics = computed(() => this.seal.settings()?.tools ?? []);
-  protected readonly busy = signal(false);
+  protected readonly topics = linkedSignal(() => this.seal.settings()?.tools ?? []);
 
   protected anyOff({ tools }: ToolTopic): boolean {
     return tools.some((tool) => !tool.on);
@@ -75,8 +72,13 @@ export class McpPage {
 
   protected async choose(names: string[], on: boolean): Promise<void> {
     const tools = Object.fromEntries(names.map((name) => [name, on]));
-    this.busy.set(true);
-    await this.seal.changeSettings({ tools }).catch(showError);
-    this.busy.set(false);
+    this.topics.update((topics) =>
+      topics.map((topic) => ({
+        ...topic,
+        tools: topic.tools.map((tool) => (names.includes(tool.name) ? { ...tool, on } : tool)),
+      })),
+    );
+    if (await this.seal.save(() => this.seal.changeSettings({ tools }))) return;
+    this.topics.set(this.seal.settings()?.tools ?? []);
   }
 }

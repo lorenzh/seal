@@ -62,7 +62,11 @@ links and what is chosen, and red only for errors and deleting. The project page
   come from the G-code, so they are what the printer does, until someone changes the pauses. Then they show the
   plan for the next slicing.
 - Pause, resume and stop send the name of the file on the page, so that a page that is out of date cannot stop
-  another print. "Select" in the job list deletes several jobs, one request each. Deleting something asks once more right at the button (`ui/remove-button.ts`).
+  another print. "Select" in the job list deletes several jobs, one request each. Deleting something asks once more right at the button (`ui/remove-button.ts`). So do
+  pausing and stopping a print.
+- **Choices are saved at once**, with `Seal.save`: a checkbox when it is ticked, a field when someone leaves it or the page. A
+  message says "Saved", and when it fails, the page shows again what is saved. A button "Save" is only left where
+  several details belong together, like a printer and its address, a profile with its reason, or a folder.
 - The dialog that starts a print takes two steps: the first checks and returns a code, the second needs it. Do
   not add a shorter way.
 - Every printer gets its own card. A printer that does not answer is asked again

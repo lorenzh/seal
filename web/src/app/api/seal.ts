@@ -293,6 +293,28 @@ export class Seal {
     return this.change(this.http.post<Calibration>(`/api/calibrations/${id}/result`, { value }));
   }
 
+  private saving: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Saves what someone just chose, without a button, and says so. One after the other, so the last choice wins.
+   * Returns whether it worked. When it did not, show again what is saved.
+   */
+  save(task: () => Promise<unknown>, done = 'Saved'): Promise<boolean> {
+    const saved = this.saving.then(async () => {
+      try {
+        await task();
+        // The same id, so that several choices in a row do not pile up.
+        toast.success(done, { id: 'saved' });
+        return true;
+      } catch (error) {
+        showError(error);
+        return false;
+      }
+    });
+    this.saving = saved;
+    return saved;
+  }
+
   private async change<T>(call: ReturnType<typeof this.http.post<T>>): Promise<T> {
     const result = await firstValueFrom(call);
     this.refresh();

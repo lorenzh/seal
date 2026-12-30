@@ -2,19 +2,18 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   linkedSignal,
   signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { errorText, Seal } from '../api/seal';
 import type { Monitoring, ProblemKind } from '../api/types';
-import { valuesOf } from './question-form';
 import { SettingsPane } from './settings-pane';
 
 type NumberName = 'firstLayers' | 'firstMinutes' | 'laterMinutes' | 'cutPercent';
@@ -58,7 +57,7 @@ const CAUSES: { kind: ProblemKind; label: string }[] = [
         </p>
       </div>
       @if (monitoring(); as monitoring) {
-        <form class="grid grid-cols-[minmax(0,1fr)] gap-5" (submit)="save($event)">
+        <div class="grid grid-cols-[minmax(0,1fr)] gap-5">
           <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
             <label hlmLabel for="key">API key</label>
             <input
@@ -68,6 +67,8 @@ const CAUSES: { kind: ProblemKind; label: string }[] = [
               type="password"
               autocomplete="off"
               maxlength="300"
+              enterkeyhint="done"
+              (change)="saveKey($any($event.target))"
               aria-describedby="key-help"
               [placeholder]="monitoring.hasKey ? 'Saved. Leave empty to keep it.' : ''"
             />
@@ -76,11 +77,11 @@ const CAUSES: { kind: ProblemKind; label: string }[] = [
             </p>
           </div>
           <label class="flex min-h-11 items-center gap-3">
-            <hlm-checkbox [checked]="on()" (checkedChange)="on.set($event)" />
+            <hlm-checkbox [checked]="on()" (checkedChange)="turn($event)" />
             Check every print
           </label>
           <label class="flex min-h-11 items-center gap-3">
-            <hlm-checkbox [checked]="pause()" (checkedChange)="pause.set($event)" />
+            <hlm-checkbox [checked]="pause()" (checkedChange)="allowPause($event)" />
             <span class="min-w-0 flex-1">
               Pause the print when a second check confirms the problem
               <span class="block text-sm text-muted-foreground">
@@ -115,8 +116,10 @@ const CAUSES: { kind: ProblemKind; label: string }[] = [
                   [name]="field.name"
                   [min]="field.min"
                   [max]="field.max"
+                  enterkeyhint="done"
                   [value]="monitoring[field.name]"
-                  (input)="type(field.name, $event)"
+                  (input)="type(field.name, $any($event.target))"
+                  (change)="saveNumber(field.name, $any($event.target))"
                 />
               </div>
             }
@@ -135,7 +138,10 @@ const CAUSES: { kind: ProblemKind; label: string }[] = [
               step="1"
               required
               aria-describedby="cut-help"
+              enterkeyhint="done"
               [value]="monitoring.cutPercent"
+              (input)="type('cutPercent', $any($event.target))"
+              (change)="saveNumber('cutPercent', $any($event.target))"
             />
             <p id="cut-help" class="text-sm text-muted-foreground">
               The camera sees the room behind the printer there. That part is never sent.
@@ -144,15 +150,12 @@ const CAUSES: { kind: ProblemKind; label: string }[] = [
           @if (problem(); as text) {
             <p role="alert" class="text-destructive">{{ text }}</p>
           }
-          <div class="flex flex-wrap gap-2">
-            <button hlmBtn type="submit" [disabled]="busy()">Save</button>
-            @if (monitoring.hasKey) {
-              <button hlmBtn type="button" variant="ghost" class="h-auto min-h-11 max-w-full whitespace-normal lg:min-h-9" [disabled]="busy()" (click)="removeKey()">
-                Remove the key
-              </button>
-            }
-          </div>
-        </form>
+          @if (monitoring.hasKey) {
+            <button hlmBtn type="button" variant="ghost" class="h-auto min-h-11 max-w-full justify-self-start whitespace-normal lg:min-h-9" (click)="removeKey()">
+              Remove the key
+            </button>
+          }
+        </div>
         @if (monitoring.hasKey) {
           <section class="grid grid-cols-[minmax(0,1fr)] gap-3 border-t pt-5" aria-labelledby="try">
             <div>
@@ -187,7 +190,7 @@ export class MonitoringPage {
   protected readonly on = linkedSignal(() => this.saved());
   private readonly savedPause = computed(() => this.monitoring()?.pause ?? false);
   protected readonly pause = linkedSignal(() => this.savedPause());
-  /** As text, so that a refresh with the same choice keeps what is not saved yet. */
+  /** As text, so that a refresh with the same choice keeps what is being saved. */
   private readonly savedCauses = computed(() => this.monitoring()?.pauseFor.join() ?? '');
   protected readonly pauseFor = linkedSignal(() =>
     CAUSES.map(({ kind }) => kind).filter((kind) => this.savedCauses().split(',').includes(kind)),
@@ -204,42 +207,59 @@ export class MonitoringPage {
       .filter((printer) => printer.online && printer.status.camera)
       .map(({ name }) => name),
   );
-  protected readonly busy = signal(false);
   protected readonly problem = signal('');
   protected readonly looking = signal('');
   protected readonly failure = signal('');
 
-  protected choose(kind: ProblemKind, on: boolean): void {
+  constructor() {
+    // Someone may go back while a field is still in use.
+    inject(DestroyRef).onDestroy(() => {
+      const typed = this.typed();
+      if (Object.keys(typed).length) this.send(typed);
+    });
+  }
+
+  protected async turn(on: boolean): Promise<void> {
+    this.on.set(on);
+    if (!(await this.send({ on }))) this.on.set(this.saved());
+  }
+
+  protected async allowPause(pause: boolean): Promise<void> {
+    this.pause.set(pause);
+    if (!(await this.send({ pause }))) this.pause.set(this.savedPause());
+  }
+
+  protected async choose(kind: ProblemKind, on: boolean): Promise<void> {
     this.pauseFor.update((kinds) =>
       on ? [...kinds.filter((other) => other !== kind), kind] : kinds.filter((k) => k !== kind),
     );
+    if (await this.send({ pauseFor: this.pauseFor() })) return;
+    this.pauseFor.set(this.monitoring()?.pauseFor ?? []);
   }
 
-  protected type(name: NumberName, event: Event): void {
-    const { valueAsNumber } = event.target as HTMLInputElement;
-    if (Number.isFinite(valueAsNumber)) {
-      this.typed.update((typed) => ({ ...typed, [name]: valueAsNumber }));
-    }
+  protected type(name: NumberName, field: HTMLInputElement): void {
+    this.typed.update(({ [name]: _, ...others }) =>
+      field.validity.valid ? { ...others, [name]: field.valueAsNumber } : others,
+    );
   }
 
-  protected async save(event: Event): Promise<void> {
-    const values = valuesOf(event);
-    const key = values('key').trim();
-    const form = event.target as HTMLFormElement;
-    const done = await this.change({
-      ...{ on: this.on(), pause: this.pause(), ...(key && { key }) },
-      pauseFor: this.pauseFor(),
-      ...{ firstLayers: Number(values('firstLayers')), cutPercent: Number(values('cutPercent')) },
-      firstMinutes: Number(values('firstMinutes')),
-      laterMinutes: Number(values('laterMinutes')),
-    });
-    const field = form.elements.namedItem('key');
-    if (done && field instanceof HTMLInputElement) field.value = '';
+  protected async saveNumber(name: NumberName, field: HTMLInputElement): Promise<void> {
+    const { valid } = field.validity;
+    this.problem.set(valid ? '' : `Not saved. ${field.validationMessage}`);
+    if (!valid || field.valueAsNumber === this.monitoring()?.[name]) return;
+    const saved = await this.send({ [name]: field.valueAsNumber });
+    this.typed.update(({ [name]: _, ...others }) => others);
+    if (!saved) field.value = `${this.monitoring()?.[name] ?? ''}`;
   }
 
-  protected removeKey(): Promise<boolean> {
+  protected async saveKey(field: HTMLInputElement): Promise<void> {
+    const key = field.value.trim();
+    if (key && (await this.send({ key }))) field.value = '';
+  }
+
+  protected async removeKey(): Promise<void> {
     this.on.set(false);
-    return this.change({ key: '' });
+    if (!(await this.send({ key: '' }))) this.on.set(this.saved());
   }
 
   protected async look(printer: string): Promise<void> {
@@ -255,22 +275,10 @@ export class MonitoringPage {
     }
   }
 
-  private async change(
+  private send(
     monitoring: Partial<Omit<Monitoring, 'hasKey'>> & { key?: string },
   ): Promise<boolean> {
-    this.busy.set(true);
-    this.problem.set('');
-    try {
-      await this.seal.changeSettings({ monitoring });
-      this.typed.set({});
-      toast.success('Saved');
-      return true;
-    } catch (error) {
-      this.problem.set(errorText(error));
-      return false;
-    } finally {
-      this.busy.set(false);
-    }
+    return this.seal.save(() => this.seal.changeSettings({ monitoring }));
   }
 }
 

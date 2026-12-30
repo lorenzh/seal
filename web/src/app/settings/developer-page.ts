@@ -1,7 +1,7 @@
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
-import { errorText, Seal, showError } from '../api/seal';
+import { errorText, Seal } from '../api/seal';
 import type { Diagnostics } from '../api/types';
 import { clock, day, fileSize } from '../ui/format';
 import { SettingsPane } from './settings-pane';
@@ -16,7 +16,7 @@ import { SettingsPane } from './settings-pane';
     <app-settings-pane name="Developer">
       @if (seal.settings()) {
         <label class="flex min-h-11 items-center gap-3">
-          <hlm-checkbox [checked]="seal.developer()" [disabled]="busy()" (checkedChange)="turn($event)" />
+          <hlm-checkbox [checked]="on()" (checkedChange)="turn($event)" />
           <span class="min-w-0 flex-1">
             Developer mode
             <span class="block text-sm text-muted-foreground">
@@ -46,7 +46,7 @@ import { SettingsPane } from './settings-pane';
 })
 export class DeveloperPage {
   protected readonly seal = inject(Seal);
-  protected readonly busy = signal(false);
+  protected readonly on = linkedSignal(() => this.seal.developer());
   private readonly diagnostics = httpResource<Diagnostics>(() =>
     this.seal.developer() ? '/api/diagnostics' : undefined,
   );
@@ -75,8 +75,8 @@ export class DeveloperPage {
   });
 
   protected async turn(developer: boolean): Promise<void> {
-    this.busy.set(true);
-    await this.seal.changeSettings({ developer }).catch(showError);
-    this.busy.set(false);
+    this.on.set(developer);
+    const saved = await this.seal.save(() => this.seal.changeSettings({ developer }));
+    if (!saved) this.on.set(this.seal.developer());
   }
 }

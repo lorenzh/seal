@@ -36,7 +36,7 @@ async function open(state: string, guards: Guard[]) {
   const page = fixture.nativeElement as HTMLElement;
   const button = (name: string) =>
     [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === name);
-  return { page, http, button };
+  return { page, http, button, settle };
 }
 
 it('turns the emergency pause on for the print that is shown', async () => {
@@ -62,4 +62,20 @@ it('shows who used the emergency pause and why, and lets the owner keep the prin
   button('Leave it paused')?.click();
   const { request } = http.expectOne('/api/printers/Ender/guard');
   expect(request.body).toEqual({ on: false, file: FILE });
+});
+
+it('pauses and stops only after a second yes', async () => {
+  for (const [first, second, action] of [
+    ['Pause…', 'Pause the print', 'pause'],
+    ['Stop…', 'Stop the print', 'stop'],
+  ] as const) {
+    TestBed.resetTestingModule();
+    const { http, button, settle } = await open('printing', []);
+    button(first)?.click();
+    await settle();
+    http.expectNone('/api/printers/Ender/control');
+    button(second)?.click();
+    const { request } = http.expectOne('/api/printers/Ender/control');
+    expect(request.body).toEqual({ action, file: FILE });
+  }
 });

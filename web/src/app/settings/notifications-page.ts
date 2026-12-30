@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, linkedSignal, signal } from '@angular/core';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { Notifications } from '../api/notifications';
@@ -80,7 +80,6 @@ const KINDS: { name: keyof NoticeChoice; label: string; help: string }[] = [
             <label class="flex min-h-11 items-center gap-3">
               <hlm-checkbox
                 [checked]="choice[kind.name]"
-                [disabled]="busy()"
                 (checkedChange)="choose(kind.name, $event)"
               />
               <span class="min-w-0 flex-1">
@@ -98,14 +97,15 @@ export class NotificationsPage {
   private readonly seal = inject(Seal);
   protected readonly notifications = inject(Notifications);
   protected readonly kinds = KINDS;
-  protected readonly choice = computed(() => this.seal.settings()?.notifications);
+  protected readonly choice = linkedSignal(() => this.seal.settings()?.notifications);
   protected readonly wrapping = 'h-auto min-h-11 max-w-full whitespace-normal lg:min-h-9';
   protected readonly busy = signal(false);
 
   protected async choose(name: keyof NoticeChoice, on: boolean): Promise<void> {
-    this.busy.set(true);
-    await this.seal.changeSettings({ notifications: { [name]: on } }).catch(showError);
-    this.busy.set(false);
+    this.choice.update((choice) => choice && { ...choice, [name]: on });
+    const change = { notifications: { [name]: on } };
+    if (await this.seal.save(() => this.seal.changeSettings(change))) return;
+    this.choice.set(this.seal.settings()?.notifications);
   }
 
   protected async run(on: boolean): Promise<void> {

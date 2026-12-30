@@ -1,17 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { toast } from '@spartan-ng/brain/sonner';
-import { HlmButton } from '@spartan-ng/helm/button';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+} from '@angular/core';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
-import { errorText, Seal } from '../api/seal';
-import { valuesOf } from './question-form';
+import { Seal } from '../api/seal';
 import { SettingsPane } from './settings-pane';
 
 /** How long Seal keeps jobs that nobody uses. */
 @Component({
   selector: 'app-cleanup-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HlmButton, HlmInput, HlmLabel, SettingsPane],
+  imports: [HlmInput, HlmLabel, SettingsPane],
   host: { class: 'contents' },
   template: `
     <app-settings-pane name="Old jobs">
@@ -24,7 +28,7 @@ import { SettingsPane } from './settings-pane';
         last job.
       </p>
       @if (cleanup(); as cleanup) {
-        <form class="grid grid-cols-[minmax(0,1fr)] gap-5" (submit)="save($event)">
+        <div class="grid grid-cols-[minmax(0,1fr)] gap-5">
           <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
             <label hlmLabel for="afterDays">Delete after … days</label>
             <input
@@ -39,15 +43,17 @@ import { SettingsPane } from './settings-pane';
               step="1"
               required
               aria-describedby="days-help"
+              enterkeyhint="done"
               [value]="cleanup.afterDays"
+              (input)="type($any($event.target))"
+              (change)="save($any($event.target))"
             />
             <p id="days-help" class="text-sm text-muted-foreground">0 keeps all jobs.</p>
           </div>
           @if (problem(); as text) {
             <p role="alert" class="text-destructive">{{ text }}</p>
           }
-          <button hlmBtn type="submit" class="justify-self-start" [disabled]="busy()">Save</button>
-        </form>
+        </div>
       }
     </app-settings-pane>
   `,
@@ -55,20 +61,34 @@ import { SettingsPane } from './settings-pane';
 export class CleanupPage {
   private readonly seal = inject(Seal);
   protected readonly cleanup = computed(() => this.seal.settings()?.cleanup);
-  protected readonly busy = signal(false);
   protected readonly problem = signal('');
+  /** What was typed and is not saved yet. */
+  private typed?: number;
 
-  protected async save(event: Event): Promise<void> {
-    const afterDays = Number(valuesOf(event)('afterDays'));
-    this.busy.set(true);
-    this.problem.set('');
-    try {
-      await this.seal.changeSettings({ cleanup: { afterDays } });
-      toast.success('Saved');
-    } catch (error) {
-      this.problem.set(errorText(error));
-    } finally {
-      this.busy.set(false);
-    }
+  constructor() {
+    // Someone may go back while the field is still in use.
+    inject(DestroyRef).onDestroy(() => this.typed !== undefined && this.send(this.typed));
+  }
+
+  protected type(field: HTMLInputElement): void {
+    this.typed = field.validity.valid ? field.valueAsNumber : undefined;
+  }
+
+  protected async save(field: HTMLInputElement): Promise<void> {
+    this.typed = undefined;
+    this.problem.set(field.validity.valid ? '' : `Not saved. ${field.validationMessage}`);
+    if (!field.validity.valid) return;
+    if (!(await this.send(field.valueAsNumber))) field.value = `${this.cleanup()?.afterDays ?? ''}`;
+  }
+
+  /** Deleting cannot be undone, so it says what it will do now. */
+  private send(afterDays: number): Promise<boolean> {
+    if (afterDays === this.cleanup()?.afterDays) return Promise.resolve(true);
+    const days = afterDays === 1 ? '1 day' : `${afterDays} days`;
+    const what = afterDays ? `Unused jobs are deleted after ${days}` : 'All jobs stay';
+    return this.seal.save(
+      () => this.seal.changeSettings({ cleanup: { afterDays } }),
+      `Saved. ${what}`,
+    );
   }
 }

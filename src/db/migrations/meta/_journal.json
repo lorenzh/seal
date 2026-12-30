@@ -85,6 +85,13 @@
       "when": 1798592161336,
       "tag": "0011_monitoring_pause",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798624963532,
+      "tag": "0012_followed_prints",
+      "breakpoints": true
     }
   ]
 }

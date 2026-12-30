@@ -168,7 +168,7 @@ Everything lives in `data/`. Back up this folder.
 | `data/slicer.db` | SQLite database with printers and their passwords, the API key of the monitoring, spools, projects, jobs, calibrations, settings, the login and the activity log. Keep it private |
 | `data/jobs/` | One folder per job, with its G-code |
 | `data/calibrations/` | One folder per calibration, with its photos |
-| `data/inspections/` | Photos that the monitoring sent, for the newest 300 checks |
+| `data/inspections/` | Photos that the monitoring sent. They go with their job |
 | `data/auth-secret` | Protects the login in the database. Keep it private |
 | `data/push-keys.json` | Signs notifications. Without it every device has to turn them on again. Keep it private |
 

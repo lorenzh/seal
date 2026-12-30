@@ -42,7 +42,8 @@ strands, does a single strand stick up, is there a lump at the nozzle, and can t
   printer that never tells its layer, it starts at 1 percent.
 - **From 0.7 on** an answer counts as a yes. slicer then looks again every 15 seconds, up to three times, each time with
   new photos. The print head may hide the place in one of them. Only when one of these looks finds the same problem, it
-  sends a notification. It does that once for each kind of problem and print. After three failed checks in a row it says that
+  sends a notification. It does that once for each kind of problem and print, also when
+  the server started again in between. After three failed checks in a row it says that
   nobody looks.
 - **It pauses the print only when "Pause the print when a second check confirms the problem" is on.** Off at first. The
   pause goes through `src/core/guard.ts`, so the owner has 10 minutes to answer, and then slicer stops the print. It

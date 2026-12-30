@@ -143,6 +143,15 @@ export const guardedPrints = sqliteTable('guarded_prints', {
   reason: text(),
 });
 
+/** Running prints that the monitoring looks at, so that a restart does not forget what the owner knows. */
+export const followedPrints = sqliteTable('followed_prints', {
+  printer: text().primaryKey(),
+  file: text().notNull(),
+  since: text().notNull(),
+  /** The kinds of problems that the owner heard of. */
+  told: text({ mode: 'json' }).$type<string[]>().notNull(),
+});
+
 /** What a model saw in the photos of a print. The photos are on the disk, under the same id. */
 export const inspections = sqliteTable('inspections', {
   /** Starts with the time, so it also sorts by it. */

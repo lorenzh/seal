@@ -2,7 +2,7 @@ import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { and, desc, eq, isNotNull, lt } from 'drizzle-orm';
 import type { Db } from '../db/database.ts';
-import { inspections } from '../db/schema.ts';
+import { followedPrints, inspections } from '../db/schema.ts';
 import { PrinterError, type PrinterStatus } from '../printer/printer.ts';
 import { preparePhoto } from '../vision/photo.ts';
 import { judge as askTypeSafe, QUESTIONS, VisionError } from '../vision/typesafe.ts';
@@ -223,6 +223,7 @@ export class Inspections {
     const { monitoring } = this.settings.get();
     if (!monitoring.on) {
       this.followed.clear();
+      this.db.delete(followedPrints).run();
       return;
     }
     const printers = await this.printers.list();
@@ -230,6 +231,8 @@ export class Inspections {
       printers.map(async (printer) => {
         if (!printer.online) return;
         const { name, status } = printer;
+        // The same job has the same file when it prints again, and that is another print.
+        if (status.ready && status.state !== 'busy') this.forget(name);
         if (status.state !== 'printing') return;
         if (!status.camera || !hasBegun(status) || this.busy.has(name)) return;
         const print = this.follow(name, status.file);
@@ -243,9 +246,34 @@ export class Inspections {
   private follow(printer: string, file: string): Followed {
     const known = this.followed.get(printer);
     if (known?.file === file) return known;
-    const print = { file, since: Date.now(), lookedAt: 0, failures: 0, told: new Set<string>() };
+    // From before the server started again.
+    const row = this.db
+      .select()
+      .from(followedPrints)
+      .where(eq(followedPrints.printer, printer))
+      .get();
+    const stored = row?.file === file ? row : undefined;
+    const print: Followed = {
+      ...{ file, lookedAt: 0, failures: 0, told: new Set(stored?.told) },
+      since: stored ? Date.parse(stored.since) : Date.now(),
+    };
     this.followed.set(printer, print);
+    if (!stored) this.remember(printer, print);
     return print;
+  }
+
+  private remember(printer: string, { file, since, told }: Followed): void {
+    const row = { printer, file, since: new Date(since).toISOString(), told: [...told] };
+    this.db
+      .insert(followedPrints)
+      .values(row)
+      .onConflictDoUpdate({ target: followedPrints.printer, set: row })
+      .run();
+  }
+
+  private forget(printer: string): void {
+    this.followed.delete(printer);
+    this.db.delete(followedPrints).where(eq(followedPrints.printer, printer)).run();
   }
 
   private async check(printer: string, status: PrinterStatus, print: Followed): Promise<void> {
@@ -291,6 +319,7 @@ export class Inspections {
         if (!(error instanceof PrinterError)) throw error;
       }
       for (const [name] of problems) print.told.add(name);
+      this.remember(printer, print);
       return;
     }
     for (const [name, text] of problems) {
@@ -300,15 +329,11 @@ export class Inspections {
   }
 
   /** Once for each kind of problem and print, so that nobody starts to ignore it. */
-  private tell(
-    printer: string,
-    { file, told }: Followed,
-    kind: string,
-    what: string,
-    more: string,
-  ): void {
+  private tell(printer: string, print: Followed, kind: string, what: string, more: string): void {
+    const { file, told } = print;
     if (told.has(kind)) return;
     told.add(kind);
+    this.remember(printer, print);
     this.onNews({
       printer,
       file,

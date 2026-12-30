@@ -51,9 +51,14 @@ describe('the monitoring', () => {
         ...{ model: 'jev-test', answers: FINE, tokens: 900, raw: { usage: 900 } },
       }),
     );
+    server.core.guard.onNews = ({ title }) => news.push(title);
+    inspections = open();
+    change({ on: true, key: KEY });
+  });
+  /** Like the server does when it starts. */
+  function open(): Inspections {
     const { db, printers, settings, guard } = server.core;
-    guard.onNews = ({ title }) => news.push(title);
-    inspections = new Inspections(
+    const opened = new Inspections(
       ...([db, join(dir, 'photos'), printers, settings, guard] as const),
       async (photos, about, key) => {
         asked.push({ photos: photos.length, about, key });
@@ -63,9 +68,9 @@ describe('the monitoring', () => {
       },
       { tickMs: 1, betweenPhotosMs: 0, secondLookMs: 0 },
     );
-    inspections.onNews = ({ title }) => news.push(title);
-    change({ on: true, key: KEY });
-  });
+    opened.onNews = ({ title }) => news.push(title);
+    return opened;
+  }
   afterEach(async () => {
     setSystemTime();
     printer.stop();
@@ -231,6 +236,29 @@ describe('the monitoring', () => {
     await inspections.look();
     expect(paused().map(({ params }) => params)).toEqual([{ pause: 1 }]);
     expect(news.at(-1)).toContain('is paused');
+  });
+
+  test('knows after a restart what the owner heard, but starts over with the next print', async () => {
+    const bad = { ...FINE, tangle: 0.9 };
+    answers = [bad, bad];
+    await inspections.look();
+    expect(news).toHaveLength(1);
+
+    inspections = open();
+    answers = [bad, bad];
+    later(1);
+    await inspections.look();
+    expect(news).toHaveLength(1);
+
+    // The same job once more.
+    printer.status = { ...recorded, state: 2, deviceState: 0 };
+    later(1);
+    await inspections.look();
+    layer(1);
+    answers = [bad, bad];
+    later(1);
+    await inspections.look();
+    expect(news).toHaveLength(2);
   });
 
   test('stops a print that the monitoring paused when nobody answers', async () => {

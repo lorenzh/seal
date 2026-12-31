@@ -86,7 +86,8 @@ links and what is chosen, and red only for errors and deleting. The project page
   arrives it goes dark, so that an old picture never looks live. With several cameras there is a switch, and only one picture
   loads (`printer/camera-view.ts`).
 - Spools can be filtered by one or more colours and sorted. Empty spools (less than 1 g) always come last. The names
-  of the colours come from the hex value, see `web/src/app/spools/sorting.ts`.
+  of the colours come from the hex value, see `web/src/app/spools/sorting.ts`. On a phone the colours are one line
+  that scrolls sideways.
 - The Files page shows one project or folder at a time, `/files?folder=<id>`. A file has its own address, `/files/<id>`,
   and the list next to it shows the folder that the file is in.
 - Documents come from other people. The server sends files only as downloads (`/api/files/<id>/content`), and the app

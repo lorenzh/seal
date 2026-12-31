@@ -18,7 +18,7 @@ import { groupDocs, readDocs } from './docs.mjs';
 process.chdir(fileURLToPath(new URL('.', import.meta.url)));
 const repo = 'https://github.com/lorenzh/seal';
 const site = 'https://seal.losoft.dev/';
-const title = 'Seal: let your AI agent slice, print and calibrate';
+const title = 'Seal: MCP server for 3D printing with your AI agent';
 
 // The page names the version of OrcaSlicer, so it has to follow the Dockerfile.
 const orca = /ORCA_VERSION=(\S+)/.exec(readFileSync('../Dockerfile', 'utf8'))?.[1];
@@ -69,7 +69,7 @@ const page = ({ path = '', root = '', name, about, main }) => `<!doctype html>
 <meta property="og:type" content="website"><meta property="og:url" content="${site}${path}">
 <meta property="og:title" content="${name}"><meta property="og:description" content="${about}">
 <meta property="og:image" content="${site}social-preview.png"><meta property="og:image:type" content="image/png">
-<meta property="og:image:width" content="1280"><meta property="og:image:height" content="640"><meta property="og:image:alt" content="Seal, a harbor seal with a coral bandana, next to the words: ${headline}">
+<meta property="og:image:width" content="1280"><meta property="og:image:height" content="640"><meta property="og:image:alt" content="Seal, a harbor seal with a coral bandana, next to the words: ${headline} MCP server for 3D printing">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="${root}brand/icon.png"><link rel="apple-touch-icon" href="${root}brand/apple-touch-icon.png">
 <link rel="preload" href="${root}fonts/onest.woff2" as="font" type="font/woff2" crossorigin>
@@ -140,7 +140,7 @@ const html = page({
 ${choice('How to install', installs)}
 <p class="after">Then open <code>localhost:8765</code> and choose a password. Other devices can’t reach Seal yet. <a href="docs/install.html#open-it-on-your-phone">Open it for your home network</a></p>
 <h3 class="next">Connect your agent</h3>
-<p class="intro">Your browser opens and asks you if the agent may use Seal.</p>
+<p class="intro">Add Seal to your agent as an MCP server. Your browser opens and asks you if the agent may use it.</p>
 ${choice('Which agent', connects)}
 <p class="after"><a href="docs/connect-an-agent.html">Other agents and keys</a></p></section>
 

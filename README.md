@@ -2,8 +2,8 @@
 
 # Seal
 
-**Let your AI agent slice, print and calibrate.** Seal connects your AI agent to your 3D printer. The agent slices the
-model, asks you before it prints and helps you calibrate your filament from photos. Seal runs on your own computer, and
+**Let your AI agent slice, print and calibrate.** Seal is an MCP server for your 3D printer. Your AI agent slices
+the model, asks you before it prints and helps you calibrate your filament from photos. Seal runs on your own computer, and
 there's a [page about it](https://seal.losoft.dev) with [guides](https://seal.losoft.dev/docs/).
 
 - Your agent uploads an STL, slices it and asks for the print. You confirm it.

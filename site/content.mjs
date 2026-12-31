@@ -1,7 +1,7 @@
 // The texts of the page. Everything here has to be true for the version on `main`.
 export const headline = 'Let your AI agent slice, print and calibrate.';
 export const lead =
-  'Seal connects your AI agent to your 3D printer. The agent slices the model, asks you before it prints and helps you calibrate your filament from photos. Seal runs on your own computer.';
+  'Seal is an MCP server for your 3D printer. Your AI agent slices the model, asks you before it prints and helps you calibrate your filament from photos. Seal runs on your own computer.';
 
 // How a print goes. The time and the filament are from the laptop stand of December 28, 2026.
 export const run = {
@@ -98,6 +98,10 @@ export const connects = [
 ];
 
 export const questions = [
+  [
+    'Which agents work with it?',
+    'Agents that can use an MCP server over HTTP. They sign in through your browser, or you give them a key. <a href="docs/connect-an-agent.html">Connecting an agent</a>',
+  ],
   [
     'Can an agent start my printer?',
     'No, it can only ask you. If you allow the emergency pause for a print, it can pause that print without asking. It can’t resume it.',

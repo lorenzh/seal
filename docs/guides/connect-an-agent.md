@@ -1,6 +1,6 @@
 # Connect your agent
 
-Your agent talks to Seal through MCP. It needs the address of Seal with `/mcp` at the end.
+Seal is an MCP server. Your agent needs its address with `/mcp` at the end.
 
 ## Sign in
 

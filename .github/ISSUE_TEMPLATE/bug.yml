@@ -1,0 +1,45 @@
+name: Something doesn't work
+description: Slicing, printing, the web interface or an agent does something wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Everybody can read this. Please leave out passwords, keys, the addresses of your printers and cameras, and photos that show your home.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what came instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: run
+    attributes:
+      label: How do you run Seal?
+      options:
+        - With Docker
+        - Without Docker, on Linux
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Which version?
+      description: The release, or what `git rev-parse --short HEAD` says in the folder of Seal.
+  - type: input
+    id: printer
+    attributes:
+      label: Which printer?
+      description: Only if it has to do with one. The model and its firmware version.
+  - type: input
+    id: agent
+    attributes:
+      label: Which AI agent?
+      description: Only if one was involved.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The lines around the problem, from `docker compose logs seal` or from your terminal. Look through them for addresses first.
+      render: text

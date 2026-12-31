@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question or idea
+    url: https://github.com/lorenzh/seal/discussions
+    about: Ask how something works, or say what you miss.
+  - name: Security problem
+    url: https://github.com/lorenzh/seal/security/advisories/new
+    about: Only I can read this. Please don't open a public issue for it.

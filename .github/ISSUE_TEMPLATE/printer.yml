@@ -1,0 +1,56 @@
+name: I tried it with my printer
+description: Tell me how it went, also when everything worked.
+title: "Printer: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        I only have an Ender-3 V3 KE, so this helps a lot. Stay next to the printer, with an empty plate and a small part. The [steps](https://seal.losoft.dev/docs/printing.html#try-a-connection-on-a-real-printer) are in the docs.
+
+        Everybody can read this. Please leave out passwords, access codes, serial numbers, addresses and photos that show your home.
+  - type: input
+    id: model
+    attributes:
+      label: Printer
+      placeholder: Prusa MK4
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware version
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection in Seal
+      options:
+        - Creality
+        - Klipper with Moonraker
+        - PrusaLink
+        - Bambu Lab
+        - Elegoo and OpenCentauri
+    validations:
+      required: true
+  - type: checkboxes
+    id: worked
+    attributes:
+      label: What worked?
+      description: Leave out what you didn't try or what went wrong, and say below which of the two it was.
+      options:
+        - label: '"Test connection" finds the printer, and the state and temperatures are right'
+        - label: A print starts, and progress and time look right
+        - label: Pause
+        - label: Resume
+        - label: Stop
+        - label: Seal refuses a second print while one is running
+        - label: Moving the head, after you confirmed it
+        - label: The camera
+  - type: textarea
+    id: notes
+    attributes:
+      label: What happened?
+      description: What went wrong, what you didn't try, and the message that Seal showed.
+    validations:
+      required: true

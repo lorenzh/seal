@@ -226,11 +226,12 @@ renames it to `printers.json.imported`.
 
 ## Help
 
-Something doesn't work, or you tried another printer? [Open an issue](https://github.com/lorenzh/seal/issues). For a
-security problem, please read [SECURITY.md](SECURITY.md) first.
+Something doesn't work, or you tried another printer? [Open an issue](https://github.com/lorenzh/seal/issues/new/choose).
+Questions and ideas go into the [discussions](https://github.com/lorenzh/seal/discussions). For a security problem, please
+read [SECURITY.md](SECURITY.md) first.
 
-If you want to change something, start with [AGENTS.md](AGENTS.md). It is written for coding agents, and people find the
-commands and the rules there too. [The plan](docs/plan.md) explains the design.
+If you want to change something, read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). The second one is
+written for coding agents, and people find the commands and the rules there too. [The plan](docs/plan.md) explains the design.
 
 ## License
 

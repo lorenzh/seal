@@ -213,3 +213,17 @@ for (const file of [
 ])
   cpSync(file, `dist/${file}`, { recursive: true });
 for (const [path, content] of pages) writeFileSync(`dist/${path}`, content);
+
+// Search engines read the addresses from the canonical links of the pages.
+const addresses = [...pages.values()].map(
+  (content) => /rel="canonical" href="([^"]+)"/.exec(content)[1],
+);
+writeFileSync(
+  'dist/sitemap.xml',
+  `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${addresses.map((address) => `<url><loc>${address}</loc></url>`).join('\n')}
+</urlset>
+`,
+);
+writeFileSync('dist/robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${site}sitemap.xml\n`);

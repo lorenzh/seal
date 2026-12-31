@@ -1,7 +1,7 @@
 // The texts of the page. Everything here has to be true for the version on `main`.
 export const headline = 'Let your AI agent slice, print and calibrate.';
 export const lead =
-  'Seal is an MCP server for your 3D printer. Your AI agent slices the model, asks you before it prints and helps you calibrate your filament from photos. Seal runs on your own computer.';
+  'Seal is a 3D printing app that your AI agent can use. The agent connects through MCP, slices your model and prepares the print. The printer only starts when you say so.';
 
 // How a print goes. The time and the filament are from the laptop stand of December 28, 2026.
 export const run = {

@@ -40,7 +40,7 @@ import { SettingsPane } from './settings-pane';
           @if (!camera.used) {
             <p class="text-muted-foreground">
               Nothing uses this camera right now.
-              <a class="text-coral underline underline-offset-3" [routerLink]="['/printer', name(), 'edit']">Tick it at the printer</a>
+              <a class="text-coral underline underline-offset-3" [routerLink]="['/settings/printers', name(), 'edit']">Tick it at the printer</a>
             </p>
           }
         </div>

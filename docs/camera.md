@@ -4,7 +4,7 @@ Seal uses the camera in the printer when there is one that it can read, see the 
 every other printer, or for more angles, use cameras of your own:
 
 1. Settings, Cameras, "Add camera". "Test camera" shows a picture before you save.
-2. Printers page, "Edit printer", Cameras: tick the ones that watch this printer. That is saved at once.
+2. Settings, Printers, choose the printer, Cameras: tick the ones that watch this printer. That is saved at once.
 
 A printer can have up to three cameras, the built-in one included, or none. The live view and the page of a print request
 show one at a time, with a switch, and start with the one that you ticked first. Agents get a picture of each one with its

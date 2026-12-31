@@ -24,10 +24,10 @@ import {
   type PrinterInput,
   type ProfileList,
 } from '../api/types';
-import { type Question, QuestionForm } from '../settings/question-form';
-import { BackLink } from '../ui/back-link';
+import { STATES } from '../printer/states';
 import { CameraPicks } from './camera-picks';
-import { STATES } from './states';
+import { type Question, QuestionForm } from './question-form';
+import { SettingsPane } from './settings-pane';
 
 const NEW: PrinterInput = {
   name: '',
@@ -44,7 +44,6 @@ const NEW: PrinterInput = {
   selector: 'app-printer-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    BackLink,
     CameraPicks,
     FormField,
     HlmButton,
@@ -53,18 +52,15 @@ const NEW: PrinterInput = {
     HlmNativeSelect,
     HlmNativeSelectOption,
     QuestionForm,
+    SettingsPane,
   ],
-  host: { class: 'flex min-h-0 flex-1 flex-col' },
+  host: { class: 'contents' },
   template: `
-    <div class="pane-bar">
-      <app-back-link class="lg:block!" to="/printer" label="All printers" />
-      <h1 class="pane-title">{{ name() ?? 'New printer' }}</h1>
-    </div>
-    <div class="scroll-area">
+    <app-settings-pane [name]="name() ?? 'New printer'" back="/settings/printers" backLabel="All printers">
       @if (missing(); as text) {
-        <p role="alert" class="p-4 text-destructive">{{ text }}</p>
+        <p role="alert" class="text-destructive">{{ text }}</p>
       } @else {
-        <div class="mx-auto grid max-w-md grid-cols-[minmax(0,1fr)] gap-6 px-4 py-5">
+        <div class="grid max-w-md grid-cols-[minmax(0,1fr)] gap-6">
           <form class="grid grid-cols-[minmax(0,1fr)] gap-4" (submit)="save($event)">
             <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
               <label hlmLabel for="printer-name">Name</label>
@@ -239,7 +235,7 @@ const NEW: PrinterInput = {
           }
         </div>
       }
-    </div>
+    </app-settings-pane>
   `,
 })
 export class PrinterForm {
@@ -360,7 +356,7 @@ export class PrinterForm {
     button: 'Remove',
     run: async () => {
       await this.seal.removePrinter(this.name() ?? '');
-      await this.router.navigateByUrl('/printer');
+      await this.router.navigateByUrl('/settings/printers');
     },
   }));
 
@@ -387,7 +383,7 @@ export class PrinterForm {
       if (name === undefined) await this.seal.addPrinter(this.model());
       else await this.seal.changePrinter(name, this.edited());
       toast.success(name === undefined ? 'Printer added' : 'Saved');
-      await this.router.navigateByUrl('/printer');
+      await this.router.navigateByUrl('/settings/printers');
     } catch (error) {
       showError(error);
     } finally {

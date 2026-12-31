@@ -223,7 +223,7 @@ export class CameraForm {
       else await this.seal.addCamera(this.edited() as CameraInput);
       toast.success(id ? 'Saved' : 'Camera added');
       await this.router.navigate(
-        printer ? ['/printer', printer, 'edit'] : ['/settings', 'cameras'],
+        printer ? ['/settings/printers', printer, 'edit'] : ['/settings', 'cameras'],
       );
     } catch (error) {
       showError(error);

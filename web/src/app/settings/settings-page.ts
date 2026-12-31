@@ -15,6 +15,7 @@ import {
 } from '@ng-icons/lucide';
 import { Seal } from '../api/seal';
 import type { ToolTopic } from '../api/types';
+import { printer3d } from '../ui/printer-icon';
 import { Theme } from '../ui/theme';
 
 function toolCount(topics: ToolTopic[] | undefined): string {
@@ -41,6 +42,7 @@ function toolCount(topics: ToolTopic[] | undefined): string {
       lucideUserRound,
       lucideVideo,
       lucideWrench,
+      printer3d,
     }),
   ],
   host: { class: 'flex min-h-0 flex-1' },
@@ -99,6 +101,10 @@ export class SettingsPage {
       {
         ...{ path: 'mcp', icon: 'lucideWrench', name: 'MCP' },
         ...{ about: 'Which tools agents have', state: toolCount(settings?.tools) },
+      },
+      {
+        ...{ path: 'printers', icon: 'printer3d', name: 'Printers', state: '' },
+        about: 'Add, change and remove them',
       },
       {
         ...{ path: 'cameras', icon: 'lucideVideo', name: 'Cameras', state: '' },

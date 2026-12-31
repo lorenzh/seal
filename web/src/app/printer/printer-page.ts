@@ -44,14 +44,14 @@ import { goesOn, problemOf, STATES } from './states';
   // Every printer is a sheet of its own, like the panes of the app.
   template: `
     <h1 class="sr-only">Printers</h1>
-    <ng-template #edit let-name>
+    <ng-template #setup let-name>
       <a
         hlmBtn
         variant="ghost"
         class="-mr-3 min-h-11 flex-none text-coral lg:min-h-9"
-        [attr.aria-label]="'Edit printer ' + name"
-        [routerLink]="['/printer', name, 'edit']"
-        >Edit printer</a
+        [attr.aria-label]="'Settings of ' + name"
+        [routerLink]="['/settings/printers', name, 'edit']"
+        >Settings</a
       >
     </ng-template>
     <div class="grid grid-cols-[repeat(auto-fit,minmax(min(21rem,100%),1fr))] items-start gap-3 lg:gap-2">
@@ -219,7 +219,7 @@ import { goesOn, problemOf, STATES } from './states';
             <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5 border-t px-4 pt-3 pb-4">
               <div class="flex flex-wrap items-center justify-between gap-x-3">
                 <label hlmLabel [for]="'plate-' + $index">Build plate on the printer</label>
-                <ng-container [ngTemplateOutlet]="edit" [ngTemplateOutletContext]="{ $implicit: printer.name }" />
+                <ng-container [ngTemplateOutlet]="setup" [ngTemplateOutletContext]="{ $implicit: printer.name }" />
               </div>
               <hlm-native-select [selectId]="'plate-' + $index" [value]="printer.plate" (valueChange)="changePlate(printer.name, $any($event))">
                 @for (plate of plates; track plate) {
@@ -231,20 +231,20 @@ import { goesOn, problemOf, STATES } from './states';
           } @else {
             <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pb-3">
               <p class="min-w-0 flex-1 basis-40 text-muted-foreground wrap-anywhere">{{ printer.problem }}</p>
-              <ng-container [ngTemplateOutlet]="edit" [ngTemplateOutletContext]="{ $implicit: printer.name }" />
+              <ng-container [ngTemplateOutlet]="setup" [ngTemplateOutletContext]="{ $implicit: printer.name }" />
             </div>
           }
         </section>
       } @empty {
-        <p class="rounded-2xl bg-background p-8 text-center text-muted-foreground">
-          {{ known() ? 'Add your printer to print from here.' : 'Loading' }}
-        </p>
+        <div class="grid justify-items-center gap-4 rounded-2xl bg-background p-8 text-center text-muted-foreground">
+          <p>{{ known() ? 'Add your printer to print from here.' : 'Loading' }}</p>
+          @if (known()) {
+            <a hlmBtn class="h-auto min-h-11 max-w-full whitespace-normal lg:min-h-9" routerLink="/settings/printers/new">
+              Add printer
+            </a>
+          }
+        </div>
       }
-    </div>
-    <div class="flex justify-center py-4">
-      <a hlmBtn variant="outline" class="h-auto min-h-11 max-w-full whitespace-normal lg:min-h-9" routerLink="/printer/new">
-        Add printer
-      </a>
     </div>
   `,
 })

@@ -26,11 +26,6 @@ export const routes: Routes = [
     loadComponent: () => import('./printer/printer-page').then((m) => m.PrinterPage),
   },
   {
-    path: 'printer/new',
-    title: 'New printer · Seal',
-    loadComponent: () => import('./printer/printer-form').then((m) => m.PrinterForm),
-  },
-  {
     path: 'printer/checks',
     title: 'Checks · Seal',
     loadComponent: () => import('./checks/prints-page').then((m) => m.CheckedPrintsPage),
@@ -39,11 +34,6 @@ export const routes: Routes = [
     path: 'printer/checks/print',
     title: 'Checks · Seal',
     loadComponent: () => import('./checks/checks-page').then((m) => m.ChecksPage),
-  },
-  {
-    path: 'printer/:name/edit',
-    title: 'Printer · Seal',
-    loadComponent: () => import('./printer/printer-form').then((m) => m.PrinterForm),
   },
   {
     path: 'spools',
@@ -108,6 +98,18 @@ export const routes: Routes = [
         loadComponent: () => import('./settings/mcp-page').then((m) => m.McpPage),
       },
       {
+        path: 'printers',
+        loadComponent: () => import('./settings/printers-page').then((m) => m.PrintersPage),
+      },
+      {
+        path: 'printers/new',
+        loadComponent: () => import('./settings/printer-form').then((m) => m.PrinterForm),
+      },
+      {
+        path: 'printers/:name/edit',
+        loadComponent: () => import('./settings/printer-form').then((m) => m.PrinterForm),
+      },
+      {
         path: 'cameras',
         loadComponent: () => import('./settings/cameras-page').then((m) => m.CamerasPage),
       },
@@ -145,6 +147,8 @@ export const routes: Routes = [
   // Old addresses, also in notifications that nobody has opened yet.
   { path: 'account', redirectTo: 'settings' },
   { path: 'account/activity', redirectTo: 'settings/activity' },
+  { path: 'printer/new', redirectTo: 'settings/printers/new' },
+  { path: 'printer/:name/edit', redirectTo: 'settings/printers/:name/edit' },
   {
     path: 'prints/:id',
     title: 'Print request · Seal',

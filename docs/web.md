@@ -37,6 +37,8 @@ links and what is chosen, and red only for errors and deleting. The project page
 
 - `Seal` in `web/src/app/api/seal.ts` holds jobs, files, spools and printers and asks for them again every
   few seconds, because agents change them too. Choices on a page must survive that.
+- Printers are added, changed and removed in the settings (`/settings/printers`). The Printers page shows what they do,
+  with the build plate, because that changes often.
 - The form for a printer builds itself from `/api/printer-connections`: which fields it needs, and with which real
   printers a connection was tested. A saved secret never comes back, the field only says that there is one.
 - The plate in the 3D view has the size of the chosen printer.

@@ -2,7 +2,7 @@
 
 Give the printer a fixed address in your router first. Otherwise Seal loses it when the address changes.
 
-1. Open Printers and choose "Add printer".
+1. Open Settings, then Printers, and choose "Add printer".
 2. Give it a name and choose the connection. The table below shows which one fits.
 3. Enter the address. The printer shows it in its network settings.
 4. Enter the password, key or serial number, if the form asks for one.
@@ -36,6 +36,11 @@ print, because it can't know which spool is where.
 ## Add a camera
 
 If your printer has no camera, or if you want to see it from another side, [use your own](cameras.md).
+
+## Change or remove it
+
+Open Settings, Printers and choose the printer. "Settings" next to a printer on the Printers page leads there too.
+A printer that is switched off is in the list as well.
 
 ## When you change the plate
 

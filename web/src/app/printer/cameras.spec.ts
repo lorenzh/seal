@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import type { Camera } from '../api/types';
 import { CameraForm } from '../settings/camera-form';
-import { CameraPicks } from './camera-picks';
+import { CameraPicks } from '../settings/camera-picks';
 import { CameraView } from './camera-view';
 
 const AREA = { x: 0, y: 10, width: 100, height: 90 };
@@ -133,7 +133,7 @@ describe('the form of a camera', () => {
     });
     call.flush({});
     await settle();
-    expect(navigate).toHaveBeenCalledWith(['/printer', 'Ender', 'edit']);
+    expect(navigate).toHaveBeenCalledWith(['/settings/printers', 'Ender', 'edit']);
   });
 
   it('sends only what was edited, and shows why the camera does not work', async () => {

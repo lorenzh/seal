@@ -125,7 +125,7 @@ access in its sandbox.
 **Not yet** means that it only ran against a simulated printer. Stay next to your first print, and
 [tell us](docs/printing.md#try-a-connection-on-a-real-printer) how it went.
 
-Give the printer a fixed address in the router, then choose "Add printer" on the Printers page. "Test connection"
+Give the printer a fixed address in the router, then choose "Add printer" under Settings, Printers. "Test connection"
 looks whether the right kind of printer answers there. Only you can add, change and remove printers. Agents see
 neither their addresses nor their passwords.
 

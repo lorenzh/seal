@@ -24,7 +24,7 @@ A USB webcam needs a small program that sends its pictures, and an RTSP camera d
 
 ## Choose which printer it watches
 
-Open Printers, then "Edit printer", and tick the camera under "Cameras". The one that you tick first is shown first.
+Open Settings, Printers, choose the printer and tick the camera under "Cameras". The one that you tick first is shown first.
 
 <p>
 <img src="../../site/shots/guides/camera-picks-desktop.webp" alt="The cameras of a printer: the built-in one and two others to tick" width="640">

@@ -12,7 +12,7 @@ function firstField(form: string): string {
 /**
  * Stands in for an Ender-3 V3 KE. The status was recorded from a real one while it printed. The
  * upload, file list, start, pause and resume behave as seen on the real one. Stop follows the printer's
- * own web page, and moving is what we expect.
+ * own web page.
  */
 export class FakePrinter {
   readonly commands: Record<string, unknown>[] = [];
@@ -126,7 +126,7 @@ export class FakePrinter {
     } else done();
   }
 
-  /** We expect that it stays ready while it heats. Nobody has seen that on the real one. */
+  /** It stays ready while it heats, like the real one. */
   private heat(gcode: string): void {
     const targets = { M104: 'targetNozzleTemp', M140: 'targetBedTemp0' };
     for (const [code, key] of Object.entries(targets)) {

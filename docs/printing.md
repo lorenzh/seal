@@ -106,8 +106,14 @@ Seen on the real printer on 2026-12-29, with TPU at 210 °C in layer 3:
   plate, so the page asks whether the plate is empty.
 - It counts when the printer is `busy` or its position changes. Where the head ends up shows in `list_printers`.
 
-**Try it on the real printer with the owner next to it before anyone relies on it.** Start with an empty plate and
-a small move at Z 50, and check that `deviceState` and `curPosition` change as expected.
+**Tried on the real KE on 2026-12-31**, with only Z 50 on a printer that was not homed. It homed, and stopped at Z 50 above
+the middle of the plate after about 40 seconds.
+
+- `state` stayed 4 (stopped) all the time. `deviceState` was above 0 while it homed, so it was not ready.
+- It was ready again at Z 25, while the head still went up. So ready does not mean that the head stands still.
+- `curPosition` shows places outside of the printer while it homes, like X 337 or Z 367.
+
+Not tried there yet: X or Y alone, and a move when it is homed already.
 
 ### Heating
 
@@ -131,10 +137,12 @@ new target, and nobody waits until it is hot. `src/core/heating.ts` decides:
   something is on its way to it.
 - Nothing turns it off while Seal does not run.
 
-**Nobody tried this on the real printer yet.** Open: whether the KE takes `M104` while it does nothing, whether
-`deviceState` stays 0 meanwhile (if not, the printer is `busy` all the time, and a target that someone changed at the
-display stays on), and whether its firmware turns the heat off by itself. Only the Creality connection can
-heat, see `canHeat` in `src/printer/connections.ts`.
+**Tried on the real KE on 2026-12-31**, with 50 °C for the nozzle and then 0. It takes `M104` while it does nothing, and
+`deviceState` stays 0 while it heats and while it is hot, so it stays ready. It went from 17 to 50 °C in less than 20
+seconds, and up to 53 °C.
+
+Not tried there yet: the bed, higher temperatures, the end after 15 minutes, and whether the firmware turns the heat off
+by itself. Only the Creality connection can heat, see `canHeat` in `src/printer/connections.ts`.
 
 ## Moonraker
 

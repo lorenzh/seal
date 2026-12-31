@@ -29,7 +29,7 @@ You confirm it on your phone or computer, like a print. The Printers page shows 
 - It only works while nothing prints and nothing is paused.
 - The nozzle can go up to 260 °C and the bed up to 100 °C.
 - Seal has to run to turn the heat off. After a restart it does that late, but it does it. If it can't, you get a notification.
-- It only works with the Creality connection, and so far only with a simulated printer. Stay next to yours.
+- It only works with the Creality connection. On a real Ender-3 V3 KE I only tried the nozzle at 50 °C so far, so stay next to yours.
 
 ## Let agents delete
 

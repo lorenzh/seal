@@ -20,8 +20,6 @@ const HEAT_MS = 15 * 60_000;
 /** A printer that answers late may still turn the heater on after Seal gave up waiting for it. */
 const SETTLE_MS = 2 * 60_000;
 const LOOK_MS = 15_000;
-/** Clocks get corrected by a little all the time. */
-const CLOCK_MS = 60_000;
 
 /** One heater that Seal turned on, and when it turns it off again. */
 export type Heated = typeof heatedPrinters.$inferSelect;
@@ -37,12 +35,15 @@ export class Heating {
   private readonly stuck = new Set<string>();
   /** Printers with a look on its way, which can wait for an upload to that printer. */
   private readonly looking = new Set<string>();
+  /** When what has this `offAt` has to be off, on a clock that nobody can set. Only since the last restart. */
+  private readonly deadlines = new Map<string, number>();
 
   constructor(
     private readonly db: Db,
     private readonly printers: Printers,
     private readonly prints: Prints,
     private readonly audit: Audit,
+    private readonly uptime = () => performance.now(),
   ) {
     printers.beforeChange = (printer) => this.refuseWhileHot(printer);
     printers.onChanged = (printer, name) => this.follow(printer, name);
@@ -65,9 +66,8 @@ export class Heating {
       const { device } = await this.printers.heatable(printer);
       begin?.();
       await device.requireHeat(heat);
-      // The owner may have removed or changed it while it answered. From the first entry on that is refused.
-      this.printers.requireHeatable(printer);
       const offAt = new Date(Date.now() + HEAT_MS).toISOString();
+      this.deadlines.set(offAt, this.uptime() + HEAT_MS);
       // Before the command: a printer that answers late still has to be turned off later.
       for (const heater of HEATERS) {
         if (heat[heater]) this.put({ printer, heater, target: heat[heater], offAt });
@@ -86,14 +86,29 @@ export class Heating {
    */
   turnOff(printer: string, heaters: readonly Heater[]): Promise<void> {
     return this.prints.inTurn(printer, async () => {
-      await this.printers.heat(
-        printer,
-        Object.fromEntries(heaters.map((heater) => [heater, 0])),
-        this.targetsOf(printer),
-      );
-      this.forget(printer, heaters);
-      this.audit.add('heater-off', `${printer}: ${heaters.join(' and ')}`);
+      const { done, problem } = await this.cool(printer, heaters);
+      if (done.length) this.audit.add('heater-off', `${printer}: ${done.join(' and ')}`);
+      if (problem) throw problem;
     });
+  }
+
+  /** One after the other, so that a heater that cannot turn off does not keep the other one on. */
+  private async cool(
+    printer: string,
+    heaters: readonly Heater[],
+  ): Promise<{ done: Heater[]; problem?: unknown }> {
+    const done: Heater[] = [];
+    let problem: unknown;
+    for (const heater of heaters) {
+      try {
+        await this.printers.heat(printer, { [heater]: 0 }, this.targetsOf(printer));
+        this.forget(printer, [heater]);
+        done.push(heater);
+      } catch (error) {
+        problem ??= error;
+      }
+    }
+    return { done, problem };
   }
 
   /** Looks again and again. A printer that takes long does not keep the others waiting. */
@@ -122,19 +137,18 @@ export class Heating {
 
   private async lookAt(printer: string): Promise<void> {
     if (!this.printers.has(printer)) return this.forget(printer, HEATERS);
-    const due = () => this.of(printer).filter(isDue);
+    const due = () => this.of(printer).filter((heated) => this.isDue(heated));
     try {
       const { device } = await this.printers.get(printer);
       this.compare(printer, await device.status());
       const heaters = due().map(({ heater }) => heater);
       if (!heaters.length) return;
-      const off = Object.fromEntries(heaters.map((heater) => [heater, 0]));
-      await this.printers.heat(printer, off, this.targetsOf(printer));
       const wasStuck = this.stuck.has(printer);
-      this.forget(printer, heaters);
+      const { done, problem } = await this.cool(printer, heaters);
       const minutes = HEAT_MS / 60_000;
-      const what = `${printer}: ${heaters.join(' and ')}, after ${minutes} minutes`;
-      actAs(SEAL, () => this.audit.add('heater-off', what));
+      const what = `${printer}: ${done.join(' and ')}, after ${minutes} minutes`;
+      if (done.length) actAs(SEAL, () => this.audit.add('heater-off', what));
+      if (problem) throw problem;
       if (wasStuck) {
         this.onNews({
           printer,
@@ -165,9 +179,17 @@ export class Heating {
     }
   }
 
-  /** With another address Seal could not turn it off. When it is overdue, the owner has to be able to. */
+  /**
+   * With another address Seal could not turn it off, and what is on its way would go on under the old name. When it
+   * is overdue, the owner has to be able to.
+   */
   private refuseWhileHot(printer: string): void {
-    if (this.of(printer).some((heated) => !isDue(heated))) {
+    if (this.prints.isBusy(printer)) {
+      throw new RequestError(
+        `Seal does something with ${printer} right now. Try again when it is done`,
+      );
+    }
+    if (this.of(printer).some((heated) => !this.isDue(heated))) {
       throw new RequestError(`Seal heats ${printer} right now. Turn the heat off first`);
     }
   }
@@ -180,7 +202,16 @@ export class Heating {
         .set({ printer: name })
         .where(eq(heatedPrinters.printer, printer))
         .run();
+      if (this.stuck.delete(printer)) this.stuck.add(name);
     }
+  }
+
+  private isDue({ offAt }: Heated): boolean {
+    const deadline = this.deadlines.get(offAt);
+    if (deadline !== undefined) return deadline <= this.uptime();
+    const left = Date.parse(offAt) - Date.now();
+    // Further away than it can be: the clock went back while Seal was off.
+    return left <= 0 || left > HEAT_MS;
   }
 
   private of(printer: string): Heated[] {
@@ -210,13 +241,9 @@ export class Heating {
         .run();
     }
     if (!this.of(printer).length) this.stuck.delete(printer);
+    const used = new Set(this.list().map(({ offAt }) => offAt));
+    for (const offAt of this.deadlines.keys()) if (!used.has(offAt)) this.deadlines.delete(offAt);
   }
-}
-
-/** Also when it is further away than it can be, because then the clock went back. */
-function isDue({ offAt }: Heated): boolean {
-  const left = Date.parse(offAt) - Date.now();
-  return left <= 0 || left > HEAT_MS + CLOCK_MS;
 }
 
 /** Like `nozzle to 220 °C and bed to 60 °C`. */

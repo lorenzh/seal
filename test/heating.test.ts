@@ -31,6 +31,8 @@ let printers: Printers;
 let prints: Prints;
 let heating: Heating;
 let news: HeatingNews[];
+/** Of the clock that nobody can set. */
+let uptime = 0;
 
 /** Opens everything on the same data, like after a restart. */
 const open = () => {
@@ -38,11 +40,15 @@ const open = () => {
   printers = new Printers(db, PROFILES, connect, new Audit(db));
   const none = undefined as never;
   prints = new Prints(none, printers, none, none, new Audit(db), none);
-  heating = new Heating(db, printers, prints, new Audit(db));
+  heating = new Heating(db, printers, prints, new Audit(db), () => uptime);
   heating.onNews = (entry) => news.push(entry);
 };
 const heat = (degrees: Heat, name = 'Ender') => actAs('owner', () => heating.heat(name, degrees));
-const later = (minutes: number) => setSystemTime(new Date(Date.now() + minutes * MINUTE));
+const setClock = (minutes: number) => setSystemTime(new Date(Date.now() + minutes * MINUTE));
+const later = (minutes: number) => {
+  uptime += minutes * MINUTE;
+  setClock(minutes);
+};
 const targets = ({ status } = printer) => [status.targetNozzleTemp, status.targetBedTemp0];
 
 beforeEach(async () => {
@@ -210,11 +216,47 @@ test('drops what it stored for a printer that is gone', async () => {
   expect([heating.list(), news]).toEqual([[], []]);
 });
 
-test('heats nothing when the printer goes while it answers', async () => {
-  const begin = () => printers.remove('Ender');
-  const heats = actAs('owner', () => heating.heat('Ender', { nozzle: 220 }, { begin }));
-  await expect(heats).rejects.toThrow('There is no printer');
-  expect([targets(), heating.list()]).toEqual([[0, 0], []]);
+test('a printer stays as it is while something is on its way to it', async () => {
+  const upload = Promise.withResolvers<void>();
+  const start = prints.startInTurn('Ender', () => upload.promise);
+  await Bun.sleep(1);
+  await actAs('owner', async () => {
+    await expect(printers.change('Ender', { name: 'New' })).rejects.toThrow('right now');
+    expect(() => printers.remove('Ender')).toThrow('right now');
+    await printers.change('Second', { name: 'Third' });
+    upload.resolve();
+    await start;
+    await printers.change('Ender', { name: 'New' });
+  });
+});
+
+test('tells it again for another printer that gets the old name', async () => {
+  await heat({ nozzle: 220 });
+  later(16);
+  printer.model = 'other';
+  await heating.look();
+  await actAs('owner', () => printers.change('Ender', { name: 'Old' }));
+  await actAs('owner', () => printers.change('Second', { name: 'Ender' }));
+  await heat({ nozzle: 220 });
+  later(16);
+  other.model = 'other';
+  await heating.look();
+  expect(news.map(({ printer }) => printer)).toEqual(['Ender', 'Ender']);
+});
+
+test('one heater that someone changed does not keep the other one on', async () => {
+  for (const turnOff of [
+    () => heating.look(),
+    () => heating.turnOff('Ender', ['nozzle', 'bed']).catch(() => {}),
+  ]) {
+    printer.status = { ...printer.status, state: 2, deviceState: 0, targetBedTemp0: 0 };
+    await heat({ nozzle: 220, bed: 60 });
+    printer.status = { ...printer.status, state: 0, deviceState: 1, targetBedTemp0: 70 };
+    later(16);
+    await turnOff();
+    expect(targets()).toEqual([0, 70]);
+    expect(heating.list().map(({ heater }) => heater)).toEqual(['bed']);
+  }
 });
 
 test('an upload to one printer does not keep another one hot', async () => {
@@ -263,12 +305,21 @@ test('forgets the heat as soon as a print starts', async () => {
   expect(heating.list().map(({ printer }) => printer)).toEqual(['Second']);
 });
 
-test('turns off too when the clock goes back, but not for a small correction', async () => {
+test.each([-180, -14, 600])('turns off after 15 minutes when the clock moves by %i', async (by) => {
   await heat({ nozzle: 220 });
-  later(-0.5);
+  later(14);
+  setClock(by);
   await heating.look();
   expect(targets()).toEqual([220, 0]);
-  later(-180);
+  uptime += 2 * MINUTE;
+  await heating.look();
+  expect(targets()).toEqual([0, 0]);
+});
+
+test('turns off after a restart when the clock went back since', async () => {
+  await heat({ nozzle: 220 });
+  setClock(-180);
+  open();
   await heating.look();
   expect(targets()).toEqual([0, 0]);
 });

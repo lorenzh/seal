@@ -379,15 +379,11 @@ export class Printers {
     return this.stored().some((printer) => printer.name === name);
   }
 
-  /** Refuses a printer that Seal cannot heat, or that is gone. */
-  requireHeatable(name: string): void {
-    if (CONNECTION_INFO[this.find(name).connection].canHeat) return;
-    throw new RequestError(`Seal cannot heat ${name}. Use the display of the printer`);
-  }
-
+  /** A printer that Seal can heat. Refuses all others. */
   async heatable(name: string): ReturnType<Printers['get']> {
-    this.requireHeatable(name);
-    return this.get(name);
+    const { connection } = this.find(name);
+    if (CONNECTION_INFO[connection].canHeat) return this.get(name);
+    throw new RequestError(`Seal cannot heat ${name}. Use the display of the printer`);
   }
 
   /**

@@ -102,6 +102,11 @@ export class Prints {
     return this.after(STARTS, () => this.after(printer, start));
   }
 
+  /** Whether something is on its way to this printer, like an upload. */
+  isBusy(printer: string): boolean {
+    return this.last.has(printer);
+  }
+
   private requireOpen(): void {
     if (this.closing) throw new RequestError('Seal is restarting. Try again in a minute');
   }
@@ -111,10 +116,11 @@ export class Prints {
     task: () => Promise<Result>,
   ): Promise<Result> {
     const result = (this.last.get(queue) ?? Promise.resolve()).then(task);
-    this.last.set(
-      queue,
-      result.catch(() => undefined),
-    );
+    const done = () => {
+      if (this.last.get(queue) === settled) this.last.delete(queue);
+    };
+    const settled = result.then(done, done);
+    this.last.set(queue, settled);
     return result;
   }
 

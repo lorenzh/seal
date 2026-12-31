@@ -119,17 +119,21 @@ new target, and nobody waits until it is hot. `src/core/heating.ts` decides:
   after 15 minutes, also after a restart, and also when someone chose another temperature at the display since.
 - A start ends that at once, because the print needs its heat. A look that sees a print or a pause does too.
 - Starts, moves and heating of one printer take turns, and no printer waits for another one. While Seal uploads a file
-  to a hot printer, the heater stays on until the upload is over, which can take up to 10 minutes.
+  to a hot printer, the heater stays on until the upload is over, which can take up to 10 minutes. The button waits
+  too, so the display is faster then.
 - While the printer is `busy`, only a target that is still the one of Seal gets turned off. A print that goes on after a
   pause is busy too. When someone started one at the display while Seal was off, with exactly the same temperature, Seal
   cannot tell them apart until it prints.
-- When the clock goes back by more than a minute, the heater turns off at the next look.
+- The 15 minutes count on a clock that nobody can set, as long as Seal runs. After a restart only the stored time is
+  left. When that is further away than 15 minutes, the clock went back, and the heater turns off at the first look.
 - When it does not turn off, Seal tries again at every look and sends one notification.
-- A printer that Seal heats cannot get another address or be removed until the heat is off or overdue.
+- A printer that Seal heats cannot get another address or be removed until the heat is off or overdue, and never while
+  something is on its way to it.
 - Nothing turns it off while Seal does not run.
 
 **Nobody tried this on the real printer yet.** Open: whether the KE takes `M104` while it does nothing, whether
-`deviceState` stays 0 meanwhile, and whether its firmware turns the heat off by itself. Only the Creality connection can
+`deviceState` stays 0 meanwhile (if not, the printer is `busy` all the time, and a target that someone changed at the
+display stays on), and whether its firmware turns the heat off by itself. Only the Creality connection can
 heat, see `canHeat` in `src/printer/connections.ts`.
 
 ## Moonraker

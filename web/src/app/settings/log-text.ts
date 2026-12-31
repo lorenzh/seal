@@ -26,6 +26,8 @@ const DONE: Record<string, string> = {
   'control-asked': 'asked to use a printer',
   'control-refused': 'refused to let an agent use a printer',
   'head-moved': 'moved the head of a printer',
+  'heater-on': 'heated a printer',
+  'heater-off': 'turned off the heat of a printer',
   'job-removed': 'deleted a job',
   'file-added': 'added a file',
   'file-changed': 'changed a document',

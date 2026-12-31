@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { Guard } from '../api/types';
+import type { Guard, Heated } from '../api/types';
 import { PrinterPage } from './printer-page';
 
 const FILE = 'part-05ab5897.gcode';
@@ -11,7 +11,7 @@ const PAUSED = {
   ...{ by: 'Claude', reason: 'Strands everywhere' },
 };
 
-async function open(state: string, guards: Guard[]) {
+async function open(state: string, guards: Guard[], heaters: Heated[] = []) {
   TestBed.configureTestingModule({
     providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
   });
@@ -32,6 +32,7 @@ async function open(state: string, guards: Guard[]) {
   const printer = { name: 'Ender', profile: 'KE', plate: 'Cool Plate', online: true, status };
   http.expectOne('/api/printers').flush([printer]);
   http.expectOne('/api/guards').flush(guards);
+  http.expectOne('/api/heaters').flush(heaters);
   await settle();
   const page = fixture.nativeElement as HTMLElement;
   const button = (name: string) =>
@@ -78,4 +79,29 @@ it('pauses and stops only after a second yes', async () => {
     const { request } = http.expectOne('/api/printers/Ender/control');
     expect(request.body).toEqual({ action, file: FILE });
   }
+});
+
+it('shows what Seal heats and for how long, and turns it off', async () => {
+  const offAt = new Date(Date.now() + 9.5 * 60_000).toISOString();
+  const heaters: Heated[] = [
+    { printer: 'Ender', heater: 'nozzle', target: 220, offAt },
+    { printer: 'Other', heater: 'bed', target: 60, offAt },
+  ];
+  const { page, http, button } = await open('busy', [], heaters);
+  expect(page.textContent).toContain('Seal heats the nozzle to 220 °C');
+  expect(page.textContent).toContain('in 9 min');
+  // It looks like a print that goes on after a pause, but there is none.
+  expect(page.textContent).not.toContain('It goes on');
+  button('Turn off')?.click();
+  http.expectOne('/api/printers/Ender/heat-off');
+});
+
+it('says nothing about heat while it prints', async () => {
+  const offAt = new Date(Date.now() + 60_000).toISOString();
+  const { page } = await open(
+    'printing',
+    [],
+    [{ printer: 'Ender', heater: 'nozzle', target: 220, offAt }],
+  );
+  expect(page.textContent).not.toContain('Seal heats');
 });

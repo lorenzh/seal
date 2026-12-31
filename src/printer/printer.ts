@@ -31,6 +31,19 @@ export type Position = { x: number; y: number; z: number };
 /** Where the head may go, from and to, in millimeters. */
 export type MoveRange = Record<keyof Position, readonly [number, number]>;
 
+/** Where to move to. The head stays where it is on an axis that is left out. */
+export type Place = Partial<Position>;
+const AXES = ['x', 'y', 'z'] as const;
+
+export const HEATERS = ['nozzle', 'bed'] as const;
+export type Heater = (typeof HEATERS)[number];
+/** Degrees for each heater, and 0 turns it off. One that is left out stays as it is. */
+export type Heat = Partial<Record<Heater, number>>;
+
+/** Enough for PLA, TPU and PETG. More only with a printer that was tried with it. */
+export const HOTTEST: Record<Heater, number> = { nozzle: 260, bed: 100 };
+const HEAT_CODES: Record<Heater, string> = { nozzle: 'M104', bed: 'M140' };
+
 export type Identity = { model: string; status: PrinterStatus };
 
 /** Some printers level differently for a smooth plate. */
@@ -86,7 +99,7 @@ export abstract class Printer {
   protected abstract send(action: Control): Promise<void>;
 
   protected async sendGcode(_lines: string[]): Promise<void> {
-    throw new PrinterError('Seal cannot move the head of this printer');
+    throw new PrinterError('Seal cannot move or heat this printer');
   }
 
   /** Ends connections that stay open between two calls. */
@@ -141,19 +154,22 @@ export abstract class Printer {
    * Moves the head to a place, and returns once the printer began. It homes first when it lost its
    * position, which goes down to the middle of the plate. So the plate has to be empty.
    */
-  async move(to: Position, range: MoveRange): Promise<void> {
-    checkPosition(to, range);
+  async move(to: Place, range: MoveRange): Promise<void> {
     await this.checkModel();
     const before = await this.status();
-    requireReady(before);
-    const height = `G1 Z${to.z.toFixed(2)} F600`;
-    const place = `G1 X${to.x.toFixed(2)} Y${to.y.toFixed(2)} F3000`;
+    checkMove(to, range, before);
+    const height = to.z === undefined ? [] : [`G1 Z${to.z.toFixed(2)} F600`];
+    const sideways = (['x', 'y'] as const)
+      .filter((axis) => to[axis] !== undefined)
+      .map((axis) => `${axis.toUpperCase()}${to[axis]?.toFixed(2)}`);
+    const place = sideways.length ? [`G1 ${sideways.join(' ')} F3000`] : [];
     // Up before it goes sideways, and down only after that.
-    const goesUp = !before.homed || !before.position || before.position.z < to.z;
+    const goesUp =
+      !before.homed || !before.position || (to.z !== undefined && before.position.z < to.z);
     await this.sendGcode([
       ...(before.homed ? [] : ['G28']),
       'G90',
-      ...(goesUp ? [height, place] : [place, height]),
+      ...(goesUp ? [...height, ...place] : [...place, ...height]),
     ]);
     const began = await this.reports((now) => {
       const { state, position } = now;
@@ -165,6 +181,34 @@ export abstract class Printer {
     if (began) return;
     throw new PrinterError(
       'The command to move was sent, but the printer does not report it yet. Look at the printer',
+    );
+  }
+
+  /** Refuses what this printer cannot heat now. Turning a heater off is not what it asks about. */
+  async requireHeat(heat: Heat): Promise<void> {
+    checkHeat(heat);
+    requireReady(await this.status());
+  }
+
+  /**
+   * Sets the temperatures of a printer that does nothing. Returns once the printer reports the targets, and not
+   * when it is hot. `own` is for turning off what Seal heated, also while the printer is busy with that.
+   */
+  async heat(heat: Heat, own = false): Promise<void> {
+    checkHeat(heat);
+    await this.checkModel();
+    const before = await this.status();
+    const heaters = HEATERS.filter((heater) => heat[heater] !== undefined);
+    const onlyOff = heaters.every((heater) => heat[heater] === 0);
+    if (!(own && onlyOff && ['busy', 'unknown'].includes(before.state)))
+      requireIdle(before, onlyOff);
+    await this.sendGcode(heaters.map((heater) => `${HEAT_CODES[heater]} S${heat[heater]}`));
+    const done = await this.reports((now) =>
+      heaters.every((heater) => Math.abs(now[heater].target - (heat[heater] ?? 0)) < 1),
+    );
+    if (done) return;
+    throw new PrinterError(
+      'The temperature was sent, but the printer does not report it. Look at the printer',
     );
   }
 
@@ -200,25 +244,63 @@ export function requireReady(status: PrinterStatus): void {
   throw new PrinterError(`Nothing was sent. The printer is not ready, it is ${describe(status)}`);
 }
 
+/** Off is good for a printer with an error too, but not for one that prints or is about to. */
+function requireIdle(status: PrinterStatus, onlyOff: boolean): void {
+  const works = ['printing', 'paused', 'busy', 'unknown'].includes(status.state);
+  if (!onlyOff || works) requireReady(status);
+}
+
+/** Also keeps anything but whole numbers out of the G-code. */
+export function checkHeat(heat: Heat): void {
+  const heaters = HEATERS.filter((heater) => heat[heater] !== undefined);
+  if (!heaters.length) throw new PrinterError('Pass a temperature for the nozzle, the bed or both');
+  for (const heater of heaters) {
+    const degrees = heat[heater] ?? Number.NaN;
+    if (!Number.isInteger(degrees) || degrees < 0 || degrees > HOTTEST[heater]) {
+      throw new PrinterError(
+        `The ${heater} takes whole degrees from 0 to ${HOTTEST[heater]} °C, and 0 turns it off`,
+      );
+    }
+  }
+}
+
 /** The state, and what is wrong. */
 export function describe(status: PrinterStatus): string {
   const problem = problemOf(status);
   return problem ? `${status.state} (${problem})` : status.state;
 }
 
+/** Refuses a move that this printer cannot do now. */
+export function checkMove(to: Place, range: MoveRange, status: PrinterStatus): void {
+  checkPosition(to, range);
+  requireReady(status);
+  if (to.z !== undefined) return;
+  // Sideways at an unknown height, or right above the plate, the nozzle could scratch it.
+  const height = status.homed ? status.position?.z : undefined;
+  if (height === undefined) {
+    throw new PrinterError('The printer does not know how high its nozzle is. Pass z too');
+  }
+  if (height < range.z[0]) {
+    throw new PrinterError(`The nozzle is only ${height} mm above the plate. Pass z too`);
+  }
+}
+
 /** Also keeps anything but numbers out of the G-code. */
-export function checkPosition(position: Position, range: MoveRange): void {
-  for (const axis of ['x', 'y', 'z'] as const) {
+export function checkPosition(position: Place, range: MoveRange): void {
+  const given = AXES.filter((axis) => position[axis] !== undefined);
+  if (!given.length) throw new PrinterError('Pass x, y or z, or several of them');
+  for (const axis of given) {
     const [from, to] = range[axis];
+    const place = position[axis] ?? Number.NaN;
     // `!` around, so that it refuses NaN too.
-    if (!(position[axis] >= from && position[axis] <= to)) {
+    if (!(place >= from && place <= to)) {
       throw new PrinterError(`${axis.toUpperCase()} has to be between ${from} and ${to} mm`);
     }
   }
 }
 
-function isNear(a: Position | undefined, b: Position): boolean {
-  return !!a && (['x', 'y', 'z'] as const).every((axis) => Math.abs(a[axis] - b[axis]) < NEAR_MM);
+function isNear(a: Position | undefined, b: Place): boolean {
+  return !!a && AXES.every((axis) => Math.abs(a[axis] - (b[axis] ?? a[axis])) < NEAR_MM);
 }
 
 /** Cameras answer with an error page too, or with nothing. */

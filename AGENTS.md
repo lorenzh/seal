@@ -74,9 +74,11 @@ Example: a new `duplicate_profile` tool gets its rule and test in `src/core/`, a
 - Pin the exact OrcaSlicer version. An upgrade is its own change and compares G-code before and after.
 - Record the Orca version and profile commit with every job.
 - Never start a print without the user's explicit yes for that job. Tests use the simulated printers in `test/`.
-- Agents only ask for prints, and to pause, resume, stop or move. Every new way to make the printer do
-  something needs `requireOwner` in the core, and the proof of the owner when an agent asked.
-- The emergency pause is the one exception. While the owner turned it on for a print, an agent may pause exactly
+- Agents only ask for prints, and to pause, resume, stop, move or heat. Every new way to make the printer do
+  something needs `requireOwner` in the core, and the proof of the owner when an agent asked. Turning a heater off
+  needs neither, but never during a print.
+- Whatever Seal heats, it turns off again. `src/core/heating.ts` stores when, before the printer gets the command.
+- The emergency pause is the exception. While the owner turned it on for a print, an agent may pause exactly
   that print, and Seal stops it when nobody answers. `src/core/guard.ts` decides. Never let it start, resume or
   move anything, and never turn it on by default. The checks of `src/core/inspections.ts` pause through it too, only
   while the owner allows that for this print or in the settings, and only when a second check with new photos agrees.

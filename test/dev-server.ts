@@ -60,6 +60,7 @@ if (!login.owner.hasUser()) {
 }
 core.printWatch.start(5_000);
 core.guard.start(5_000);
+core.heating.start(5_000);
 core.inspections.start();
 const handle = createFetchHandler(
   login,

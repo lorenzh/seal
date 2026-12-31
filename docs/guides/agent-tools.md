@@ -13,8 +13,23 @@ open chat may still show the old tools.
 Agents can see your printers, slice, upload files, change profiles and spools, and help you calibrate. All tools are on, except the ones for
 deleting.
 
-They can ask for a print, and to pause, resume, stop or move the printer. Nothing of that happens without you. The only exception is the
-[emergency pause](watch-a-print.md), if you allow it for a print.
+They can ask for a print, to pause, resume or stop it, to move the head and to heat the printer. Nothing of that happens without you. The
+only exceptions make the printer safer: your agent can turn a heater off, and it can use the [emergency pause](watch-a-print.md) if you allow it
+for a print.
+
+## Heat the printer to change the filament
+
+Tell your agent what you need:
+
+> Heat the nozzle to 220 °C, I want to change the filament.
+
+You confirm it on your phone or computer, like a print. The Printers page shows until when Seal heats and has a button to turn it off. After
+15 minutes, Seal turns it off by itself.
+
+- It only works while nothing prints and nothing is paused.
+- The nozzle can go up to 260 °C and the bed up to 100 °C.
+- Seal has to run to turn the heat off. After a restart it does that late, but it does it. If it can't, you get a notification.
+- It only works with the Creality connection, and so far only with a simulated printer. Stay next to yours.
 
 ## Let agents delete
 
@@ -27,7 +42,7 @@ Deleted profiles stay in the Git history. Everything else is gone.
 
 ## What agents can never do
 
-- Start a print or resume one without you
+- Start a print, resume one, or move or heat the printer without you
 - See the address or the password of a printer
 - Change the settings or your login
 

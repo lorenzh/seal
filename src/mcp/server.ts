@@ -57,8 +57,9 @@ profile stays as it is.
 To print an earlier job again: find it with list_jobs. You do not need to slice it again.
 To print: call start_print and give the user the link from its answer. The print starts only when the user
 confirms it there. get_print_request waits for that and tells how it went.
-To pause, resume or stop a print, or to move the head of a printer that does nothing: call control_printer.
-It asks the user in the same way, and get_control_request tells what became of it.
+To pause, resume or stop a print: call control_printer. To move the head or to heat a printer that does
+nothing: move_position and set_temperature. They ask the user in the same way, and get_control_request tells
+what became of it. Turn heaters off with 0 when you are done, which needs no yes.
 To watch a print for the user: load the skill watch-print. When something goes wrong, emergency_pause pauses
 a print at once, if the user turned that on for this print. get_checks shows what Seal's own monitoring saw.
 To change settings: save_profile changes them for every later print, so do it only when the user wants that.
@@ -328,7 +329,7 @@ where a step or a skill names them. When that does not go, tell the user which o
     'list_printers',
     {
       description:
-        'Lists the printers with their machine profile, build plate and current state, like progress and temperatures. space is where a printer can print. moveRange is where its head can go, and is missing when Seal cannot move it. cameras in the status has the names of the cameras that watch it. emergencyPause tells whether you may pause the running print without asking.',
+        'Lists the printers with their machine profile, build plate and current state, like progress and temperatures. space is where a printer can print. moveRange is where its head can go, and is missing when Seal cannot move it. heatLimits are the highest temperatures for set_temperature, and are missing when Seal cannot heat it. heating shows what Seal turned on, and when it turns it off again. cameras in the status has the names of the cameras that watch it. emergencyPause tells whether you may pause the running print without asking.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true },
     },
@@ -338,7 +339,15 @@ where a step or a skill names them. When that does not go, tell the user which o
         return (await core.printers.list()).map((printer) => {
           const guard = guards.find(({ printer: name }) => name === printer.name);
           const on = !!guard?.forAgents && allowed.emergency_pause;
-          return { ...printer, emergencyPause: { on, ...guard?.paused } };
+          const heating = core.heating
+            .list()
+            .filter((heated) => heated.printer === printer.name)
+            .map(({ heater, target, offAt }) => ({ heater, target, offAt }));
+          return {
+            ...printer,
+            ...(heating.length && { heating }),
+            emergencyPause: { on, ...guard?.paused },
+          };
         });
       }),
   );
@@ -481,23 +490,60 @@ where a step or a skill names them. When that does not go, tell the user which o
     'control_printer',
     {
       description:
-        'Asks the user to pause, resume or stop the print that runs, or to move the head to a position. It returns a link where the user confirms it, and they also get a notification. Nothing happens before that, so give the user the link. In an emergency tell them at once to use the Printers page or the switch of the printer, which is faster. move works only while nothing prints and nothing is paused. It may home the printer first, so the plate has to be empty. A stopped print cannot go on.',
+        'Asks the user to pause, resume or stop the print that runs. It returns a link where the user confirms it, and they also get a notification. Nothing happens before that, so give the user the link. In an emergency tell them at once to use the Printers page or the switch of the printer, which is faster. A stopped print cannot go on.',
       inputSchema: z.object({
         printer: z.string().describe('Name from list_printers'),
-        action: z.enum([...CONTROLS, 'move']),
-        position: z
-          .object({ x: z.number(), y: z.number(), z: z.number() })
-          .optional()
-          .describe(
-            'Only for move: where the nozzle goes, in millimeters. It has to be in the moveRange of the printer',
-          ),
+        action: z.enum(CONTROLS),
       }),
       annotations: { destructiveHint: false },
     },
-    ({ printer, action, position }) =>
+    ({ printer, action }) =>
+      answer(async () => describe(await core.controlRequests.ask(printer, action), 'controls')),
+  );
+
+  const axis = z.number().optional();
+  addTool(
+    'move_position',
+    {
+      description:
+        'Asks the user to move the head, on one axis or several. An axis that you leave out stays where it is. It returns a link where the user confirms it, and nothing moves before that. Works only while nothing prints and nothing is paused. It may home the printer first, so the plate has to be empty. Pass z too when the printer is not homed.',
+      inputSchema: z.object({
+        printer: z.string().describe('Name from list_printers'),
+        x: axis,
+        y: axis,
+        z: axis.describe(
+          'Millimeters above the plate. All three have to be in the moveRange of the printer',
+        ),
+      }),
+      annotations: { destructiveHint: false },
+    },
+    ({ printer, ...position }) =>
       answer(async () =>
-        describe(await core.controlRequests.ask(printer, action, position), 'controls'),
+        describe(await core.controlRequests.askToMove(printer, position), 'controls'),
       ),
+  );
+
+  const degrees = z.number().int().min(0).optional();
+  addTool(
+    'set_temperature',
+    {
+      description:
+        'Asks the user to heat the nozzle, the bed or both, for example to change the filament. It returns a link where the user confirms it, and nothing heats before that. 0 turns a heater off at once, without asking: do that as soon as the heat is not needed any more. A heater that you leave out stays as it is. Works only while nothing prints and nothing is paused. Seal turns off what it heated after 15 minutes. list_printers shows when it is hot.',
+      inputSchema: z.object({
+        printer: z.string().describe('Name from list_printers'),
+        nozzle: degrees.describe('In °C, up to the heatLimits of the printer'),
+        bed: degrees,
+      }),
+      annotations: { destructiveHint: false },
+    },
+    ({ printer, ...heat }) =>
+      answer(async () => {
+        const { turnedOff, asked } = await core.controlRequests.askToHeat(printer, heat);
+        return {
+          ...(turnedOff.length && { turnedOff }),
+          ...(asked && describe(asked, 'controls')),
+        };
+      }),
   );
 
   addTool(
@@ -518,8 +564,8 @@ where a step or a skill names them. When that does not go, tell the user which o
     'get_control_request',
     {
       description:
-        'Reads what became of a request from control_printer. Waits up to 20 seconds while the user has not answered. started means that the printer does it: list_printers shows how far it is. After refused, expired or failed, do not ask again on your own.',
-      inputSchema: z.object({ id: z.string().describe('From control_printer') }),
+        'Reads what became of a request from control_printer, move_position or set_temperature. Waits up to 20 seconds while the user has not answered. started means that the printer does it: list_printers shows how far it is. After refused, expired or failed, do not ask again on your own.',
+      inputSchema: z.object({ id: z.string().describe('From the tool that asked') }),
       annotations: { readOnlyHint: true },
     },
     ({ id }) =>

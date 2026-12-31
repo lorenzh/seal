@@ -27,6 +27,7 @@ Stand next to it, with an empty plate and a small part. Keep a finger near its o
 3. Pause it, resume it, then stop it. After each one the card shows the new state.
 4. Start a print while another one runs. Seal has to refuse it.
 5. Where Seal can move the head: an agent asks for a small move at Z 50, and you confirm it.
+6. Where Seal can heat: an agent asks for the nozzle at 50 °C and then for 0. The display shows both.
 
 Then open an issue with the model, its firmware version and what happened.
 
@@ -98,6 +99,8 @@ Seen on the real printer on 2026-12-29, with TPU at 210 °C in layer 3:
 - Only while the printer is ready. During a print or a pause it is refused.
 - Within the build space of the machine profile, with 5 mm less at the bottom and at the top. For the KE that is
   X and Y from 0 to 220 and Z from 5 to 240. `list_printers` shows it as `moveRange`.
+- X, Y and Z alone or together. An axis that is left out is not in the G-code, so it stays. Without Z the printer has
+  to be homed and the nozzle at least 5 mm high, so that it cannot scratch the plate.
 - Up before it goes sideways, and down only after that.
 - When `autohome` does not show all three axes it homes first with `G28`. That goes down to the middle of the
   plate, so the page asks whether the plate is empty.
@@ -105,6 +108,23 @@ Seen on the real printer on 2026-12-29, with TPU at 210 °C in layer 3:
 
 **Try it on the real printer with the owner next to it before anyone relies on it.** Start with an empty plate and
 a small move at Z 50, and check that `deviceState` and `curPosition` change as expected.
+
+### Heating
+
+`heat` sends `M104` for the nozzle and `M140` for the bed the same way as a move. It counts when the printer reports the
+new target, and nobody waits until it is hot. `src/core/heating.ts` decides:
+
+- Only while the printer is ready, up to 260 °C for the nozzle and 100 °C for the bed. The owner has to say yes.
+- When each heater has to be off is stored before the command goes out. Seal looks every 15 seconds and turns it off
+  after 15 minutes, also after a restart, and also when someone chose another temperature at the display since.
+- A print or a pause ends that at once, because the print needs its heat. Starts, moves and heating take turns.
+- When it does not turn off, Seal tries again at every look and sends one notification.
+- A printer that Seal heats cannot get another address or be removed until the heat is off or overdue.
+- Nothing turns it off while Seal does not run.
+
+**Nobody tried this on the real printer yet.** Open: whether the KE takes `M104` while it does nothing, whether
+`deviceState` stays 0 meanwhile, and whether its firmware turns the heat off by itself. Only the Creality connection can
+heat, see `canHeat` in `src/printer/connections.ts`.
 
 ## Moonraker
 

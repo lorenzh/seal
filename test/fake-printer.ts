@@ -107,7 +107,8 @@ export class FakePrinter {
     }
     if (command.method !== 'set' || this.fault === 'ignores control') return;
     const { pause, stop, gcodeCmd } = command.params;
-    if (gcodeCmd) this.move(gcodeCmd);
+    if (/^M1[04]/.test(gcodeCmd ?? '')) this.heat(gcodeCmd);
+    else if (gcodeCmd) this.move(gcodeCmd);
     // The real one takes 0 and 1 here, not true and false.
     if (stop === 1) this.status = { ...this.status, state: 4, deviceState: 0 };
     else if (pause === 1) this.status = { ...this.status, state: 5 };
@@ -125,11 +126,22 @@ export class FakePrinter {
     } else done();
   }
 
+  /** We expect that it stays ready while it heats. Nobody has seen that on the real one. */
+  private heat(gcode: string): void {
+    const targets = { M104: 'targetNozzleTemp', M140: 'targetBedTemp0' };
+    for (const [code, key] of Object.entries(targets)) {
+      const degrees = new RegExp(`${code} S(\\d+)`).exec(gcode)?.[1];
+      if (degrees) this.status = { ...this.status, [key]: Number(degrees) };
+    }
+  }
+
   private move(gcode: string): void {
     const homed = gcode.startsWith('G28') || this.status.autohome === 'X:1 Y:1 Z:1';
     if (!homed) return;
+    const before = /X:(\S+) Y:(\S+) Z:(\S+)/.exec(String(this.status.curPosition)) ?? [];
+    // An axis that is not named stays where it is.
     const [x, y, z] = ['X', 'Y', 'Z'].map(
-      (axis) => new RegExp(`${axis}([\\d.]+)`).exec(gcode)?.[1],
+      (axis, index) => new RegExp(`${axis}([\\d.]+)`).exec(gcode)?.[1] ?? before[index + 1],
     );
     const { state } = this.status;
     this.work({

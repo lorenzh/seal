@@ -52,6 +52,7 @@ links and what is chosen, and red only for errors and deleting. The project page
   [login](login.md).
 - A print that waits for an answer shows in the app itself, whether or not notifications work: on top of
   every page, as a badge on Jobs and Parts, and at its job and its printer. All of them read `waitingPrints` in `Seal`.
+- What Seal heats shows at its printer with the time left and a button to turn it off (`/api/heaters`).
 - A request to control a printer works the same way, with its own page `/controls/:id`, a badge on Printers and
   `waitingControls`. `prints/proof-form.ts` asks for the passkey, code or password on both pages.
 - `/connect` is the page that asks whether an agent may connect. `App` shows it without the navigation. Its

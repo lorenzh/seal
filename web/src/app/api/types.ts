@@ -214,9 +214,12 @@ export type AskedPrint = PrintRequest & Asked;
 /** Something else that an agent asks for. `file` is what prints, `position` where the head goes. */
 export type AskedControl = Asked & {
   printer: string;
-  action: PrintControl | 'move';
+  action: PrintControl | 'move' | 'heat';
   file?: string;
-  position?: { x: number; y: number; z: number };
+  /** Only the axes that move. */
+  position?: { x?: number; y?: number; z?: number };
+  /** The new temperatures. A heater that is not here stays as it is. */
+  heat?: Partial<Record<Heater, number>>;
 };
 type Asked = {
   id: string;
@@ -257,6 +260,10 @@ export type Calibration = CalibrationRequest & {
   suggestion?: { value: number; reason: string; at: string };
   result?: { value: number; revision: string | null; at: string };
 };
+
+export type Heater = 'nozzle' | 'bed';
+/** A heater that Seal turned on, and turns off again at `offAt`. */
+export type Heated = { printer: string; heater: Heater; target: number; offAt: string };
 
 /** A print that agents may pause without asking. */
 export type Guard = {

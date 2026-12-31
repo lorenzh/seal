@@ -30,6 +30,8 @@ export type AuditAction =
   | 'control-asked'
   | 'control-refused'
   | 'head-moved'
+  | 'heater-on'
+  | 'heater-off'
   | 'job-removed'
   | 'file-added'
   | 'file-changed'

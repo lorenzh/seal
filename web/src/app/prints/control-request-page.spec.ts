@@ -54,6 +54,18 @@ it('moves the head only over an empty plate', async () => {
   expect(button().disabled).toBe(false);
 });
 
+it('shows only the axes and temperatures that an agent asks for', async () => {
+  const move = await open({ action: 'move', position: { z: 50 } });
+  expect(move.page.querySelector('dl')?.textContent).toContain('Z 50 mm');
+  expect(move.page.querySelector('dl')?.textContent).not.toContain('X');
+  TestBed.resetTestingModule();
+  const { page, button } = await open({ action: 'heat', heat: { nozzle: 220 } });
+  expect(page.querySelector('h2')?.textContent).toContain('Claude wants to heat the nozzle');
+  expect(page.querySelector('dl')?.textContent).toMatch(/Nozzle\s*220 °C/);
+  expect(page.querySelector('dl')?.textContent).not.toContain('Bed');
+  expect(button().disabled).toBe(false);
+});
+
 it('knows a print that heats up to go on from a printer that moves', () => {
   const status = {
     ...{ state: 'busy', file: 'part.gcode', progressPercent: 2 },

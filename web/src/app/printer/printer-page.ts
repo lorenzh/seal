@@ -123,6 +123,17 @@ import { goesOn, problemOf, STATES } from './states';
               <span class="font-medium text-coral">Answer</span>
             </a>
           }
+          @if (printer.heating; as heating) {
+            <div class="mx-4 mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-muted p-4">
+              <div class="min-w-0 flex-1 basis-44">
+                <h3 class="font-medium wrap-anywhere">Seal heats the {{ heating.what }}</h3>
+                <p class="text-muted-foreground wrap-anywhere">{{ heating.until }}</p>
+              </div>
+              <button hlmBtn variant="outline" class="h-auto min-h-11 max-w-full whitespace-normal lg:min-h-9" [disabled]="!!busy()" (click)="turnHeatOff(printer.name)">
+                {{ busy() === printer.name ? 'Turning off' : 'Turn off' }}
+              </button>
+            </div>
+          }
           @if (printer.status; as status) {
             @if (printer.problem) {
               <p role="alert" class="px-4 pb-3 text-destructive wrap-anywhere">
@@ -293,6 +304,10 @@ export class PrinterPage {
     return this.command(printer, () => this.seal.guardPrint(printer, on, file), done);
   }
 
+  protected turnHeatOff(printer: string): Promise<void> {
+    return this.command(printer, () => this.seal.turnHeatOff(printer), 'The heat is off');
+  }
+
   private async command(
     printer: string,
     run: () => Promise<unknown>,
@@ -338,6 +353,22 @@ export class PrinterPage {
     if (!saved) this.seal.refresh();
   }
 
+  /** What Seal heats there. A print has its own temperatures. */
+  private heatingOf(name: string) {
+    const heated = this.seal.heaters().filter(({ printer }) => printer === name);
+    if (!heated.length) return undefined;
+    const what = heated.map(({ heater, target }) => `${heater} to ${target} °C`).join(' and the ');
+    const offAt = Math.min(...heated.map((one) => Date.parse(one.offAt)));
+    const left = offAt - this.clock.now().getTime();
+    // Rounded down, because the clock of the page can be a minute behind.
+    const minutes = Math.max(1, Math.floor(left / 60_000));
+    const until =
+      left > 0
+        ? `It turns off at ${clock(new Date(offAt))}, in ${minutes} min.`
+        : 'It should be off by now. Seal keeps trying.';
+    return { what, until };
+  }
+
   private describe(printer: Printer) {
     const { name, plate } = printer;
     const requests = this.seal.waitingPrints().filter((asked) => asked.printer === name);
@@ -357,12 +388,17 @@ export class PrinterPage {
         watched: false,
         view: name,
         guard: undefined,
+        heating: this.heatingOf(name),
       };
     }
     const { status } = printer;
     const guard = this.seal
       .guards()
       .find((guarded) => guarded.printer === name && guarded.file === status.file);
+    const works = status.state === 'printing' || status.state === 'paused';
+    const heating = works ? undefined : this.heatingOf(name);
+    // A printer that Seal heats does not go on with a print.
+    const heatsUp = !heating && goesOn(status);
     const view = guard?.paused ? `${name} ${guard.paused.at}` : name;
     return {
       name,
@@ -371,12 +407,13 @@ export class PrinterPage {
       controls,
       status,
       problem: problemOf(status),
-      state: goesOn(status) ? 'Heating up' : STATES[status.state],
-      goesOn: goesOn(status),
+      state: heatsUp ? 'Heating up' : STATES[status.state],
+      goesOn: heatsUp,
+      heating,
       view,
       guard,
       watched: status.camera && (this.watched()[view] ?? !!guard?.paused),
-      active: status.state === 'printing' || status.state === 'paused' || goesOn(status),
+      active: works || heatsUp,
       file: modelTitle(status.file),
       left: duration(status.secondsLeft),
       end: clock(new Date(this.clock.now().getTime() + status.secondsLeft * 1000)),

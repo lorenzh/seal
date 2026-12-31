@@ -58,13 +58,17 @@ from claiming a yes that nobody gave.
 The owner does this on the Printers page without proving again who they are: in an emergency every second
 counts.
 
-Agents ask for it with `control_printer`, and also to move the head. That works like a print that an agent asks
-for: `src/core/control-requests.ts` holds the request, and only the owner lets it happen, with a passkey, code
+Agents ask for it with `control_printer`, to move the head with `move_position` and to heat with `set_temperature`.
+That works like a print that an agent asks for: `src/core/control-requests.ts` holds the request, and only the owner lets it happen, with a passkey, code
 or password. A request is good for one command and 10 minutes, and for the print that ran when the agent
 asked. When the command fails, the agent has to ask again. `src/core/requests.ts` has what both kinds share.
 
 The emergency pause is the exception: the owner turns it on for one print, and then an agent may pause that print
 without asking. See [monitoring](monitoring.md).
+
+Turning a heater off is another one: it only makes the printer safer, so agents do that at once with
+`set_temperature` and 0. During a print or a pause it is refused. Whatever Seal heated goes off after 15 minutes, see
+[printing](printing.md#heating).
 
 ## Notifications
 

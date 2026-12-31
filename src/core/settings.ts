@@ -91,6 +91,12 @@ const DEFAULTS: StoredSettings = {
   ) as ToolChoice,
 };
 
+/** Moving was a part of control_printer once. Whoever turned that off then does not get it back. */
+function withTools(chosen: Partial<ToolChoice> = {}): ToolChoice {
+  const move_position = chosen.control_printer ?? DEFAULTS.tools.move_position;
+  return { ...DEFAULTS.tools, move_position, ...chosen };
+}
+
 function causes({ pauseFor }: Monitoring): string {
   return ` for ${pauseFor.join(', ') || 'nothing'}`;
 }
@@ -114,7 +120,7 @@ export class Settings {
         ...(stored.notifications as Partial<Notifications>),
       },
       cleanup: { ...DEFAULTS.cleanup, ...(stored.cleanup as Partial<CleanupSettings>) },
-      tools: { ...DEFAULTS.tools, ...(stored.tools as Partial<ToolChoice>) },
+      tools: withTools(stored.tools as Partial<ToolChoice> | undefined),
     };
   }
 

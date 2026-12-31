@@ -16,7 +16,12 @@ const OFF: Printer = {
 
 function open<T>(component: Type<T>, list: Printer[], known = true) {
   const printers = Object.assign(signal(list), { known: signal(known) });
-  const seal = { printers, waitingPrints: signal([]), waitingControls: signal([]) };
+  const seal = {
+    printers,
+    waitingPrints: signal([]),
+    waitingControls: signal([]),
+    heaters: signal([]),
+  };
   TestBed.configureTestingModule({
     providers: [provideRouter([]), { provide: Seal, useValue: seal }],
   });

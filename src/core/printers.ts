@@ -12,9 +12,11 @@ import {
 } from '../printer/connections.ts';
 import {
   type Control,
+  type Heat,
+  HOTTEST,
   type Identity,
   type MoveRange,
-  type Position,
+  type Place,
   type Printer,
   PrinterError,
   type PrinterStatus,
@@ -84,6 +86,8 @@ export type PrinterOverview = {
   space?: BuildSpace;
   /** Where its head can go. Missing when Seal cannot move it. */
   moveRange?: MoveRange;
+  /** The highest temperatures that Seal sets while it does nothing. Missing when Seal cannot heat it. */
+  heatLimits?: typeof HOTTEST;
 } & ({ online: true; status: ShownStatus } | { online: false; problem: string });
 
 /** How long a status stays good enough to show. Every reading can open a connection to the printer. */
@@ -120,6 +124,11 @@ export class Printers {
   /** The owner changes a print, so its new state is no news. Called before and after. */
   onControl: (printer: string, action: Control, file: string) => void = () => {};
 
+  /** Throws when a printer has to stay as it is for now. */
+  beforeChange: (printer: string) => void = () => {};
+  /** A printer has another name now, or none because it is gone. */
+  onChanged: (printer: string, name: string | undefined) => void = () => {};
+
   constructor(
     private readonly db: Db,
     private readonly profiles: Pick<Profiles, 'systemProfile' | 'machine'>,
@@ -147,6 +156,7 @@ export class Printers {
           ...{ name, connection, profile, plate },
           ...(space && { space }),
           ...(moveRange && { moveRange }),
+          ...(CONNECTION_INFO[connection].canHeat && { heatLimits: HOTTEST }),
         };
         try {
           const status = this.withCameras(await this.recentStatus(link), stored);
@@ -353,7 +363,7 @@ export class Printers {
   }
 
   /** Moves the head of a printer that does nothing else. Homes it first when it has to. */
-  async move(name: string, to: Position, askedBy?: string): Promise<void> {
+  async move(name: string, to: Place, askedBy?: string): Promise<void> {
     requireOwner();
     const link = this.link(this.find(name));
     const range = await this.moveRange(name);
@@ -362,7 +372,28 @@ export class Printers {
     } finally {
       link.reading = undefined;
     }
-    this.audit.add('head-moved', `${name} to X ${to.x}, Y ${to.y}, Z ${to.z}${by(askedBy)}`);
+    this.audit.add('head-moved', `${name} to ${placeText(to)}${by(askedBy)}`);
+  }
+
+  /** A printer that Seal can heat. Refuses all others. */
+  async heatable(name: string): ReturnType<Printers['get']> {
+    const { connection } = this.find(name);
+    if (CONNECTION_INFO[connection].canHeat) return this.get(name);
+    throw new RequestError(`Seal cannot heat ${name}. Use the display of the printer`);
+  }
+
+  /**
+   * Sets temperatures of a printer that does nothing. Only `Heating` calls it, which turns them off again. An
+   * agent can only turn heaters off.
+   */
+  async heat(name: string, heat: Heat, own = false): Promise<void> {
+    if (Object.values(heat).some((degrees) => degrees !== 0)) requireOwner();
+    const { device } = await this.heatable(name);
+    try {
+      await device.heat(heat, own);
+    } finally {
+      this.link(this.find(name)).reading = undefined;
+    }
   }
 
   /** What a print needs to know, and the printer itself. */
@@ -441,7 +472,10 @@ export class Printers {
   /** Changes the given details. Agents may only record that another build plate is on the printer. */
   async change(name: string, { plate, ...details }: Partial<NewPrinter>): Promise<void> {
     const onlyPlate = Object.keys(details).length === 0;
-    if (!onlyPlate) requireOwner();
+    if (!onlyPlate) {
+      requireOwner();
+      this.beforeChange(name);
+    }
     const before = this.find(name);
     // Another connection needs its own secret. The old one must not go to another kind of printer.
     const same = (details.connection ?? before.connection) === before.connection;
@@ -457,7 +491,10 @@ export class Printers {
     // The owner may have chosen other cameras or another area in the meantime.
     const { cameras: _, area: __, areaLive: ___, ...row } = after;
     this.db.update(printers).set(row).where(eq(printers.name, name)).run();
-    if (!onlyPlate) this.unlink(name);
+    if (!onlyPlate) {
+      this.unlink(name);
+      this.onChanged(name, after.name);
+    }
     if (plate && plate !== before.plate) this.audit.add('plate-changed', `${after.name}: ${plate}`);
     if (!onlyPlate) {
       const renamed = after.name === name ? '' : `, before ${name}`;
@@ -469,8 +506,10 @@ export class Printers {
   remove(name: string): void {
     requireOwner();
     this.find(name);
+    this.beforeChange(name);
     this.db.delete(printers).where(eq(printers.name, name)).run();
     this.unlink(name);
+    this.onChanged(name, undefined);
     this.audit.add('printer-removed', name);
   }
 
@@ -551,6 +590,14 @@ export class Printers {
     const rows = this.db.select().from(printers).orderBy(asc(printers.position)).all();
     return rows.map(({ position: _, ...printer }) => printer);
   }
+}
+
+/** Like `X 110, Z 50`, with only the axes that move. */
+export function placeText(to: Place): string {
+  return (['x', 'y', 'z'] as const)
+    .filter((axis) => to[axis] !== undefined)
+    .map((axis) => `${axis.toUpperCase()} ${to[axis]}`)
+    .join(', ');
 }
 
 /** The name of the model in a file name that `Prints` made. Other files keep theirs. */

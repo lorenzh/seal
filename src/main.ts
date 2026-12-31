@@ -30,6 +30,7 @@ const core = await openCore(ORCA_HOME, SEAL_DATA);
 const login = await openLogin(core, SEAL_DATA);
 core.printWatch.start();
 core.guard.start();
+core.heating.start();
 core.inspections.start();
 core.cleanup.start();
 const server = Bun.serve({

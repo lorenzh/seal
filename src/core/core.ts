@@ -11,6 +11,7 @@ import { ControlRequests } from './control-requests.ts';
 import { Diagnostics } from './diagnostics.ts';
 import { GitRepository } from './git.ts';
 import { Guard } from './guard.ts';
+import { Heating } from './heating.ts';
 import { Inspections } from './inspections.ts';
 import { Jobs } from './jobs.ts';
 import { Documents, Library } from './library.ts';
@@ -39,6 +40,7 @@ export type Core = {
   controlRequests: ControlRequests;
   printWatch: PrintWatch;
   guard: Guard;
+  heating: Heating;
   inspections: Inspections;
   settings: Settings;
   diagnostics: Diagnostics;
@@ -90,7 +92,8 @@ export async function openCore(
   );
   const prints = new Prints(jobs, printers, profiles, spools, audit, guard);
   const printRequests = new PrintRequests(prints, audit);
-  const controlRequests = new ControlRequests(printers, prints, audit);
+  const heating = new Heating(db, printers, prints, audit);
+  const controlRequests = new ControlRequests(printers, prints, heating, audit);
   const printWatch = new PrintWatch(db, printers);
   const calibrations = new Calibrations(
     db,
@@ -123,6 +126,7 @@ export async function openCore(
     controlRequests,
     printWatch,
     guard,
+    heating,
     inspections,
     settings,
     diagnostics: new Diagnostics(db, dataDir, orcaVersion),

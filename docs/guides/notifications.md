@@ -14,7 +14,7 @@ On the same page, you choose for all your devices:
 
 - An agent asks for something
 - A print is finished
-- A print needs help
+- A print needs help, or a heater doesn't turn off
 - Emergency pause
 - Print monitoring found something
 

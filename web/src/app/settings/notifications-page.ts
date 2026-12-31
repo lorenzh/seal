@@ -16,7 +16,7 @@ const KINDS: { name: keyof NoticeChoice; label: string; help: string }[] = [
   {
     name: 'help',
     label: 'A print needs help',
-    help: 'It failed, paused by itself or is not printing any more.',
+    help: 'It failed, paused by itself or is not printing any more. Also when Seal cannot turn a heater off.',
   },
   {
     name: 'emergency',

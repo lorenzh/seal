@@ -21,6 +21,7 @@ import type {
   Checks,
   Folder,
   Guard,
+  Heated,
   Job,
   Library,
   LibraryFile,
@@ -64,6 +65,8 @@ export class Seal {
 
   private readonly guardsResource = httpResource<Guard[]>(() => '/api/guards');
 
+  private readonly heatersResource = httpResource<Heated[]>(() => '/api/heaters');
+
   private readonly settingsResource = httpResource<Settings>(() => '/api/settings');
 
   readonly printers = lastValue(this.printersResource, []);
@@ -83,6 +86,8 @@ export class Seal {
   );
   /** Prints with the emergency pause. */
   readonly guards = lastValue(this.guardsResource, []);
+  /** What Seal heats right now. */
+  readonly heaters = lastValue(this.heatersResource, []);
   readonly settings = lastValue<Settings | undefined>(this.settingsResource, undefined);
   /** Shows more of what is going on inside. */
   readonly developer = computed(() => this.settings()?.developer ?? false);
@@ -106,6 +111,7 @@ export class Seal {
         this.askedResource.reload();
         this.controlsResource.reload();
         this.guardsResource.reload();
+        this.heatersResource.reload();
         this.settingsResource.reload();
       }
     }, TICK_MS);
@@ -125,6 +131,7 @@ export class Seal {
     this.askedResource.reload();
     this.controlsResource.reload();
     this.guardsResource.reload();
+    this.heatersResource.reload();
     this.settingsResource.reload();
   }
 
@@ -279,6 +286,12 @@ export class Seal {
   guardPrint(printer: string, on: boolean, file: string): Promise<unknown> {
     const path = `/api/printers/${encodeURIComponent(printer)}/guard`;
     return this.change(this.http.post(path, { on, file }));
+  }
+
+  /** Turns off the nozzle and the bed. */
+  turnHeatOff(printer: string): Promise<unknown> {
+    const path = `/api/printers/${encodeURIComponent(printer)}/heat-off`;
+    return this.change(this.http.post(path, {}));
   }
 
   changeSettings(change: SettingsChange): Promise<Settings> {

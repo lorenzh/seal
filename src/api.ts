@@ -8,7 +8,7 @@ import { RequestError } from './core/request-error.ts';
 import { NOTICE_KINDS, PROBLEM_KINDS } from './core/settings.ts';
 import { PLATES } from './orca/plates.ts';
 import { CONNECTIONS } from './printer/connections.ts';
-import { CONTROLS } from './printer/printer.ts';
+import { CONTROLS, HEATERS } from './printer/printer.ts';
 import { sliceInput } from './slice-input.ts';
 import { isArea, LEAST_PERCENT } from './vision/area.ts';
 
@@ -162,6 +162,13 @@ const ROUTES: Route[] = [
   ),
   route('DELETE', '/cameras/:id', ({ core, id }) => {
     core.cameras.remove(id);
+    return {};
+  }),
+
+  // What Seal heats, and turning it off.
+  route('GET', '/heaters', ({ core }) => core.heating.list()),
+  route('POST', '/printers/:id/heat-off', async ({ core, id }) => {
+    await core.heating.turnOff(id, HEATERS);
     return {};
   }),
 

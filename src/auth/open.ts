@@ -56,6 +56,10 @@ export async function openLogin(
     const notice = { title, body, path: '/printer', id: `${printer}/${file}` };
     send('emergency', { ...notice, seconds: NEWS_SECONDS });
   };
+  core.heating.onNews = ({ printer, title, body }) => {
+    const id = `heat/${printer}`;
+    send('help', { title, body, path: '/printer', id, seconds: NEWS_SECONDS });
+  };
   core.inspections.onNews = ({ printer, file, title, body }) => {
     const id = `checks/${printer}/${file}`;
     send('checks', { title, body, path: '/printer/checks', id, seconds: NEWS_SECONDS });

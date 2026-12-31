@@ -38,6 +38,10 @@ const ACTIONS: Record<
     ...{ name: 'Move head', busy: 'Moving', refuse: 'Do not move', done: 'The head moves' },
     note: 'When the printer does not know its position it homes first, down to the middle of the plate.',
   },
+  heat: {
+    ...{ name: 'Heat', busy: 'Heating', refuse: 'Do not heat', done: 'The printer heats up' },
+    note: 'Seal turns it off after 15 minutes, and you can do that earlier on the Printers page. Keep your hands off the nozzle and the bed.',
+  },
 };
 
 /** An agent wants to do something with a printer. Only the owner can let it, and has to prove that they are here. */
@@ -65,7 +69,11 @@ const ACTIONS: Record<
             <dd>{{ asked.printer }}</dd>
             @if (asked.position; as to) {
               <dt class="text-muted-foreground">To</dt>
-              <dd>X {{ to.x }}, Y {{ to.y }}, Z {{ to.z }} mm</dd>
+              <dd>{{ place(to) }} mm</dd>
+            }
+            @for (heater of heaters(); track heater.name) {
+              <dt class="text-muted-foreground">{{ heater.name }}</dt>
+              <dd>{{ heater.degrees }} °C</dd>
             }
             <dt class="text-muted-foreground">Asked at</dt>
             <dd>{{ time(asked.askedAt) }}</dd>
@@ -110,12 +118,28 @@ export class ControlRequestPage {
   protected readonly action = computed(() => ACTIONS[this.asked()?.action ?? 'pause']);
   protected readonly wish = computed(() => {
     const asked = this.asked();
-    return asked?.file ? `${asked.action} ${modelTitle(asked.file)}` : 'move the head';
+    if (asked?.file) return `${asked.action} ${modelTitle(asked.file)}`;
+    if (asked?.action !== 'heat') return 'move the head';
+    return `heat the ${Object.keys(asked.heat ?? {}).join(' and the ')}`;
+  });
+  protected readonly heaters = computed(() => {
+    const { nozzle, bed } = this.asked()?.heat ?? {};
+    return [
+      { name: 'Nozzle', degrees: nozzle },
+      { name: 'Bed', degrees: bed },
+    ].filter(({ degrees }) => degrees !== undefined);
   });
   protected readonly cameras = computed(() => {
     const printer = this.seal.printers().find(({ name }) => name === this.asked()?.printer);
     return printer?.online ? printer.status.cameras : [];
   });
+
+  protected place(to: NonNullable<AskedControl['position']>): string {
+    return (['x', 'y', 'z'] as const)
+      .filter((axis) => to[axis] !== undefined)
+      .map((axis) => `${axis.toUpperCase()} ${to[axis]}`)
+      .join(', ');
+  }
 
   protected time(date: string): string {
     return clock(new Date(date));

@@ -97,15 +97,15 @@ test('tells agents where each printer can print and which ones Seal can move', a
   expect(first.moveRange).toBeUndefined();
   expect(second.moveRange).toEqual({ x: [0, 350], y: [0, 350], z: [5, 345] });
 
-  const move = { action: 'move', position: { x: 340, y: 10, z: 50 } };
-  await expect(server.call('control_printer', { printer: 'Prusa', ...move })).rejects.toThrow(
+  const move = { x: 340, y: 10, z: 50 };
+  await expect(server.call('move_position', { printer: 'Prusa', ...move })).rejects.toThrow(
     'cannot move the head',
   );
-  expect(await server.call('control_printer', { printer: 'Voron', ...move })).toMatchObject({
+  expect(await server.call('move_position', { printer: 'Voron', ...move })).toMatchObject({
     state: 'waiting',
   });
-  const beyond = { ...move, position: { ...move.position, x: 351 } };
-  await expect(server.call('control_printer', { printer: 'Voron', ...beyond })).rejects.toThrow(
+  const beyond = { ...move, x: 351 };
+  await expect(server.call('move_position', { printer: 'Voron', ...beyond })).rejects.toThrow(
     'X has to be between 0 and 350',
   );
 });

@@ -25,6 +25,6 @@ export class ForbiddenError extends Error {
 export function requireOwner(): void {
   if (currentActor() === 'owner') return;
   throw new ForbiddenError(
-    'Only the owner can do this, in the web interface. Agents ask with start_print or control_printer',
+    'Only the owner can do this, in the web interface. Agents ask with their tools',
   );
 }

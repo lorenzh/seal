@@ -2,6 +2,7 @@ import {
   type AnySQLiteColumn,
   index,
   integer,
+  primaryKey,
   real,
   sqliteTable,
   text,
@@ -164,6 +165,18 @@ export const guardedPrints = sqliteTable('guarded_prints', {
   pausedBy: text('paused_by'),
   reason: text(),
 });
+
+/** Heaters that Seal turned on, and when it has to turn them off, also after a restart. */
+export const heatedPrinters = sqliteTable(
+  'heated_printers',
+  {
+    printer: text().notNull(),
+    heater: text({ enum: ['nozzle', 'bed'] }).notNull(),
+    target: integer().notNull(),
+    offAt: text('off_at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.printer, table.heater] })],
+);
 
 /** Running prints that the monitoring looks at, so that a restart does not forget what the owner knows. */
 export const followedPrints = sqliteTable('followed_prints', {

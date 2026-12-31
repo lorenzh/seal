@@ -33,6 +33,7 @@ export type ConnectionInfo = {
   /** Set when another port than the usual one may follow the address. */
   port?: number;
   canMove: boolean;
+  canHeat: boolean;
   /** Finds the machine profiles to choose from. */
   machines: string;
 };
@@ -43,6 +44,7 @@ export const CONNECTION_INFO: Record<Connection, Omit<ConnectionInfo, 'id'>> = {
     printers: 'Ender-3 V3 KE with its own firmware',
     testedWith: ['Ender-3 V3 KE'],
     canMove: true,
+    canHeat: true,
     machines: 'Ender-3 V3 KE',
   },
   moonraker: {
@@ -56,6 +58,7 @@ export const CONNECTION_INFO: Record<Connection, Omit<ConnectionInfo, 'id'>> = {
     },
     port: MOONRAKER_PORT,
     canMove: true,
+    canHeat: false,
     machines: '',
   },
   prusalink: {
@@ -69,6 +72,7 @@ export const CONNECTION_INFO: Record<Connection, Omit<ConnectionInfo, 'id'>> = {
     },
     port: 80,
     canMove: false,
+    canHeat: false,
     machines: 'Prusa',
   },
   bambu: {
@@ -82,6 +86,7 @@ export const CONNECTION_INFO: Record<Connection, Omit<ConnectionInfo, 'id'>> = {
     },
     serial: { help: 'The printer shows it under Settings, Device.' },
     canMove: false,
+    canHeat: false,
     machines: 'Bambu Lab',
   },
   elegoo: {
@@ -89,6 +94,7 @@ export const CONNECTION_INFO: Record<Connection, Omit<ConnectionInfo, 'id'>> = {
     printers: 'Centauri Carbon, also with OpenCentauri. Not the Centauri Carbon 2',
     testedWith: [],
     canMove: false,
+    canHeat: false,
     machines: 'Elegoo Centauri Carbon',
   },
 };

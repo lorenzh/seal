@@ -20,7 +20,7 @@ import { SettingsPane } from './settings-pane';
         </p>
         <p class="text-sm text-muted-foreground">
           A key also opens the web API of Seal, so this is no lock against an agent that has one. Only
-          deleting is locked there too, and printing and moving always need your yes.
+          deleting is locked there too, and printing, moving and heating always need your yes.
         </p>
       </div>
       @for (topic of topics(); track topic.topic; let index = $index) {

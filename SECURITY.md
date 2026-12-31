@@ -15,7 +15,8 @@ Anything that gets around one of these rules:
 - Without a login nobody sees or changes anything.
 - An agent can't start, resume, stop or move a printer by itself. It may pause a print when the owner turned the emergency
   pause on for that print.
-- An agent can't delete anything, and doesn't see the address or the password of a printer.
+- An agent can't delete anything until the owner turns on the tool for it.
+- An agent doesn't see the address or the password of a printer or a camera.
 - The password of a printer goes to that printer only, and the API key of the monitoring to TypeSafe only.
 - An uploaded file never runs as a page of Seal.
 

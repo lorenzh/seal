@@ -52,11 +52,15 @@ const SORT_KEY = 'spools.sort';
       </div>
       @if (seal.spools().length > 1) {
         <div class="flex flex-wrap items-center gap-2 border-b px-4 py-2">
-          <div role="group" aria-label="Colors" class="flex min-w-0 flex-[1_1_18rem] flex-wrap">
+          <div
+            role="group"
+            aria-label="Colors"
+            class="flex min-w-0 flex-[1_1_18rem] max-lg:-mx-4 max-lg:overflow-x-auto max-lg:px-4 max-lg:[scrollbar-width:none] lg:flex-wrap"
+          >
             @for (option of colors(); track option.name) {
               <button
                 type="button"
-                class="grid h-[44px] max-w-[52px] flex-[1_0_40px] place-items-center rounded-lg outline-none hover:bg-muted focus-visible:ring-3"
+                class="grid h-[44px] max-w-[52px] flex-[1_0_40px] place-items-center rounded-lg outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-inset"
                 [attr.aria-label]="option.name"
                 [attr.aria-pressed]="option.chosen"
                 [title]="option.name"

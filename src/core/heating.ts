@@ -20,6 +20,8 @@ const HEAT_MS = 15 * 60_000;
 /** A printer that answers late may still turn the heater on after Seal gave up waiting for it. */
 const SETTLE_MS = 2 * 60_000;
 const LOOK_MS = 15_000;
+/** Clocks get corrected by a little all the time. */
+const CLOCK_MS = 60_000;
 
 /** One heater that Seal turned on, and when it turns it off again. */
 export type Heated = typeof heatedPrinters.$inferSelect;
@@ -33,6 +35,8 @@ export class Heating {
   onNews: (news: HeatingNews) => void = () => {};
   /** Printers whose heaters did not turn off, so that the owner hears about it once. */
   private readonly stuck = new Set<string>();
+  /** Printers with a look on its way, which can wait for an upload to that printer. */
+  private readonly looking = new Set<string>();
 
   constructor(
     private readonly db: Db,
@@ -42,6 +46,8 @@ export class Heating {
   ) {
     printers.beforeChange = (printer) => this.refuseWhileHot(printer);
     printers.onChanged = (printer, name) => this.follow(printer, name);
+    // Not only at the next look: a pause and a resume in between would look like the heat of Seal.
+    prints.onStarted = (printer) => this.forget(printer, HEATERS);
   }
 
   list(): Heated[] {
@@ -55,10 +61,12 @@ export class Heating {
     { askedBy, begin }: { askedBy?: string; begin?: () => void } = {},
   ): Promise<void> {
     requireOwner();
-    return this.prints.inTurn(async () => {
+    return this.prints.inTurn(printer, async () => {
       const { device } = await this.printers.heatable(printer);
       begin?.();
       await device.requireHeat(heat);
+      // The owner may have removed or changed it while it answered. From the first entry on that is refused.
+      this.printers.requireHeatable(printer);
       const offAt = new Date(Date.now() + HEAT_MS).toISOString();
       // Before the command: a printer that answers late still has to be turned off later.
       for (const heater of HEATERS) {
@@ -77,44 +85,51 @@ export class Heating {
    * Refuses during a print, which needs its heat.
    */
   turnOff(printer: string, heaters: readonly Heater[]): Promise<void> {
-    return this.prints.inTurn(async () => {
-      const own = this.of(printer).length > 0;
+    return this.prints.inTurn(printer, async () => {
       await this.printers.heat(
         printer,
         Object.fromEntries(heaters.map((heater) => [heater, 0])),
-        own,
+        this.targetsOf(printer),
       );
       this.forget(printer, heaters);
       this.audit.add('heater-off', `${printer}: ${heaters.join(' and ')}`);
     });
   }
 
-  /** Looks again and again, one look after the other. */
+  /** Looks again and again. A printer that takes long does not keep the others waiting. */
   start(everyMs = LOOK_MS): void {
-    const next = async () => {
-      await this.look().catch((error) => console.error('Looking at the heaters failed:', error));
-      setTimeout(next, everyMs).unref();
-    };
-    next();
+    const look = () =>
+      this.look().catch((error) => console.error('Looking at the heaters failed:', error));
+    look();
+    setInterval(look, everyMs).unref();
   }
 
   /** Turns off what is due, and forgets heaters that are off or belong to a print by now. */
   async look(): Promise<void> {
-    for (const printer of new Set(this.list().map((heated) => heated.printer))) {
-      // Not while a print starts, which heats the printer itself.
-      await this.prints.inTurn(() => this.lookAt(printer));
-    }
+    const hot = new Set(this.list().map((heated) => heated.printer));
+    await Promise.all(
+      [...hot.difference(this.looking)].map(async (printer) => {
+        this.looking.add(printer);
+        try {
+          // Not while a print starts, which heats the printer itself.
+          await this.prints.inTurn(printer, () => this.lookAt(printer));
+        } finally {
+          this.looking.delete(printer);
+        }
+      }),
+    );
   }
 
   private async lookAt(printer: string): Promise<void> {
-    const isDue = () => this.of(printer).filter(({ offAt }) => Date.parse(offAt) <= Date.now());
+    if (!this.printers.has(printer)) return this.forget(printer, HEATERS);
+    const due = () => this.of(printer).filter(isDue);
     try {
       const { device } = await this.printers.get(printer);
       this.compare(printer, await device.status());
-      const heaters = isDue().map(({ heater }) => heater);
+      const heaters = due().map(({ heater }) => heater);
       if (!heaters.length) return;
       const off = Object.fromEntries(heaters.map((heater) => [heater, 0]));
-      await this.printers.heat(printer, off, true);
+      await this.printers.heat(printer, off, this.targetsOf(printer));
       const wasStuck = this.stuck.has(printer);
       this.forget(printer, heaters);
       const minutes = HEAT_MS / 60_000;
@@ -128,10 +143,12 @@ export class Heating {
         });
       }
     } catch (error) {
-      if (!(error instanceof PrinterError)) throw error;
-      if (!isDue().length || this.stuck.has(printer)) return;
+      const known = error instanceof PrinterError || error instanceof RequestError;
+      if (!known) console.error(`Looking at the heaters of ${printer} failed:`, error);
+      if (!due().length || this.stuck.has(printer)) return;
       this.stuck.add(printer);
-      const body = `Seal could not turn the heat off and keeps trying. ${error.message}`;
+      const reason = known ? ` ${error.message}` : '';
+      const body = `Seal could not turn the heat off and keeps trying.${reason}`;
       this.onNews({ printer, title: `Look at ${printer} now`, body });
     }
   }
@@ -150,7 +167,7 @@ export class Heating {
 
   /** With another address Seal could not turn it off. When it is overdue, the owner has to be able to. */
   private refuseWhileHot(printer: string): void {
-    if (this.of(printer).some(({ offAt }) => Date.parse(offAt) > Date.now())) {
+    if (this.of(printer).some((heated) => !isDue(heated))) {
       throw new RequestError(`Seal heats ${printer} right now. Turn the heat off first`);
     }
   }
@@ -168,6 +185,10 @@ export class Heating {
 
   private of(printer: string): Heated[] {
     return this.list().filter((heated) => heated.printer === printer);
+  }
+
+  private targetsOf(printer: string): Heat {
+    return Object.fromEntries(this.of(printer).map(({ heater, target }) => [heater, target]));
   }
 
   private put(heated: Heated): void {
@@ -190,6 +211,12 @@ export class Heating {
     }
     if (!this.of(printer).length) this.stuck.delete(printer);
   }
+}
+
+/** Also when it is further away than it can be, because then the clock went back. */
+function isDue({ offAt }: Heated): boolean {
+  const left = Date.parse(offAt) - Date.now();
+  return left <= 0 || left > HEAT_MS + CLOCK_MS;
 }
 
 /** Like `nozzle to 220 °C and bed to 60 °C`. */

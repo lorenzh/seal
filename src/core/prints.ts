@@ -10,6 +10,7 @@ import { RequestError } from './request-error.ts';
 import type { Spool, Spools } from './spools.ts';
 
 const CONFIRMATION_MS = 30 * 60 * 1000;
+const STARTS = Symbol('starts');
 
 export type PrintRequest = { jobId: string; printer: string; spoolId: string };
 
@@ -29,7 +30,10 @@ export type StartedPrint = { started: true; printer: string; file: string; spool
  */
 export class Prints {
   private readonly plans = new Map<string, { request: PrintRequest; expiresAt: number }>();
-  private lastStart: Promise<unknown> = Promise.resolve();
+  /** Runs as soon as a printer prints, which has its own temperatures from then on. */
+  onStarted: (printer: string) => void = () => {};
+  /** What comes last for each printer, and under `STARTS` the last start on any of them. */
+  private readonly last = new Map<string | typeof STARTS, Promise<unknown>>();
   private closing = false;
 
   constructor(
@@ -71,7 +75,7 @@ export class Prints {
   /** `guarded` turns on the emergency pause for this print. */
   start(request: PrintRequest, confirmationCode: string, guarded = false): Promise<StartedPrint> {
     requireOwner();
-    return this.inTurn(() => {
+    return this.startInTurn(request.printer, () => {
       const plan = this.plans.get(confirmationCode);
       if (!plan || plan.expiresAt < Date.now() || !Bun.deepEquals(plan.request, request)) {
         throw new RequestError(
@@ -83,25 +87,48 @@ export class Prints {
     });
   }
 
-  /** One start or move at a time, so that two calls cannot both find the printer ready. */
-  async inTurn<Result>(start: () => Promise<Result>): Promise<Result> {
+  /**
+   * One thing at a time for each printer, so that two calls cannot both find it ready. It never waits for
+   * another printer, because an upload takes minutes and a heater has to turn off in time.
+   */
+  async inTurn<Result>(printer: string, task: () => Promise<Result>): Promise<Result> {
+    this.requireOpen();
+    return this.after(printer, task);
+  }
+
+  /** Also one start at a time over all printers, so that two of them cannot count on the same filament. */
+  async startInTurn<Result>(printer: string, start: () => Promise<Result>): Promise<Result> {
+    this.requireOpen();
+    return this.after(STARTS, () => this.after(printer, start));
+  }
+
+  private requireOpen(): void {
     if (this.closing) throw new RequestError('Seal is restarting. Try again in a minute');
-    const result = this.lastStart.then(start);
-    this.lastStart = result.catch(() => undefined);
+  }
+
+  private after<Result>(
+    queue: string | typeof STARTS,
+    task: () => Promise<Result>,
+  ): Promise<Result> {
+    const result = (this.last.get(queue) ?? Promise.resolve()).then(task);
+    this.last.set(
+      queue,
+      result.catch(() => undefined),
+    );
     return result;
   }
 
   /**
-   * For the end of the server: refuses new starts and waits for the one on its way. Cut off in the middle, the
+   * For the end of the server: refuses anything new and waits for what is on its way. Cut off in the middle, the
    * printer could print while the spool stays full and the emergency pause off.
    */
   async close(): Promise<void> {
     this.closing = true;
-    await this.lastStart;
+    await Promise.all(this.last.values());
   }
 
   /**
-   * Checks once more and starts the printer. Call it only `inTurn`, and only after the yes of the
+   * Checks once more and starts the printer. Call it only `startInTurn`, and only after the yes of the
    * owner. `beforeStart` runs right before anything reaches the printer.
    */
   async print(
@@ -118,6 +145,7 @@ export class Prints {
     await printer.device.print(await this.jobs.gcodeFile(job.id), file, {
       texturedPlate: printer.plate === 'Textured PEI Plate',
     });
+    this.onStarted(printer.name);
     this.audit.add('print-started', `${printTitle(plan)}${askedBy ? `, asked by ${askedBy}` : ''}`);
     // The same job has the same file, and an earlier yes does not count for this print.
     if (guarded) this.guard.begin(printer.name, file);

@@ -23,6 +23,9 @@ const KE_MODEL = 'F005';
 const GCODE_DIR = '/usr/data/printer_data/gcodes';
 const STATES = ['idle', 'printing', 'finished', 'failed', 'stopped', 'paused'] as const;
 
+/** A change can arrive before the full status, and a target that is missing would look like a heater that is off. */
+const NEEDED = ['state', 'deviceState', 'targetNozzleTemp', 'targetBedTemp0'];
+
 const PARAMS: Record<Control, object> = {
   pause: { pause: 1 },
   resume: { pause: 0 },
@@ -41,7 +44,7 @@ export class CrealityPrinter extends Printer {
   /** Only listens. Safe while the printer works. */
   async status(): Promise<PrinterStatus> {
     return this.converse(undefined, (seen) =>
-      'state' in seen && 'deviceState' in seen ? readStatus(seen) : undefined,
+      NEEDED.every((key) => key in seen) ? readStatus(seen) : undefined,
     );
   }
 

@@ -192,16 +192,15 @@ export abstract class Printer {
 
   /**
    * Sets the temperatures of a printer that does nothing. Returns once the printer reports the targets, and not
-   * when it is hot. `own` is for turning off what Seal heated, also while the printer is busy with that.
+   * when it is hot. `own` is what Seal heated. It can turn that off while the printer is busy too.
    */
-  async heat(heat: Heat, own = false): Promise<void> {
+  async heat(heat: Heat, own: Heat = {}): Promise<void> {
     checkHeat(heat);
     await this.checkModel();
     const before = await this.status();
     const heaters = HEATERS.filter((heater) => heat[heater] !== undefined);
     const onlyOff = heaters.every((heater) => heat[heater] === 0);
-    if (!(own && onlyOff && ['busy', 'unknown'].includes(before.state)))
-      requireIdle(before, onlyOff);
+    if (!(onlyOff && isBusyWith(own, heaters, before))) requireIdle(before, onlyOff);
     await this.sendGcode(heaters.map((heater) => `${HEAT_CODES[heater]} S${heat[heater]}`));
     const done = await this.reports((now) =>
       heaters.every((heater) => Math.abs(now[heater].target - (heat[heater] ?? 0)) < 1),
@@ -248,6 +247,15 @@ export function requireReady(status: PrinterStatus): void {
 function requireIdle(status: PrinterStatus, onlyOff: boolean): void {
   const works = ['printing', 'paused', 'busy', 'unknown'].includes(status.state);
   if (!onlyOff || works) requireReady(status);
+}
+
+/**
+ * A print that goes on after a pause is busy too, but with its own temperatures. So only a target that is still
+ * the one of Seal can be turned off then. One that is 0 already does no harm.
+ */
+function isBusyWith(own: Heat, heaters: Heater[], status: PrinterStatus): boolean {
+  if (!['busy', 'unknown'].includes(status.state)) return false;
+  return heaters.every((heater) => [0, own[heater]].includes(status[heater].target));
 }
 
 /** Also keeps anything but whole numbers out of the G-code. */

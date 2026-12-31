@@ -25,8 +25,8 @@ export class PrintRequests extends Requests<PrintRequest> {
   }
 
   /** Starts the print. When the printer is not ready, the request keeps waiting. */
-  confirm(id: string, guarded = false): Promise<StartedPrint> {
-    return this.prints.inTurn(() =>
+  async confirm(id: string, guarded = false): Promise<StartedPrint> {
+    return this.prints.startInTurn(this.requireWaiting(id).printer, () =>
       this.carryOut(id, ({ jobId, printer, spoolId, agent }, begin) =>
         this.prints.print({ jobId, printer, spoolId }, { askedBy: agent, guarded }, begin),
       ),

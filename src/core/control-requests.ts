@@ -81,9 +81,10 @@ export class ControlRequests extends Requests<ControlRequest> {
   }
 
   confirm(id: string): Promise<void> {
-    return this.requireWaiting(id).action === 'move'
+    const { action, printer } = this.requireWaiting(id);
+    return action === 'move'
       ? // A move and the start of a print must not both find the printer ready. A stop waits for nobody.
-        this.prints.inTurn(() => this.do(id))
+        this.prints.inTurn(printer, () => this.do(id))
       : this.do(id);
   }
 

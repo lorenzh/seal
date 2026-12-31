@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, setSystemTime, test } from 'bun:test';
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { actAs } from '../src/core/actor.ts';
 import { jobs, session } from '../src/db/schema.ts';
 import { Browser } from './browser.ts';
 import { connect, PUBLIC_URL } from './client.ts';
@@ -335,6 +336,16 @@ test('the emergency pause is on only for the print that the owner chose it for',
   expect(server.core.guard.list()).toEqual([]);
 });
 
+test('a print that starts takes over the heat', async () => {
+  const { heating } = server.core;
+  await actAs('owner', () => heating.heat('Ender', { nozzle: 220 }));
+  expect(heating.list()).toHaveLength(1);
+  const { confirmationCode } = (await server.print(print)) as { confirmationCode: string };
+  await server.print({ ...print, confirmationCode });
+  expect(printer.status.state).toBe(1);
+  expect(heating.list()).toEqual([]);
+});
+
 test('finishes a start that is on its way before the server stops, and begins no other', async () => {
   const { prints } = server.core;
   const { confirmationCode } = (await server.print(print)) as { confirmationCode: string };
@@ -347,5 +358,5 @@ test('finishes a start that is on its way before the server stops, and begins no
   expect(await closed).toBe(true);
   expect(starts()).toBe(1);
   expect((await server.call('list_spools', {}))[0].remainingGrams).toBe(498);
-  await expect(prints.inTurn(async () => 'started')).rejects.toThrow('restarting');
+  await expect(prints.inTurn('Ender', async () => 'started')).rejects.toThrow('restarting');
 });

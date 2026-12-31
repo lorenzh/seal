@@ -375,18 +375,26 @@ export class Printers {
     this.audit.add('head-moved', `${name} to ${placeText(to)}${by(askedBy)}`);
   }
 
-  /** A printer that Seal can heat. Refuses all others. */
-  async heatable(name: string): ReturnType<Printers['get']> {
-    const { connection } = this.find(name);
-    if (CONNECTION_INFO[connection].canHeat) return this.get(name);
+  has(name: string): boolean {
+    return this.stored().some((printer) => printer.name === name);
+  }
+
+  /** Refuses a printer that Seal cannot heat, or that is gone. */
+  requireHeatable(name: string): void {
+    if (CONNECTION_INFO[this.find(name).connection].canHeat) return;
     throw new RequestError(`Seal cannot heat ${name}. Use the display of the printer`);
+  }
+
+  async heatable(name: string): ReturnType<Printers['get']> {
+    this.requireHeatable(name);
+    return this.get(name);
   }
 
   /**
    * Sets temperatures of a printer that does nothing. Only `Heating` calls it, which turns them off again. An
    * agent can only turn heaters off.
    */
-  async heat(name: string, heat: Heat, own = false): Promise<void> {
+  async heat(name: string, heat: Heat, own: Heat = {}): Promise<void> {
     if (Object.values(heat).some((degrees) => degrees !== 0)) requireOwner();
     const { device } = await this.heatable(name);
     try {
@@ -488,6 +496,8 @@ export class Printers {
     const after = onlyPlate ? merged : { ...merged, ...checkAccess(merged) };
     if (!onlyPlate) await this.checkProfile(after);
     this.checkFree(after, before);
+    // Once more, because a lot can happen while it reads the profile. Nothing waits from here on.
+    if (!onlyPlate) this.beforeChange(name);
     // The owner may have chosen other cameras or another area in the meantime.
     const { cameras: _, area: __, areaLive: ___, ...row } = after;
     this.db.update(printers).set(row).where(eq(printers.name, name)).run();

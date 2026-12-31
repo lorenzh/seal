@@ -28,6 +28,7 @@ let printer: FakePrinter;
 let other: FakePrinter;
 let db: Db;
 let printers: Printers;
+let prints: Prints;
 let heating: Heating;
 let news: HeatingNews[];
 
@@ -36,7 +37,7 @@ const open = () => {
   const connect = ({ host }: Access) => (host === PRINTER.host ? printer : other).connect();
   printers = new Printers(db, PROFILES, connect, new Audit(db));
   const none = undefined as never;
-  const prints = new Prints(none, printers, none, none, new Audit(db), none);
+  prints = new Prints(none, printers, none, none, new Audit(db), none);
   heating = new Heating(db, printers, prints, new Audit(db));
   heating.onNews = (entry) => news.push(entry);
 };
@@ -85,10 +86,11 @@ test('turns off after 15 minutes what it heated, on that printer only, also afte
   await heating.look();
   expect([targets(), targets(other), heating.list()]).toEqual([[0, 0], [0, 0], []]);
   const { entries } = new Audit(db).list();
-  expect(entries.filter(({ agent }) => agent === 'Seal').map(({ subject }) => subject)).toEqual([
-    'Second: nozzle, after 15 minutes',
+  const subjects = entries.filter(({ agent }) => agent === 'Seal').map(({ subject }) => subject);
+  expect(subjects.sort()).toEqual([
     'Ender: bed, after 15 minutes',
     'Ender: nozzle, after 15 minutes',
+    'Second: nozzle, after 15 minutes',
   ]);
   expect(news).toEqual([]);
 });
@@ -189,4 +191,114 @@ test('a hot printer keeps its address, and can go only when it is overdue', asyn
   expect(heating.list().map(({ printer }) => printer)).toEqual(['Old']);
   as(() => printers.remove('Old'));
   expect(heating.list()).toEqual([]);
+});
+
+test('a printer that cannot turn off does not keep the others hot, and the owner hears about it', async () => {
+  await heat({ nozzle: 220 });
+  await heat({ nozzle: 200 }, 'Second');
+  later(16);
+  await actAs('owner', () => printers.change('Ender', { connection: 'moonraker' }));
+  await heating.look();
+  expect(targets(other)).toEqual([0, 0]);
+  expect(news.map(({ printer }) => printer)).toEqual(['Ender']);
+});
+
+test('drops what it stored for a printer that is gone', async () => {
+  const offAt = new Date(0).toISOString();
+  db.insert(heatedPrinters).values({ printer: 'Gone', heater: 'nozzle', target: 220, offAt }).run();
+  await heating.look();
+  expect([heating.list(), news]).toEqual([[], []]);
+});
+
+test('heats nothing when the printer goes while it answers', async () => {
+  const begin = () => printers.remove('Ender');
+  const heats = actAs('owner', () => heating.heat('Ender', { nozzle: 220 }, { begin }));
+  await expect(heats).rejects.toThrow('There is no printer');
+  expect([targets(), heating.list()]).toEqual([[0, 0], []]);
+});
+
+test('an upload to one printer does not keep another one hot', async () => {
+  await heat({ nozzle: 200 }, 'Second');
+  await heat({ nozzle: 220 });
+  const upload = Promise.withResolvers<void>();
+  const start = prints.startInTurn('Ender', () => upload.promise);
+  await Bun.sleep(1);
+  later(16);
+  const look = heating.look();
+  // The next look comes while the first one still waits for the upload.
+  await heating.look();
+  while (targets(other)[0] !== 0) await Bun.sleep(5);
+  expect(targets()).toEqual([220, 0]);
+  await actAs({ id: 'a', name: 'Tester' }, () => heating.turnOff('Second', ['nozzle']));
+  upload.resolve();
+  await Promise.all([start, look]);
+  expect(targets()).toEqual([0, 0]);
+});
+
+test('starts wait for each other, also on two printers', async () => {
+  const first = Promise.withResolvers<void>();
+  const order: string[] = [];
+  const one = prints.startInTurn('Ender', () => first.promise.then(() => void order.push('one')));
+  const two = prints.startInTurn('Second', async () => void order.push('two'));
+  await prints.inTurn('Second', async () => void order.push('heat'));
+  first.resolve();
+  await Promise.all([one, two]);
+  expect(order).toEqual(['heat', 'one', 'two']);
+});
+
+test('never cools a print that goes on after a pause', async () => {
+  await heat({ nozzle: 220 });
+  // The printer heats up with the temperature of the print.
+  printer.status = { ...printer.status, state: 0, deviceState: 1, targetNozzleTemp: 210 };
+  await expect(heating.turnOff('Ender', ['nozzle'])).rejects.toThrow('busy');
+  later(16);
+  await heating.look();
+  expect(targets()).toEqual([210, 0]);
+});
+
+test('forgets the heat as soon as a print starts', async () => {
+  await heat({ nozzle: 220 });
+  await heat({ nozzle: 200 }, 'Second');
+  prints.onStarted('Ender');
+  expect(heating.list().map(({ printer }) => printer)).toEqual(['Second']);
+});
+
+test('turns off too when the clock goes back, but not for a small correction', async () => {
+  await heat({ nozzle: 220 });
+  later(-0.5);
+  await heating.look();
+  expect(targets()).toEqual([220, 0]);
+  later(-180);
+  await heating.look();
+  expect(targets()).toEqual([0, 0]);
+});
+
+test('keeps the address when the heat starts while the owner changes it', async () => {
+  const machine = PROFILES.machine;
+  const reading = Promise.withResolvers<void>();
+  PROFILES.machine = () => reading.promise.then(machine);
+  try {
+    const change = actAs('owner', () => printers.change('Ender', { host: '192.0.2.9' }));
+    PROFILES.machine = machine;
+    await heat({ nozzle: 220 });
+    reading.resolve();
+    await expect(change).rejects.toThrow('heats');
+  } finally {
+    PROFILES.machine = machine;
+  }
+  expect(heating.list()).toHaveLength(1);
+});
+
+test('does not take a status without the targets for a heater that is off', async () => {
+  await heat({ nozzle: 220 });
+  const { targetNozzleTemp: _, ...partial } = printer.status;
+  printer.status = partial;
+  later(3);
+  // A real clock, because it waits for the rest of the status.
+  setSystemTime();
+  db.update(heatedPrinters)
+    .set({ offAt: new Date(Date.now() + 10 * MINUTE).toISOString() })
+    .run();
+  await heating.look();
+  expect(heating.list()).toHaveLength(1);
 });

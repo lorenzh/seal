@@ -9,7 +9,7 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
 import { HlmProgress, HlmProgressIndicator } from '@spartan-ng/helm/progress';
 import { Seal, showError } from '../api/seal';
-import { PLATES, type Plate, type PrintControl, type Printer } from '../api/types';
+import { type Heated, PLATES, type Plate, type PrintControl, type Printer } from '../api/types';
 import { type Question, QuestionForm } from '../settings/question-form';
 import { Clock } from '../ui/clock';
 import { clock, duration, modelTitle } from '../ui/format';
@@ -358,15 +358,20 @@ export class PrinterPage {
     const heated = this.seal.heaters().filter(({ printer }) => printer === name);
     if (!heated.length) return undefined;
     const what = heated.map(({ heater, target }) => `${heater} to ${target} °C`).join(' and the ');
-    const offAt = Math.min(...heated.map((one) => Date.parse(one.offAt)));
-    const left = offAt - this.clock.now().getTime();
+    // Someone may have heated the bed later than the nozzle.
+    const together = new Set(heated.map(({ offAt }) => offAt)).size === 1;
+    const until = together
+      ? this.endOfHeat('It', heated[0])
+      : heated.map((one) => this.endOfHeat(`The ${one.heater}`, one)).join(' ');
+    return { what, until };
+  }
+
+  private endOfHeat(what: string, { offAt }: Heated): string {
+    const left = Date.parse(offAt) - this.clock.now().getTime();
+    if (left <= 0) return `${what} should be off by now. Seal keeps trying.`;
     // Rounded down, because the clock of the page can be a minute behind.
     const minutes = Math.max(1, Math.floor(left / 60_000));
-    const until =
-      left > 0
-        ? `It turns off at ${clock(new Date(offAt))}, in ${minutes} min.`
-        : 'It should be off by now. Seal keeps trying.';
-    return { what, until };
+    return `${what} turns off at ${clock(new Date(offAt))}, in ${minutes} min.`;
   }
 
   private describe(printer: Printer) {

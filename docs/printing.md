@@ -117,7 +117,13 @@ new target, and nobody waits until it is hot. `src/core/heating.ts` decides:
 - Only while the printer is ready, up to 260 °C for the nozzle and 100 °C for the bed. The owner has to say yes.
 - When each heater has to be off is stored before the command goes out. Seal looks every 15 seconds and turns it off
   after 15 minutes, also after a restart, and also when someone chose another temperature at the display since.
-- A print or a pause ends that at once, because the print needs its heat. Starts, moves and heating take turns.
+- A start ends that at once, because the print needs its heat. A look that sees a print or a pause does too.
+- Starts, moves and heating of one printer take turns, and no printer waits for another one. While Seal uploads a file
+  to a hot printer, the heater stays on until the upload is over, which can take up to 10 minutes.
+- While the printer is `busy`, only a target that is still the one of Seal gets turned off. A print that goes on after a
+  pause is busy too. When someone started one at the display while Seal was off, with exactly the same temperature, Seal
+  cannot tell them apart until it prints.
+- When the clock goes back by more than a minute, the heater turns off at the next look.
 - When it does not turn off, Seal tries again at every look and sends one notification.
 - A printer that Seal heats cannot get another address or be removed until the heat is off or overdue.
 - Nothing turns it off while Seal does not run.

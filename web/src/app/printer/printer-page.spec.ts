@@ -96,6 +96,22 @@ it('shows what Seal heats and for how long, and turns it off', async () => {
   http.expectOne('/api/printers/Ender/heat-off');
 });
 
+it('shows for each heater when it turns off, if that differs', async () => {
+  const [soon, later] = [4.5, 14.5].map((minutes) =>
+    new Date(Date.now() + minutes * 60_000).toISOString(),
+  );
+  const { page } = await open(
+    'idle',
+    [],
+    [
+      { printer: 'Ender', heater: 'nozzle', target: 220, offAt: soon },
+      { printer: 'Ender', heater: 'bed', target: 60, offAt: later },
+    ],
+  );
+  expect(page.textContent).toMatch(/The nozzle turns off at .+?, in 4 min\./);
+  expect(page.textContent).toMatch(/The bed turns off at .+?, in 14 min\./);
+});
+
 it('says nothing about heat while it prints', async () => {
   const offAt = new Date(Date.now() + 60_000).toISOString();
   const { page } = await open(

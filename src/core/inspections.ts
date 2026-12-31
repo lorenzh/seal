@@ -274,6 +274,7 @@ export class Inspections {
         const { name, status } = printer;
         // The same job has the same file when it prints again, and that is another print.
         if (status.ready && status.state !== 'busy') this.forget(name);
+        if (status.state === 'paused') this.settlePause(name, status.file);
         if (status.state !== 'printing') return;
         if (!status.camera || !hasBegun(status) || this.busy.has(name)) return;
         const print = this.follow(name, status.file);
@@ -360,6 +361,21 @@ export class Inspections {
     return print.told.has(this.mayPause(printer, print.file, kind) ? pausedFor(kind) : kind);
   }
 
+  /**
+   * A pause that seemed to fail worked late, or the owner paused the print. Either way it needs no other pause
+   * for the same problem after they resume it.
+   */
+  private settlePause(printer: string, file: string): void {
+    const print = this.followed.get(printer);
+    if (print?.file !== file) return;
+    const kinds = PROBLEMS.map(([kind]) => kind).filter(
+      (kind) => print.told.has(failedFor(kind)) && !print.told.has(pausedFor(kind)),
+    );
+    if (!kinds.length) return;
+    for (const kind of kinds) print.told.add(pausedFor(kind));
+    this.remember(printer, print);
+  }
+
   /** Two checks agree. Pauses the print for the problems that the owner chose, and tells them in any case. */
   private async report(
     printer: string,
@@ -369,15 +385,18 @@ export class Inspections {
     const words = problems.map(([, text]) => text).join(' and ');
     // Once for each kind and print: when the owner resumes it, they know about it.
     if (problems.some(([name]) => this.mayPause(printer, print.file, name))) {
+      const again = problems.every(([name]) => print.told.has(failedFor(name)));
+      let mark = pausedFor;
       try {
         const reason = `${words}, in two checks`;
         // It does not print right now. The next check looks again.
-        if (!(await this.guard.pauseByMonitoring(printer, print.file, reason))) return;
+        if (!(await this.guard.pauseByMonitoring(printer, print.file, reason, again))) return;
       } catch (error) {
-        // The owner knows already that the pause failed.
         if (!(error instanceof PrinterError)) throw error;
+        // The owner knows that now. The next check that sees the problem tries the pause again.
+        mark = failedFor;
       }
-      for (const [name] of problems) print.told.add(name).add(pausedFor(name));
+      for (const [name] of problems) print.told.add(name).add(mark(name));
       this.remember(printer, print);
       return;
     }
@@ -553,6 +572,11 @@ function together(judged: Judgement[]): Judgement {
 /** Remembers that it paused for this, next to the kinds that the owner heard about. */
 function pausedFor(kind: ProblemKind): string {
   return `paused for ${kind}`;
+}
+
+/** Remembers that the pause for this failed, so that it is tried again without telling the owner again. */
+function failedFor(kind: ProblemKind): string {
+  return `could not pause for ${kind}`;
 }
 
 /** The problems that it is sure to see. */

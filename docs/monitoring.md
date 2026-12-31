@@ -63,7 +63,8 @@ is the one of the check. For a loose part, for loose strands and to see the part
   does not let agents pause anything. The owner chooses which problems pause: at first a
   part that came off, many loose strands and a lump at the nozzle. A single strand only sends a notification, because it
   can be cut off later. When a part comes off after that, Seal still pauses. After a resume the same kind of problem does
-  not pause that print again. When the owner allows the pause only after they heard about a problem, it still pauses.
+  not pause that print again. When the pause fails, for example because the printer does not answer, the owner hears it
+  once, and every later check that confirms the problem tries again, until the print was paused. When the owner allows the pause only after they heard about a problem, it still pauses.
 - **Several cameras.** Seal reads them at the same time. Each one is judged on its own: the sharpest photos are chosen for each
   camera, and "two photos" means two of the same camera. Then the highest answer of all cameras counts, so one that sees a
   problem is enough. The second look may confirm it with another camera. That means more requests, and more chances for a

@@ -10,9 +10,13 @@ help against that. They are separate on purpose, and both are off until the owne
 | Turned on | For each print again | In the settings, for all prints |
 | Code | `src/core/guard.ts` | `src/core/inspections.ts`, `src/vision/` |
 
-An agent used the emergency pause on the real printer on 2026-12-30, and it paused the print. **Not tried there yet:** a
-pause by the monitoring, and the stop after 10 minutes. The monitoring runs with a real key since 2026-12-29. It missed
-both real problems, and was changed after that, see "A real failure".
+An agent used the emergency pause on the real printer on 2026-12-30, and it paused the print. The monitoring runs with a
+real key since 2026-12-29. It missed the first two real problems, and was changed after that, see "A real failure".
+
+On 2026-12-31 the monitoring paused a real print itself for the first time, after a part had come off. The first check
+answered 0.93 for `loose` and 0.98 for `tangle`, the second one agreed, and the printer was paused 43 seconds after the
+first. The check five minutes earlier missed it: the damage was in the photo already, but small and at the back of the
+plate, with 0.53 and 0.40. **Not tried there yet:** the stop after 10 minutes, because the print was stopped in the web interface before.
 
 All of this comes from one setup: an Ender-3 V3 KE with its own camera. On another printer the pause may take longer or not
 work, and another camera may give other answers. Keep an eye on the printer. If it can detect failed prints itself, use that,

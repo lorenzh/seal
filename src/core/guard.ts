@@ -119,22 +119,28 @@ export class Guard {
 
   /**
    * For the print monitoring, which knows whether the owner lets it pause this print. Does nothing when the
-   * print is not running any more.
+   * print is not running any more. With `again` the owner knows already that an earlier pause failed, so
+   * another failure is no news.
    */
-  async pauseByMonitoring(printer: string, file: string, reason: string): Promise<boolean> {
+  async pauseByMonitoring(
+    printer: string,
+    file: string,
+    reason: string,
+    again = false,
+  ): Promise<boolean> {
     const { device } = await this.printers.get(printer);
     const status = await device.status().catch((error) => {
-      this.tellNotPaused({ printer, file }, SEAL, reason, error);
+      if (!again) this.tellNotPaused({ printer, file }, SEAL, reason, error);
       throw error;
     });
     if (status.file !== file || status.state !== 'printing') return false;
     const known = this.find(printer);
     const forAgents = known?.file === file && known.forAgents;
-    await this.halt(this.put({ printer, file, forAgents }), SEAL, reason);
+    await this.halt(this.put({ printer, file, forAgents }), SEAL, reason, again);
     return true;
   }
 
-  private async halt(print: Stored, by: Agent, reason: string): Promise<void> {
+  private async halt(print: Stored, by: Agent, reason: string, again = false): Promise<void> {
     const { printer, file } = print;
     // Before the command: a printer that answers late still has to be stopped later.
     this.change(printer, { pausedAt: new Date().toISOString(), pausedBy: by.name, reason });
@@ -142,7 +148,7 @@ export class Guard {
     try {
       await this.printers.halt(printer, 'pause', file);
     } catch (error) {
-      this.tellNotPaused(print, by, reason, error);
+      if (!again) this.tellNotPaused(print, by, reason, error);
       throw error;
     }
     actAs(by, () => this.audit.add('guard-paused', `${title} on ${printer}: ${reason}`));

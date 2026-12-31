@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from 'bun:test';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,6 +7,7 @@ import { actAs } from '../src/core/actor.ts';
 import { Inspections } from '../src/core/inspections.ts';
 import type { Monitoring } from '../src/core/settings.ts';
 import { settings } from '../src/db/schema.ts';
+import { PrinterError } from '../src/printer/printer.ts';
 import { areaBelow } from '../src/vision/area.ts';
 import { preparePhoto, sharpness, viewsOf } from '../src/vision/photo.ts';
 import { judge, QUESTIONS, type Question, VisionError } from '../src/vision/typesafe.ts';
@@ -350,6 +351,68 @@ describe('the monitoring', () => {
     await inspections.look();
     expect(news).toEqual([expect.stringMatching(/^Look at .* now$/)]);
     expect(server.core.guard.list()).toEqual([]);
+  });
+
+  describe('when the pause fails', () => {
+    const bad = { ...FINE, blob: 0.9 };
+    /** Fails so many times before the printer takes the command. */
+    function failing(times: number) {
+      const halt = spyOn(server.core.printers, 'halt');
+      for (let i = 0; i < times; i++) halt.mockRejectedValueOnce(new PrinterError('No answer'));
+      return halt;
+    }
+    /** One check that sees the problem, and one that agrees. */
+    async function see() {
+      answers = [bad, bad];
+      await inspections.look();
+      later(5);
+    }
+
+    test('tries again at the next check, and tells the owner once', async () => {
+      change({ pause: true });
+      const halt = failing(2);
+      await see();
+      await see();
+      expect(halt).toHaveBeenCalledTimes(2);
+      expect(news).toEqual([expect.stringMatching(/^Look at .* now$/)]);
+
+      await see();
+      expect(halt).toHaveBeenCalledTimes(3);
+      expect(printer.commands.filter(({ method }) => method === 'set')).toHaveLength(1);
+      expect(news.slice(1)).toEqual([expect.stringContaining('is paused')]);
+    });
+
+    test('tries again after a restart, without telling the owner again', async () => {
+      change({ pause: true });
+      const halt = failing(2);
+      await see();
+      inspections = open();
+      await see();
+      expect(halt).toHaveBeenCalledTimes(2);
+      expect(news).toHaveLength(1);
+    });
+
+    test('does not try again without a second look that agrees', async () => {
+      change({ pause: true });
+      const halt = failing(1);
+      await see();
+      answers = [bad, FINE, FINE, FINE];
+      await inspections.look();
+      expect(halt).toHaveBeenCalledTimes(1);
+    });
+
+    test('leaves the print alone when it was paused after all and the owner resumed it', async () => {
+      change({ pause: true });
+      const halt = failing(1);
+      await see();
+      printer.status = { ...recorded, state: 5 };
+      await inspections.look();
+      layer(1);
+      later(5);
+      await see();
+      expect(halt).toHaveBeenCalledTimes(1);
+      expect(news).toHaveLength(1);
+    });
   });
 
   test('looks again later when the print was not running at the moment of the pause', async () => {

@@ -42,6 +42,10 @@ If your printer has no camera, or if you want to see it from another side, [use 
 Open Settings, Printers and choose the printer. "Settings" next to a printer on the Printers page leads there too.
 A printer that is switched off is in the list as well.
 
+You can rename a printer during a print. An [emergency pause](../monitoring.md#emergency-pause) keeps its
+original deadline. While it is active, Seal refuses a different address, connection type or serial number.
+Removing the printer cancels the automatic stop. It does not stop the print.
+
 ## When you change the plate
 
 Choose the new one under "Build plate on the printer" on the Printers page. A job that was sliced for another plate

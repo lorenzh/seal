@@ -44,7 +44,10 @@ export class Guard {
     private readonly printers: Printers,
     private readonly audit: Audit,
   ) {
-    printers.onChanged((printer, name) => this.follow(printer, name));
+    printers.onChanged((printer, name) => {
+      if (name !== undefined) this.stuck.delete(name);
+      if (this.stuck.delete(printer) && name !== undefined) this.stuck.add(name);
+    });
   }
 
   list(): Guarded[] {
@@ -252,18 +255,6 @@ export class Guard {
       .onConflictDoUpdate({ target: guardedPrints.printer, set: print })
       .run();
     return print;
-  }
-
-  /** A print goes on when its printer gets another name, and so does the time to answer. */
-  private follow(printer: string, name: string | undefined): void {
-    if (name === printer) return;
-    if (name !== undefined) {
-      // What is left there belongs to a printer that is gone.
-      this.forget(name);
-      this.change(printer, { printer: name });
-      if (this.stuck.has(printer)) this.stuck.add(name);
-    }
-    this.forget(printer);
   }
 
   private find(printer: string): Stored | undefined {

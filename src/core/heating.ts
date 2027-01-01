@@ -46,7 +46,10 @@ export class Heating {
     private readonly uptime = () => performance.now(),
   ) {
     printers.beforeChange = (printer) => this.refuseWhileHot(printer);
-    printers.onChanged((printer, name) => this.follow(printer, name));
+    printers.onChanged((printer, name) => {
+      if (this.stuck.delete(printer) && name !== undefined) this.stuck.add(name);
+      if (name === undefined) this.pruneDeadlines();
+    });
     // Not only at the next look: a pause and a resume in between would look like the heat of Seal.
     prints.onStarted = (printer) => this.forget(printer, HEATERS);
   }
@@ -194,18 +197,6 @@ export class Heating {
     }
   }
 
-  private follow(printer: string, name: string | undefined): void {
-    if (name === undefined) this.forget(printer, HEATERS);
-    else if (name !== printer) {
-      this.db
-        .update(heatedPrinters)
-        .set({ printer: name })
-        .where(eq(heatedPrinters.printer, printer))
-        .run();
-      if (this.stuck.delete(printer)) this.stuck.add(name);
-    }
-  }
-
   private isDue({ offAt }: Heated): boolean {
     const deadline = this.deadlines.get(offAt);
     if (deadline !== undefined) return deadline <= this.uptime();
@@ -241,6 +232,10 @@ export class Heating {
         .run();
     }
     if (!this.of(printer).length) this.stuck.delete(printer);
+    this.pruneDeadlines();
+  }
+
+  private pruneDeadlines(): void {
     const used = new Set(this.list().map(({ offAt }) => offAt));
     for (const offAt of this.deadlines.keys()) if (!used.has(offAt)) this.deadlines.delete(offAt);
   }

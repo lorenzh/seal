@@ -1,6 +1,6 @@
 import { asc, eq } from 'drizzle-orm';
 import type { Db } from '../db/database.ts';
-import { printers } from '../db/schema.ts';
+import { guardedPrints, heatedPrinters, printers } from '../db/schema.ts';
 import type { Plate } from '../orca/plates.ts';
 import { BAMBU_VENDOR, type BuildSpace } from '../orca/system-profiles.ts';
 import {
@@ -136,7 +136,7 @@ export class Printers {
     private readonly cameras = new Cameras(db, audit),
   ) {}
 
-  /** Calls this when a printer has another name, or none because it is gone. */
+  /** Called after a rename or removal commits, to update in-memory state. */
   onChanged(follow: (printer: string, name: string | undefined) => void): void {
     this.followers.push(follow);
   }
@@ -500,16 +500,45 @@ export class Printers {
     if (!onlyPlate) this.beforeChange(name);
     // The owner may have chosen other cameras or another area in the meantime.
     const { cameras: _, area: __, areaLive: ___, ...row } = after;
-    this.db.update(printers).set(row).where(eq(printers.name, name)).run();
-    if (!onlyPlate) {
-      this.unlink(name);
-      this.tellChanged(name, after.name);
-    }
-    if (plate && plate !== before.plate) this.audit.add('plate-changed', `${after.name}: ${plate}`);
-    if (!onlyPlate) {
-      const renamed = after.name === name ? '' : `, before ${name}`;
-      this.audit.add('printer-changed', `${after.name}${renamed}`);
-    }
+    this.db.transaction((tx) => {
+      // The address can change while we read the profile. A matching filename on a different
+      // printer does not give Seal permission to stop it.
+      const current = tx.select().from(printers).where(eq(printers.name, name)).get();
+      if (!current) throw new RequestError(`There is no printer "${name}"`);
+      const sameDevice =
+        current.connection === after.connection &&
+        current.serial === after.serial &&
+        isSamePlace(current, after);
+      if (
+        !sameDevice &&
+        tx.select().from(guardedPrints).where(eq(guardedPrints.printer, name)).get()
+      ) {
+        throw new RequestError(
+          'Keep the address, connection type and serial number while the emergency pause is active',
+        );
+      }
+      tx.update(printers).set(row).where(eq(printers.name, name)).run();
+      if (after.name !== name) {
+        // A leftover guard under the unused name belongs to an old printer.
+        tx.delete(guardedPrints).where(eq(guardedPrints.printer, after.name)).run();
+        tx.update(guardedPrints)
+          .set({ printer: after.name })
+          .where(eq(guardedPrints.printer, name))
+          .run();
+        tx.update(heatedPrinters)
+          .set({ printer: after.name })
+          .where(eq(heatedPrinters.printer, name))
+          .run();
+      }
+      if (plate && plate !== before.plate)
+        this.audit.add('plate-changed', `${after.name}: ${plate}`);
+      if (!onlyPlate) {
+        const renamed = after.name === name ? '' : `, before ${name}`;
+        this.audit.add('printer-changed', `${after.name}${renamed}`);
+      }
+    });
+    if (!onlyPlate) this.unlink(name);
+    if (after.name !== name) this.tellChanged(name, after.name);
   }
 
   /** Forgets a printer. A print that runs on it goes on. */
@@ -517,10 +546,14 @@ export class Printers {
     requireOwner();
     this.find(name);
     this.beforeChange(name);
-    this.db.delete(printers).where(eq(printers.name, name)).run();
+    this.db.transaction((tx) => {
+      tx.delete(printers).where(eq(printers.name, name)).run();
+      tx.delete(guardedPrints).where(eq(guardedPrints.printer, name)).run();
+      tx.delete(heatedPrinters).where(eq(heatedPrinters.printer, name)).run();
+      this.audit.add('printer-removed', name);
+    });
     this.unlink(name);
     this.tellChanged(name, undefined);
-    this.audit.add('printer-removed', name);
   }
 
   /** The name of a printer that a machine profile describes. */

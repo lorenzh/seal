@@ -342,3 +342,17 @@ test('no agent deletes or stops anything on its own', async () => {
   expect(await server.core.spools.list()).toHaveLength(1);
   expect(removed()).toEqual([]);
 });
+
+test('starts although a commit was cut off and left its locks', async () => {
+  await Bun.write(
+    data('profiles/filament/New.json'),
+    JSON.stringify(own('filament', 'New', 'PLA')),
+  );
+  for (const lock of ['index.lock', 'HEAD.lock', 'refs/heads/main.lock']) {
+    await Bun.write(data('profiles/.git', lock), '');
+  }
+  const again = await connect(join(dir, 'orca'), data(), () => printer.connect());
+  expect(await git('status', '--porcelain')).toBe('');
+  const { profiles } = await again.core.profiles.list('filament');
+  expect(profiles.map(({ name }) => name)).toContain('New');
+});

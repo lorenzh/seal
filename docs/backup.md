@@ -14,7 +14,7 @@ A backup in another place, like a private Git repository, should hold no secrets
 `database.json` has the addresses and serial numbers of the printers, but no password of a
 printer, no API key, and no address of a camera, because it can contain a password.
 The login, agents, devices, the activity, jobs with their G-code, checks and all photos stay out of it too.
-`src/db/backup.ts` decides.
+`src/db/backup.ts` decides. So a restored calibration has no job. It stays until someone deletes its filament profile.
 
 [Without Docker](without-docker.md) the commands here are `bun src/backup-cli.ts export` and the like. Start and stop the
 server the way you do it there.

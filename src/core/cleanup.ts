@@ -123,17 +123,23 @@ export class Cleanup {
   /** Deletes a user profile. Its history stays in the Git repository, and old jobs still know their settings. */
   async removeProfile(kind: 'machine' | 'process' | 'filament', name: string): Promise<void> {
     this.parts.settings.requireTool('delete_profile');
-    const { spools, printers, calibrations, profiles } = this.parts;
+    const { spools, printers, calibrations, profiles, jobs } = this.parts;
+    // A backup brings calibrations back, but not their jobs. Nothing else could delete these.
+    const left: string[] = [];
     if (kind === 'filament') {
       const spool = (await spools.list()).find((entry) => entry.filamentProfile === name);
       if (spool) throw new RequestError(`The spool "${spool.name}" uses this profile`);
-      if ((await calibrations.list(name)).length > 0) {
+      const ofJobs = (await calibrations.list(name)).map(({ jobId }) => jobId);
+      const known = new Set(jobs.ids());
+      if (ofJobs.some((id) => known.has(id))) {
         throw new RequestError('This profile has calibrations. Delete their jobs first');
       }
+      left.push(...ofJobs);
     }
     const printer = kind === 'machine' && printers.withProfile(name);
     if (printer) throw new RequestError(`The printer "${printer}" uses this profile`);
     await profiles.remove(kind, name);
+    for (const jobId of left) await calibrations.removeOfJob(jobId);
     this.audit.add('profile-removed', name);
   }
 

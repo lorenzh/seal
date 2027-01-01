@@ -163,6 +163,8 @@ export const guardedPrints = sqliteTable('guarded_prints', {
   /** Set once someone used it. */
   pausedAt: text('paused_at'),
   pausedBy: text('paused_by'),
+  /** Where the print stood when it was first seen paused. At a later layer someone resumed it. */
+  pausedLayer: integer('paused_layer'),
   reason: text(),
 });
 

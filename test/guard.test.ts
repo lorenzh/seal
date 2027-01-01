@@ -126,6 +126,84 @@ test('an answer of the owner keeps the print', async () => {
   expect(sent().filter((params) => 'stop' in (params as object))).toEqual([]);
 });
 
+const control = (action: string) =>
+  owner.json('POST', '/api/printers/Ender/control', { action, file });
+const stops = () => sent().filter((params) => 'stop' in (params as object));
+
+test('a pause of the owner at the same moment is no pause that nobody answered', async () => {
+  await turn(true);
+  const [own, agent] = await Promise.allSettled([control('pause'), pause()]);
+  expect(own).toMatchObject({ status: 'fulfilled', value: { status: 200 } });
+  expect(agent.status).toBe('rejected');
+  later(11);
+  await server.core.guard.look();
+  expect(stops()).toEqual([]);
+  expect(server.core.guard.list()).toEqual([{ printer: 'Ender', file, forAgents: true }]);
+});
+
+test('a resume counts at once, also when the owner pauses again right after it', async () => {
+  await turn(true);
+  await pause();
+  expect((await control('resume')).status).toBe(200);
+  expect((await control('pause')).status).toBe(200);
+  later(11);
+  await server.core.guard.look();
+  expect(stops()).toEqual([]);
+});
+
+test('a resume that the printer does not show yet counts too, a refused one does not', async () => {
+  await turn(true);
+  await pause();
+  printer.fault = 'ignores control';
+  expect((await control('resume')).status).toBe(502);
+  expect(server.core.guard.list()).toEqual([{ printer: 'Ender', file, forAgents: true }]);
+
+  printer.fault = 'none';
+  printer.status = { ...recorded };
+  await pause();
+  printer.model = 'other';
+  expect((await control('resume')).status).toBe(502);
+  printer.model = 'F005';
+  later(11);
+  await server.core.guard.look();
+  expect(stops()).toHaveLength(1);
+});
+
+test('a later pause is another one when someone resumed the print out of sight', async () => {
+  await turn(true);
+  await pause();
+  await server.core.guard.look();
+  // Resumed at the display while Seal was off. Then the print reached a planned pause.
+  printer.status = { ...printer.status, layer: Number(recorded.layer) + 5 };
+  later(60);
+  await server.core.guard.look();
+  expect(stops()).toEqual([]);
+  later(60);
+  await server.core.guard.look();
+  expect(stops()).toEqual([]);
+});
+
+test('a stop waits for a resume that is on its way', async () => {
+  printer.status = { ...recorded, state: 5 };
+  printer.slowMs = 150;
+  printer.busyMs = 2_000;
+  const [resume, stop] = await Promise.all([control('resume'), control('stop')]);
+  expect(resume.status).toBe(200);
+  // It heats up by now, and a KE would hang.
+  expect(stop).toMatchObject({ status: 502, body: { error: expect.stringContaining('busy') } });
+  expect(sent()).toEqual([{ pause: 0 }]);
+});
+
+test('a stop does not wait for a pause that the printer ignores', async () => {
+  printer.fault = 'ignores control';
+  const pausing = control('pause');
+  while (!sent().length) await Bun.sleep(5);
+  const stopping = control('stop');
+  while (sent().length < 2) await Bun.sleep(5);
+  expect(await Promise.race([pausing, 'still waits'])).toBe('still waits');
+  await Promise.all([pausing, stopping]);
+});
+
 test('is good for one print only', async () => {
   expect((await turn(true, 'other.gcode')).status).toBe(400);
   await turn(true);

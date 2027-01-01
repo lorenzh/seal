@@ -20,6 +20,7 @@ import {
   type Printer,
   PrinterError,
   type PrinterStatus,
+  UnconfirmedError,
 } from '../printer/printer.ts';
 import { type Area, USUAL_AREA } from '../vision/area.ts';
 import { requireOwner } from './actor.ts';
@@ -113,8 +114,9 @@ type Link = {
   printer: Printer;
   reading?: Reading;
   shutter: Shutter;
-  /** The owner has a command on its way. */
-  inHand?: boolean;
+  /** How many commands of the owner are on their way. */
+  inHand: number;
+  commands: Set<{ action: Control; done: Promise<unknown> }>;
 };
 
 /** The printers at home. Only the owner adds them and sees or changes their address. */
@@ -123,6 +125,9 @@ export class Printers {
 
   /** The owner changes a print, so its new state is no news. Called before and after. */
   onControl: (printer: string, action: Control, file: string) => void = () => {};
+
+  /** The owner paused or resumed a print. So nobody has to stop it for them. */
+  onAnswer: (printer: string, file: string) => void = () => {};
 
   /** Throws when a printer has to stay as it is for now. */
   beforeChange: (printer: string) => void = () => {};
@@ -335,23 +340,57 @@ export class Printers {
   async control(name: string, action: Control, file: string, askedBy?: string): Promise<void> {
     requireOwner();
     const link = this.link(this.find(name));
-    link.inHand = true;
+    link.inHand++;
     try {
-      await this.command(link, name, action, file);
+      await this.inOrder(link, action, () => this.command(link, name, action, file));
+      if (action !== 'stop') this.onAnswer(name, file);
+    } catch (error) {
+      if (action !== 'stop' && error instanceof UnconfirmedError) this.onAnswer(name, file);
+      throw error;
     } finally {
-      link.inHand = false;
+      link.inHand--;
     }
     this.audit.add(DONE[action], `${fileTitle(file)} on ${name}${by(askedBy)}`);
   }
 
   /**
    * Pauses or stops a print without the owner. Only `Guard` calls it, for a print that the owner allowed
-   * it for. It never gets in the way of the owner.
+   * it for. It never gets in the way of the owner. `begin` runs right before anything reaches the printer.
    */
-  async halt(name: string, action: 'pause' | 'stop', file: string): Promise<void> {
+  async halt(
+    name: string,
+    action: 'pause' | 'stop',
+    file: string,
+    begin: () => void = () => {},
+  ): Promise<void> {
     const link = this.link(this.find(name));
     if (link.inHand) throw new PrinterError('The owner controls the printer right now');
-    await this.command(link, name, action, file);
+    await this.inOrder(link, action, () => {
+      begin();
+      return this.command(link, name, action, file);
+    });
+  }
+
+  /**
+   * Keeps a resume apart from every other command, because a KE that gets a stop while it heats up to go on
+   * hangs. A stop does not wait for a pause: in an emergency every second counts.
+   */
+  private async inOrder(link: Link, action: Control, send: () => Promise<void>): Promise<void> {
+    for (;;) {
+      const ahead = [...link.commands].filter(
+        (other) => action === 'resume' || other.action === 'resume',
+      );
+      if (!ahead.length) break;
+      await Promise.allSettled(ahead.map(({ done }) => done));
+    }
+    const done = send();
+    const command = { action, done };
+    link.commands.add(command);
+    try {
+      await done;
+    } finally {
+      link.commands.delete(command);
+    }
   }
 
   private async command(link: Link, name: string, action: Control, file: string): Promise<void> {
@@ -590,7 +629,7 @@ export class Printers {
     if (known?.access === access) return known;
     known?.printer.close();
     const printer = this.open({ connection, host, secret, serial });
-    const link = { access, printer, shutter: new Shutter() };
+    const link: Link = { access, printer, shutter: new Shutter(), inHand: 0, commands: new Set() };
     this.links.set(name, link);
     return link;
   }

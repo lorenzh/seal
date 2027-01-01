@@ -44,6 +44,10 @@ export class Guard {
     private readonly printers: Printers,
     private readonly audit: Audit,
   ) {
+    printers.onAnswer = (printer, file) => {
+      const print = this.find(printer);
+      if (print?.pausedAt && print.file === file) this.release(print);
+    };
     printers.onChanged((printer, name) => {
       if (name !== undefined) this.stuck.delete(name);
       if (this.stuck.delete(printer) && name !== undefined) this.stuck.add(name);
@@ -147,11 +151,15 @@ export class Guard {
 
   private async halt(print: Stored, by: Agent, reason: string, again = false): Promise<void> {
     const { printer, file } = print;
-    // Before the command: a printer that answers late still has to be stopped later.
-    this.change(printer, { pausedAt: new Date().toISOString(), pausedBy: by.name, reason });
     const title = fileTitle(file);
     try {
-      await this.printers.halt(printer, 'pause', file);
+      await this.printers.halt(printer, 'pause', file, () =>
+        // Before the command: a printer that answers late still has to be stopped later.
+        this.change(printer, {
+          ...{ pausedAt: new Date().toISOString(), pausedBy: by.name },
+          ...{ pausedLayer: null, reason },
+        }),
+      );
     } catch (error) {
       if (!again) this.tellNotPaused(print, by, reason, error);
       throw error;
@@ -189,7 +197,10 @@ export class Guard {
     }
   }
 
-  private async compare(print: Stored, { state, file, ready }: PrinterStatus): Promise<void> {
+  private async compare(
+    print: Stored,
+    { state, file, ready, layer }: PrinterStatus,
+  ): Promise<void> {
     // The owner may have changed it while the printer answered.
     if (!Bun.deepEquals(this.find(print.printer), print)) return;
     if (file !== print.file || (ready && state !== 'busy')) {
@@ -198,12 +209,19 @@ export class Guard {
     }
     if (!print.pausedAt) return;
     const since = Date.now() - Date.parse(print.pausedAt);
-    if (state === 'printing' && since > RESUMED_MS) {
-      // The owner resumed it. That does not let agents pause it.
-      if (print.forAgents) this.put(print);
-      else this.forget(print.printer);
+    if (state === 'printing' && since > RESUMED_MS) return this.release(print);
+    if (state === 'paused') {
+      if (print.pausedLayer === null) this.change(print.printer, { pausedLayer: layer });
+      // It went on while Seal was off or could not reach the printer, and this is another pause.
+      else if (layer > print.pausedLayer) return this.release(print);
     }
     if (state === 'paused' && since >= ANSWER_MS) await this.stop(print);
+  }
+
+  /** The owner answered. That does not let agents pause a print that only the monitoring paused. */
+  private release(print: Stored): void {
+    if (print.forAgents) this.put(print);
+    else this.forget(print.printer);
   }
 
   private async stop(print: Stored): Promise<void> {
@@ -248,7 +266,10 @@ export class Guard {
     file,
     forAgents,
   }: Pick<Stored, 'printer' | 'file' | 'forAgents'>): Stored {
-    const print = { printer, file, forAgents, pausedAt: null, pausedBy: null, reason: null };
+    const print = {
+      ...{ printer, file, forAgents },
+      ...{ pausedAt: null, pausedBy: null, pausedLayer: null, reason: null },
+    };
     this.db
       .insert(guardedPrints)
       .values(print)

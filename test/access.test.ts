@@ -288,10 +288,11 @@ test('the owner and the keys from before the new name still get in', async () =>
   for (const column of ['area', 'area_live']) {
     db.run(`ALTER TABLE printers DROP COLUMN ${column}`);
   }
+  db.run('ALTER TABLE guarded_prints DROP COLUMN paused_layer');
   db.run('DROP TABLE cameras');
   db.run('DROP TABLE heated_printers');
   db.run(
-    'DELETE FROM __drizzle_migrations WHERE created_at IN (SELECT created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 4)',
+    'DELETE FROM __drizzle_migrations WHERE created_at IN (SELECT created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 5)',
   );
   expect((await signIn(PASSWORD)).signedIn).toBe(false);
 

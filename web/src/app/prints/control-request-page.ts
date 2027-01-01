@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
@@ -93,6 +100,7 @@ const ACTIONS: Record<
             }
             <app-proof-form
               [action]="action()"
+              [request]="asked.id"
               [allowed]="asked.action !== 'move' || free()"
               [confirm]="confirm"
               [refuse]="refuse"
@@ -110,7 +118,8 @@ export class ControlRequestPage {
   protected readonly seal = inject(Seal);
   private readonly router = inject(Router);
   protected readonly answered = ANSWERED;
-  protected readonly free = signal(false);
+  /** Counts for this request only. Another one opens in the same page. */
+  protected readonly free = linkedSignal({ source: this.id, computation: () => false });
 
   protected readonly asked = computed(() =>
     this.seal.askedControls().requests.find(({ id }) => id === this.id()),

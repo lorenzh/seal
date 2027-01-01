@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, setSystemTime, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { sql } from 'drizzle-orm';
 import { actAs } from '../src/core/actor.ts';
 import { guardedPrints } from '../src/db/schema.ts';
 import { Browser } from './browser.ts';
@@ -14,6 +15,7 @@ const OTHER = { ...recorded, printFileName: '/usr/data/other.gcode' };
 
 let dir: string;
 let printer: FakePrinter;
+let replacement: FakePrinter | undefined;
 let server: Awaited<ReturnType<typeof connect>>;
 let owner: Browser;
 let notices: Record<string, string>[];
@@ -32,7 +34,7 @@ beforeEach(async () => {
   server = await connect(
     join(dir, 'orca'),
     join(dir, 'data'),
-    () => printer.connect(),
+    ({ host }) => (host === 'second.test' && replacement ? replacement : printer).connect(),
     undefined,
     async (_, payload) => {
       notices.push(JSON.parse(String(payload)));
@@ -53,11 +55,14 @@ beforeEach(async () => {
 afterEach(async () => {
   setSystemTime();
   printer.stop();
+  replacement?.stop();
+  replacement = undefined;
   await rm(dir, { recursive: true, force: true });
 });
 
 const turn = (on: boolean, name = file) =>
   owner.json('POST', '/api/printers/Ender/guard', { on, file: name });
+const edit = (details: object) => owner.json('PATCH', '/api/printers/Ender', details);
 const pause = (reason = 'Strands everywhere') =>
   server.call('emergency_pause', { printer: 'Ender', reason });
 const later = (minutes: number) => setSystemTime(new Date(Date.now() + minutes * 60_000));
@@ -172,6 +177,66 @@ test('stays on when the owner gives the printer another name', async () => {
   await server.core.guard.look();
   expect(sent()).toEqual([{ pause: 1 }, { stop: 1 }]);
   expect(server.core.guard.list()).toEqual([]);
+});
+
+test('a change of address cannot give another printer the stop, even with a new name', async () => {
+  replacement = new FakePrinter();
+  // Someone paused the same file on a different printer, without an emergency pause.
+  replacement.status = { ...recorded, state: 5 };
+  await turn(true);
+  await pause();
+  later(6);
+  const changed = await edit({ name: 'New', host: 'second.test' });
+  later(3);
+  await server.core.guard.look();
+  expect(sent()).toEqual([{ pause: 1 }]);
+  later(1);
+  await server.core.guard.look();
+  expect(replacement.commands.filter(({ method }) => method === 'set')).toEqual([]);
+  expect(sent()).toEqual([{ pause: 1 }, { stop: 1 }]);
+  expect(changed.status).toBe(400);
+  expect(changed.body.error).toContain('emergency pause');
+  expect((await edit({ name: 'New', host: 'second.test' })).status).toBe(200);
+});
+
+test('keeps the device while a guard is armed or only the monitoring paused it', async () => {
+  await turn(true);
+  expect((await edit({ host: 'second.test' })).status).toBe(400);
+  expect((await edit({ connection: 'moonraker' })).status).toBe(400);
+  await turn(false);
+  await server.core.guard.pauseByMonitoring('Ender', file, 'Loose part');
+  expect((await edit({ host: 'second.test' })).status).toBe(400);
+  expect((await edit({ name: 'New' })).status).toBe(200);
+  expect(server.core.guard.list()[0]).toMatchObject({ printer: 'New', forAgents: false });
+  later(11);
+  await server.core.guard.look();
+  expect(sent()).toEqual([{ pause: 1 }, { stop: 1 }]);
+});
+
+test('a failed guard write rolls back the rename and keeps the original deadline', async () => {
+  await turn(true);
+  await pause();
+  const { db } = server.core;
+  const before = server.core.guard.list();
+  later(6);
+  db.run(sql`CREATE TEMP TRIGGER fail_guard_write BEFORE UPDATE ON guarded_prints
+    BEGIN SELECT RAISE(ABORT, 'guard write failed'); END;`);
+  try {
+    await expect(
+      actAs('owner', () => server.core.printers.change('Ender', { name: 'New' })),
+    ).rejects.toThrow();
+  } finally {
+    db.run(sql`DROP TRIGGER fail_guard_write`);
+  }
+  expect(server.core.printers.has('Ender')).toBe(true);
+  expect(server.core.printers.has('New')).toBe(false);
+  expect(server.core.guard.list()).toEqual(before);
+  expect(actions().map(([action]) => action)).not.toContain('printer-changed');
+  // Open the saved state again, without the original in-memory listeners or connection.
+  server = await connect(join(dir, 'orca'), join(dir, 'data'), () => printer.connect());
+  later(5);
+  await server.core.guard.look();
+  expect(sent()).toEqual([{ pause: 1 }, { stop: 1 }]);
 });
 
 test('ends at once when the owner removes the printer', async () => {

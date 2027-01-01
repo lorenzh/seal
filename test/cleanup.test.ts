@@ -278,6 +278,28 @@ test('deletes only a profile that nothing uses, and keeps its history', async ()
   ]);
 });
 
+test('a broken profile hides no others, and can be deleted', async () => {
+  await Bun.write(data('profiles/filament/Broken.json'), '{ "name": ');
+  await Bun.write(data('profiles/filament/List.json'), '[]');
+  const orphan = own('filament', 'Orphan', 'Gone from Orca');
+  await Bun.write(data('profiles/filament/Orphan.json'), JSON.stringify(orphan));
+  server = await connect(join(dir, 'orca'), data(), () => printer.connect());
+  for (const wanted of [undefined, ['My KE']]) {
+    const { profiles } = await server.core.profiles.list('filament', { printer: wanted });
+    const problems = Object.fromEntries(profiles.map(({ name, problem }) => [name, problem]));
+    expect(problems).toEqual({
+      Broken: expect.stringContaining('is broken'),
+      List: expect.stringContaining('is broken'),
+      Orphan: expect.stringContaining('Gone from Orca'),
+      'My PLA': undefined,
+      'My white PLA': undefined,
+      PLA: undefined,
+    });
+  }
+  await removeProfile('filament', 'My white PLA');
+  await removeProfile('filament', 'Broken');
+});
+
 test('an agent deletes with the tools that the owner turned on, and only with those', async () => {
   const allow = (...tools: string[]) =>
     asOwner(() =>

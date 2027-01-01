@@ -104,7 +104,7 @@ where a step or a skill names them. When that does not go, tell the user which o
     'list_profiles',
     {
       description:
-        'Lists profiles of one kind, at most 100. Pass the printer to see only processes and filaments that fit it.',
+        'Lists profiles of one kind, at most 100. One with a problem cannot be used, and it says why. Pass the printer to see only processes and filaments that fit it.',
       inputSchema: z.object({
         kind,
         printer: z.string().optional().describe('Name of a machine profile'),

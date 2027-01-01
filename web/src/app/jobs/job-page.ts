@@ -28,6 +28,7 @@ import {
 } from '../api/types';
 import { Spinner } from '../mascot/spinner';
 import { defaultProcess } from '../profiles/default-process';
+import { usableNames } from '../profiles/usable';
 import { sortSpools } from '../spools/sorting';
 import { BackLink } from '../ui/back-link';
 import { Clock } from '../ui/clock';
@@ -363,7 +364,7 @@ export class JobPage {
     return printer ? { url: '/api/profiles/process', params: { printer } } : undefined;
   });
   protected readonly processNames = computed(() =>
-    this.processes.hasValue() ? this.processes.value().profiles.map((profile) => profile.name) : [],
+    this.processes.hasValue() ? usableNames(this.processes.value()) : [],
   );
   protected readonly chosenProcess = this.choose(
     () => this.job()?.request.process ?? defaultProcess(this.processNames()),

@@ -139,6 +139,51 @@ test('is good for one print only', async () => {
   expect(sent()).toHaveLength(1);
 });
 
+test('stays on when the owner gives the printer another name', async () => {
+  const rename = (from: string, name: string) =>
+    owner.json('PATCH', `/api/printers/${from}`, { name });
+  await turn(true);
+  // Left from a printer that is gone, and of another one.
+  const left = { file: 'left.gcode', forAgents: true };
+  server.core.db
+    .insert(guardedPrints)
+    .values([
+      { ...left, printer: 'Old' },
+      { ...left, printer: 'Other' },
+    ])
+    .run();
+  expect((await rename('Ender', 'Old')).status).toBe(200);
+  expect(server.core.guard.list().map((print) => [print.printer, print.file])).toEqual(
+    expect.arrayContaining([
+      ['Old', file],
+      ['Other', 'left.gcode'],
+    ]),
+  );
+  await server.core.guard.look();
+  await server.call('emergency_pause', { printer: 'Old', reason: 'Strands' });
+  expect(sent()).toEqual([{ pause: 1 }]);
+
+  // The time to answer goes on.
+  later(6);
+  expect((await rename('Old', 'New')).status).toBe(200);
+  await server.core.guard.look();
+  expect(sent()).toHaveLength(1);
+  later(5);
+  await server.core.guard.look();
+  expect(sent()).toEqual([{ pause: 1 }, { stop: 1 }]);
+  expect(server.core.guard.list()).toEqual([]);
+});
+
+test('ends at once when the owner removes the printer', async () => {
+  await turn(true);
+  await pause();
+  expect((await owner.json('DELETE', '/api/printers/Ender')).status).toBe(200);
+  expect(server.core.guard.list()).toEqual([]);
+  later(11);
+  await server.core.guard.look();
+  expect(sent()).toEqual([{ pause: 1 }]);
+});
+
 test('tells the owner at once when the pause does not work', async () => {
   await turn(true);
   printer.fault = 'ignores control';

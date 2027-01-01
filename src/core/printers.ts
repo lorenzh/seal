@@ -126,8 +126,7 @@ export class Printers {
 
   /** Throws when a printer has to stay as it is for now. */
   beforeChange: (printer: string) => void = () => {};
-  /** A printer has another name now, or none because it is gone. */
-  onChanged: (printer: string, name: string | undefined) => void = () => {};
+  private readonly followers: ((printer: string, name: string | undefined) => void)[] = [];
 
   constructor(
     private readonly db: Db,
@@ -136,6 +135,11 @@ export class Printers {
     private readonly audit: Audit,
     private readonly cameras = new Cameras(db, audit),
   ) {}
+
+  /** Calls this when a printer has another name, or none because it is gone. */
+  onChanged(follow: (printer: string, name: string | undefined) => void): void {
+    this.followers.push(follow);
+  }
 
   hasAny(): boolean {
     return this.stored().length > 0;
@@ -499,7 +503,7 @@ export class Printers {
     this.db.update(printers).set(row).where(eq(printers.name, name)).run();
     if (!onlyPlate) {
       this.unlink(name);
-      this.onChanged(name, after.name);
+      this.tellChanged(name, after.name);
     }
     if (plate && plate !== before.plate) this.audit.add('plate-changed', `${after.name}: ${plate}`);
     if (!onlyPlate) {
@@ -515,7 +519,7 @@ export class Printers {
     this.beforeChange(name);
     this.db.delete(printers).where(eq(printers.name, name)).run();
     this.unlink(name);
-    this.onChanged(name, undefined);
+    this.tellChanged(name, undefined);
     this.audit.add('printer-removed', name);
   }
 
@@ -556,6 +560,10 @@ export class Printers {
     const link = { access, printer, shutter: new Shutter() };
     this.links.set(name, link);
     return link;
+  }
+
+  private tellChanged(printer: string, name: string | undefined): void {
+    for (const follow of this.followers) follow(printer, name);
   }
 
   private unlink(name: string): void {

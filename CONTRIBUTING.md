@@ -37,7 +37,8 @@ bun test
 bun run test:web
 ```
 
-After a change to `src/orca/`, `src/core/`, `scripts/` or the `Dockerfile`, run `bun run test:orca` too.
+After a change to `src/orca/`, `src/core/`, `scripts/` or the `Dockerfile`, run `bun run test:orca` too. GitHub runs it as well
+for a pull request that changes them.
 
 [AGENTS.md](AGENTS.md) says where things go and which rules a change has to keep. The most important one: nothing starts a
 print without the yes of the owner. You can use an AI agent for your change, but read what it wrote and try it before you

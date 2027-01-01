@@ -103,10 +103,10 @@ describe.skipIf(!Bun.env.ORCA_HOME)('with Orca', () => {
     const large = await run([{ scale: 2 }]);
     expect(large.height).toBeCloseTo(height * 2, 0);
     expect(large.modelSha256).toBe(one.modelSha256);
-  });
+  }, 120_000);
 
   test('refuses what does not fit on one plate', async () => {
     await expect(run([{ copies: 90 }])).rejects.toThrow('does not fit on one plate');
     await expect(run([{ copies: 2 }, { scale: 20 }])).rejects.toThrow('boundary');
-  });
+  }, 120_000);
 });

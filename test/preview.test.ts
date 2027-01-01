@@ -57,6 +57,43 @@ test('refuses what is not a model', () => {
   expect(() => drawPreview(bytes('solid a\nvertex 0 0 nothing'))).toThrow('not an STL file');
 });
 
+test('answers meanwhile, and gives up on a model that takes too long', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'preview-'));
+  try {
+    // Every triangle covers the whole picture.
+    const layers = Array.from({ length: 20_000 }, (_, i): Mesh['triangles'][number] => [
+      [0, 0, i / 1e4],
+      [100, 0, i / 1e4],
+      [50, 100, i / 1e4],
+    ]);
+    const models = new Models(dir, 300);
+    const { id: slow } = await models.add('slow.stl', new Mesh(layers).write());
+    const bracket = await Bun.file(join(FIXTURES, 'bracket.stl')).bytes();
+    const { id: good } = await models.add('good.stl', bracket);
+
+    let longest = 0;
+    let last = performance.now();
+    const beat = setInterval(() => {
+      longest = Math.max(longest, performance.now() - last);
+      last = performance.now();
+    }, 10);
+    const refused = models.preview(slow).catch((error) => error);
+    // It waits for the slow one, and that does not count against it.
+    expect(await models.preview(good)).toEqual(drawPreview(bracket));
+    clearInterval(beat);
+    expect(await refused).toMatchObject({ message: expect.stringContaining('too complex') });
+    expect(longest).toBeLessThan(250);
+    // Not drawn again, however often someone opens the page.
+    expect(models.preview(slow)).toBe(models.preview(slow));
+    expect(await models.preview(slow).catch((error) => error)).toBe(await refused);
+
+    const { id: broken } = await models.add('broken.stl', new TextEncoder().encode('x'));
+    await expect(models.preview(broken)).rejects.toThrow('not an STL file');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('draws a stored model once', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'preview-'));
   try {

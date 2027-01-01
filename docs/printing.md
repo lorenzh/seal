@@ -89,8 +89,8 @@ Seen on the real printer on 2026-12-29, with TPU at 210 °C in layer 3:
 - So a resume counts as done when the printer is `busy`, and nobody waits for the heat.
 - **Never send a stop while it heats up to go on.**
   [The notes by destinal](https://github.com/destinal/scribbler/blob/main/docs/creality-lan-protocol.md) say
-  that a KE hangs after that until it is switched off. Seal refuses it, and shows no buttons meanwhile. A stop that comes while a resume is on its way waits for it, and is
-  checked after that.
+  that a KE hangs after that until it is switched off. Seal refuses it, and shows no buttons meanwhile.
+  A stop that comes while a resume is on its way waits for it, and is checked after that.
 
 ### Moving the head
 

@@ -58,6 +58,15 @@ const CHOICE_KINDS = [
   ['process', 'process'],
   ['filament', 'filament'],
 ] as const;
+/** What a job needs to know about its profiles, as they were when it was made. */
+export type SliceBase = {
+  profileCommit: string;
+  /** Whose profiles Orca has to read. */
+  vendors: string[];
+  /** Who made the printer. */
+  vendor: string;
+};
+
 
 /** User profiles in the data volume, on top of the system profiles that ship with Orca. */
 export class Profiles {
@@ -142,8 +151,8 @@ export class Profiles {
     });
   }
 
-  /** Checks that the profiles exist and fit together, and returns the commit they come from. */
-  prepareSlice(choice: ProfileChoice): Promise<string> {
+  /** Checks that the profiles exist and fit together, and returns where they come from. */
+  prepareSlice(choice: ProfileChoice): Promise<SliceBase> {
     return this.exclusively(async () => {
       const printerNames = await this.lineage('machine', choice.printer);
       for (const kind of ['process', 'filament'] as const) {
@@ -153,7 +162,11 @@ export class Profiles {
           );
         }
       }
-      return this.repository.head();
+      const vendors = await Promise.all(
+        CHOICE_KINDS.map(([key, kind]) => this.vendor(kind, choice[key])),
+      );
+      const { vendor } = await this.machine(choice.printer);
+      return { profileCommit: await this.repository.head(), vendors, vendor };
     });
   }
 
@@ -190,11 +203,6 @@ export class Profiles {
       ...space.x.map((x) => `${x}x${space.y[1]}`),
     ];
     return { vendor, space: buildSpace(area ?? corners, height ?? space?.height) };
-  }
-
-  /** Whose profiles Orca has to read for a job. */
-  vendors(choice: ProfileChoice): Promise<string[]> {
-    return Promise.all(CHOICE_KINDS.map(([key, kind]) => this.vendor(kind, choice[key])));
   }
 
   private async vendor(kind: ProfileKind, name: string): Promise<string> {

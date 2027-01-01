@@ -13,7 +13,9 @@ reading all of them takes much longer.
 - **Saving.** Orca reads the changed profile before it is committed. A value that does not come back as
   it went in is refused.
 - **Slicing.** A job records the profile commit when it is created, and slices with the files of that
-  commit even if a profile changes while it waits.
+  commit even if a profile changes or is deleted while it waits.
+- **Broken files.** A profile that Seal cannot read, or whose parent Orca no longer ships, stays in the list with its
+  problem. Nothing offers it for slicing, and it does not hide the others.
 - **Listing.** Orca ships its system profiles in a binary file. `scripts/index-profiles.ts` reads
   their names, vendors, printers and build spaces from Orca's repository while the image is built. Prusa describes
   its printers with conditions, which the script evaluates. It fails on a condition it does not know.

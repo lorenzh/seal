@@ -27,9 +27,14 @@ const COMPRESSED = [
 
 /**
  * Serves the built web interface. Its addresses, like `/spools`, all get the same page. `accepts` is the
- * header `Accept-Encoding` of the request.
+ * header `Accept-Encoding` of the request. `opensPage` is whether a browser opens the address as a page.
  */
-export async function webFile(dir: string, pathname: string, accepts = ''): Promise<Response> {
+export async function webFile(
+  dir: string,
+  pathname: string,
+  accepts = '',
+  opensPage = false,
+): Promise<Response> {
   // The URL parser has resolved `..` already. Encoded ones stay encoded and match no file.
   const file = Bun.file(join(dir, pathname));
   if (pathname !== '/' && (await file.exists())) {
@@ -49,7 +54,9 @@ export async function webFile(dir: string, pathname: string, accepts = ''): Prom
     return new Response(file, { headers });
   }
   const page = Bun.file(join(dir, 'index.html'));
-  if (/\.\w+$/.test(pathname) || !(await page.exists())) {
+  // The name of a profile can end like a file, such as `PLA v1.2`.
+  const isFile = /\.\w+$/.test(pathname) && !opensPage;
+  if (isFile || !(await page.exists())) {
     return Response.json({ error: 'Not found' }, { status: 404 });
   }
   return new Response(page, {

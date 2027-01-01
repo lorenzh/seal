@@ -1,4 +1,4 @@
-# Runs what a runner can do without OrcaSlicer. `bun run test:orca` stays a local check.
+# Runs what a runner can do without OrcaSlicer. `orca.yml` runs the tests that need it.
 name: Check
 
 on:

@@ -79,7 +79,9 @@ const KINDS: { kind: ProfileKind; name: string }[] = [
                   <span class="truncate" [class.font-medium]="profile.source === 'user'">{{
                     short(profile.name)
                   }}</span>
-                  @if (profile.inherits; as parent) {
+                  @if (profile.problem; as problem) {
+                    <span class="text-sm text-destructive wrap-anywhere">{{ problem }}</span>
+                  } @else if (profile.inherits; as parent) {
                     <span class="truncate text-sm text-muted-foreground">Based on {{ short(parent) }}</span>
                   }
                 </a>

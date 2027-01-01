@@ -189,7 +189,13 @@ export type Spool = SpoolDetails & {
 
 export type ProfileKind = 'filament' | 'process' | 'machine';
 export type SettingValue = string | string[];
-export type ProfileSummary = { name: string; source: 'user' | 'system'; inherits?: string };
+export type ProfileSummary = {
+  name: string;
+  source: 'user' | 'system';
+  inherits?: string;
+  /** Why it cannot be used. */
+  problem?: string;
+};
 export type ProfileList = { total: number; profiles: ProfileSummary[] };
 
 export type Profile = ProfileSummary & {

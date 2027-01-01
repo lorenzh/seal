@@ -25,6 +25,7 @@ import {
   type ProfileList,
 } from '../api/types';
 import { STATES } from '../printer/states';
+import { usableNames } from '../profiles/usable';
 import { CameraPicks } from './camera-picks';
 import { type Question, QuestionForm } from './question-form';
 import { SettingsPane } from './settings-pane';
@@ -331,7 +332,7 @@ export class PrinterForm {
     computation: (list, previous) => list ?? previous?.value ?? { total: 0, profiles: [] },
   });
   protected readonly machines = computed(() => {
-    const names = this.listed().profiles.map((profile) => profile.name);
+    const names = usableNames(this.listed());
     const current = this.model().profile;
     return !current || names.includes(current) ? names : [current, ...names];
   });

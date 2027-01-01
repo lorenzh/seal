@@ -17,6 +17,7 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmNativeSelect, HlmNativeSelectOption } from '@spartan-ng/helm/native-select';
 import { Seal, showError } from '../api/seal';
 import type { ProfileList, Spool } from '../api/types';
+import { usableNames } from '../profiles/usable';
 import { BackLink } from '../ui/back-link';
 import { day, grams, HEX_COLOR, modelTitle, shortName } from '../ui/format';
 import { RemoveButton } from '../ui/remove-button';
@@ -138,9 +139,7 @@ export class SpoolForm {
     return { url: '/api/profiles/filament', params: { printer } };
   });
   protected readonly profileNames = computed(() => {
-    const names = this.profiles.hasValue()
-      ? this.profiles.value().profiles.map((profile) => profile.name)
-      : [];
+    const names = this.profiles.hasValue() ? usableNames(this.profiles.value()) : [];
     const current = this.saved().filamentProfile;
     return current && !names.includes(current) ? [current, ...names] : names;
   });

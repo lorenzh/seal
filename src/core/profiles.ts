@@ -29,7 +29,13 @@ type ProfileFile = {
   [setting: string]: SettingValue | undefined;
 };
 
-export type ProfileSummary = { name: string; source: 'user' | 'system'; inherits?: string };
+export type ProfileSummary = {
+  name: string;
+  source: 'user' | 'system';
+  inherits?: string;
+  /** Why it cannot be used. */
+  problem?: string;
+};
 
 export type Profile = ProfileSummary & {
   kind: ProfileKind;
@@ -52,12 +58,6 @@ export type SaveProfile = {
   reason: string;
 };
 
-export type ProfileChoice = { printer: string; process: string; filament: string };
-const CHOICE_KINDS = [
-  ['printer', 'machine'],
-  ['process', 'process'],
-  ['filament', 'filament'],
-] as const;
 /** What a job needs to know about its profiles, as they were when it was made. */
 export type SliceBase = {
   profileCommit: string;
@@ -67,6 +67,12 @@ export type SliceBase = {
   vendor: string;
 };
 
+export type ProfileChoice = { printer: string; process: string; filament: string };
+const CHOICE_KINDS = [
+  ['printer', 'machine'],
+  ['process', 'process'],
+  ['filament', 'filament'],
+] as const;
 
 /** User profiles in the data volume, on top of the system profiles that ship with Orca. */
 export class Profiles {
@@ -92,10 +98,16 @@ export class Profiles {
 
     for (const name of await this.userProfileNames(kind)) {
       if (!name.toLowerCase().includes(search)) continue;
-      const madeFor = await this.compatiblePrinters(kind, name);
-      if (printerNames && !fits(madeFor, printerNames)) continue;
-      const { inherits } = await this.readFile(kind, name);
-      matches.push({ name, source: 'user', inherits, specific: true });
+      try {
+        const madeFor = await this.compatiblePrinters(kind, name);
+        if (printerNames && !fits(madeFor, printerNames)) continue;
+        const { inherits } = await this.readFile(kind, name);
+        matches.push({ name, source: 'user', inherits, specific: true });
+      } catch (error) {
+        if (!(error instanceof RequestError)) throw error;
+        // Someone changed it by hand, or Orca dropped its parent. That must not hide the others.
+        matches.push({ name, source: 'user', problem: error.message, specific: true });
+      }
     }
     for (const { name, compatiblePrinters } of this.system.list(kind)) {
       if (!name.toLowerCase().includes(search)) continue;
@@ -134,7 +146,8 @@ export class Profiles {
         throw new RequestError(`There is no ${kind} profile "${name}" of your own`);
       }
       for (const other of await this.userProfileNames(kind)) {
-        if ((await this.readFile(kind, other)).inherits === name) {
+        // One that cannot be read inherits nothing, and is the first that someone wants to delete.
+        if ((await this.readFile(kind, other).catch(() => undefined))?.inherits === name) {
           throw new RequestError(`"${other}" inherits this profile`);
         }
       }
@@ -393,8 +406,11 @@ export class Profiles {
     return Bun.file(join(this.repository.path, relativePath(kind, name))).exists();
   }
 
-  private readFile(kind: ProfileKind, name: string): Promise<ProfileFile> {
-    return Bun.file(join(this.repository.path, relativePath(kind, name))).json();
+  private async readFile(kind: ProfileKind, name: string): Promise<ProfileFile> {
+    const text = await Bun.file(join(this.repository.path, relativePath(kind, name))).text();
+    const file = parseObject(text);
+    if (file) return file;
+    throw new RequestError(`The file of the ${kind} profile "${name}" is broken`);
   }
 
   private exclusively<T>(task: () => Promise<T>): Promise<T> {
@@ -415,6 +431,17 @@ function checkNewName(name: string): void {
   checkName(name);
   if (name.endsWith(SYSTEM_SUFFIX) || name.trim() !== name || Buffer.byteLength(name) > 200) {
     throw new RequestError(`"${name}" is not a valid name for a new profile`);
+  }
+}
+
+function parseObject(text: string): ProfileFile | undefined {
+  try {
+    const value: unknown = JSON.parse(text);
+    return typeof value === 'object' && value && !Array.isArray(value)
+      ? (value as ProfileFile)
+      : undefined;
+  } catch {
+    return undefined;
   }
 }
 

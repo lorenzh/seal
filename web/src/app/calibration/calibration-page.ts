@@ -24,6 +24,7 @@ import {
   type ProfileList,
 } from '../api/types';
 import { defaultProcess } from '../profiles/default-process';
+import { usableNames } from '../profiles/usable';
 import { BackLink } from '../ui/back-link';
 import { day, shortName } from '../ui/format';
 import { CalibrationStep } from './calibration-step';
@@ -157,8 +158,7 @@ export class CalibrationPage {
     return printer ? { url: '/api/profiles/process', params: { printer } } : undefined;
   });
   protected readonly process = computed(() => {
-    const profiles = this.processes.hasValue() ? this.processes.value().profiles : [];
-    return defaultProcess(profiles.map(({ name }) => name));
+    return defaultProcess(this.processes.hasValue() ? usableNames(this.processes.value()) : []);
   });
 
   protected readonly steps = computed(() => {

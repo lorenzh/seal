@@ -46,7 +46,7 @@ export class Heating {
     private readonly uptime = () => performance.now(),
   ) {
     printers.beforeChange = (printer) => this.refuseWhileHot(printer);
-    printers.onChanged = (printer, name) => this.follow(printer, name);
+    printers.onChanged((printer, name) => this.follow(printer, name));
     // Not only at the next look: a pause and a resume in between would look like the heat of Seal.
     prints.onStarted = (printer) => this.forget(printer, HEATERS);
   }

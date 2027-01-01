@@ -43,7 +43,9 @@ export class Guard {
     private readonly db: Db,
     private readonly printers: Printers,
     private readonly audit: Audit,
-  ) {}
+  ) {
+    printers.onChanged((printer, name) => this.follow(printer, name));
+  }
 
   list(): Guarded[] {
     return this.stored().map(({ printer, file, forAgents, pausedAt, pausedBy, reason }) => ({
@@ -176,7 +178,7 @@ export class Guard {
       try {
         status = await (await this.printers.get(print.printer)).device.status();
       } catch (error) {
-        // The owner removed or renamed it. A printer that is off says nothing about its print.
+        // The owner removed it. A printer that is off says nothing about its print.
         if (error instanceof RequestError) this.forget(print.printer);
         continue;
       }
@@ -250,6 +252,18 @@ export class Guard {
       .onConflictDoUpdate({ target: guardedPrints.printer, set: print })
       .run();
     return print;
+  }
+
+  /** A print goes on when its printer gets another name, and so does the time to answer. */
+  private follow(printer: string, name: string | undefined): void {
+    if (name === printer) return;
+    if (name !== undefined) {
+      // What is left there belongs to a printer that is gone.
+      this.forget(name);
+      this.change(printer, { printer: name });
+      if (this.stuck.has(printer)) this.stuck.add(name);
+    }
+    this.forget(printer);
   }
 
   private find(printer: string): Stored | undefined {

@@ -36,6 +36,7 @@ alone or together with Seal.
 
 - An agent can never start, resume, stop or move anything with it, or turn it on.
 - It is stored in `guarded_prints`, so a restart of the server does not forget a paused print.
+- It stays on when the printer gets another name, and the time to answer goes on. It ends when the printer is removed.
 - When the pause does not work, the owner hears that at once, and the print is still stopped if it paused later.
 - Seal sends the stop only while the printer reports `paused`. While it heats up to go on, a KE would hang.
 

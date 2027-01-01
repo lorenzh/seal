@@ -1,5 +1,12 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideVideo } from '@ng-icons/lucide';
@@ -199,7 +206,7 @@ import { goesOn, problemOf, STATES } from './states';
                 }
                 @if (!printer.guard?.paused) {
                   <app-guard-choice
-                    [on]="!!printer.guard?.forAgents"
+                    [on]="printer.guarded"
                     [disabled]="!!busy()"
                     (onChange)="guard(printer.name, $event, status.file)"
                   />
@@ -278,6 +285,19 @@ export class PrinterPage {
     undefined,
   );
 
+  /**
+   * What was chosen and is on its way, until the server answers with what it has. Without this, a choice that
+   * failed would stay on the page.
+   */
+  private readonly guarding = linkedSignal<unknown, Record<string, boolean>>({
+    source: this.seal.guards,
+    computation: () => ({}),
+  });
+  private readonly plating = linkedSignal<unknown, Record<string, Plate>>({
+    source: this.seal.printers,
+    computation: () => ({}),
+  });
+
   protected readonly printers = computed(() =>
     this.seal.printers().map((printer) => this.describe(printer)),
   );
@@ -299,9 +319,21 @@ export class PrinterPage {
     return this.command(printer, () => this.seal.controlPrint(printer, action, file));
   }
 
-  protected guard(printer: string, on: boolean, file: string): Promise<void> {
+  protected async guard(printer: string, on: boolean, file: string): Promise<void> {
     const done = `Emergency pause is ${on ? 'on' : 'off'}`;
-    return this.command(printer, () => this.seal.guardPrint(printer, on, file), done);
+    this.guarding.set({ [printer]: on });
+    await this.command(
+      printer,
+      async () => {
+        try {
+          await this.seal.guardPrint(printer, on, file);
+        } catch (error) {
+          this.guarding.set({});
+          throw error;
+        }
+      },
+      done,
+    );
   }
 
   protected turnHeatOff(printer: string): Promise<void> {
@@ -349,8 +381,10 @@ export class PrinterPage {
   }
 
   protected async changePlate(printer: string, plate: Plate): Promise<void> {
-    const saved = await this.seal.save(() => this.seal.changePlate(printer, plate));
-    if (!saved) this.seal.refresh();
+    this.plating.update((plates) => ({ ...plates, [printer]: plate }));
+    if (await this.seal.save(() => this.seal.changePlate(printer, plate))) return;
+    this.plating.update(({ [printer]: _, ...others }) => others);
+    this.seal.refresh();
   }
 
   /** What Seal heats there. A print has its own temperatures. */
@@ -375,7 +409,8 @@ export class PrinterPage {
   }
 
   private describe(printer: Printer) {
-    const { name, plate } = printer;
+    const { name } = printer;
+    const plate = this.plating()[name] ?? printer.plate;
     const requests = this.seal.waitingPrints().filter((asked) => asked.printer === name);
     const controls = this.seal.waitingControls().filter((asked) => asked.printer === name);
     if (!printer.online) {
@@ -393,6 +428,7 @@ export class PrinterPage {
         watched: false,
         view: name,
         guard: undefined,
+        guarded: false,
         heating: this.heatingOf(name),
       };
     }
@@ -417,6 +453,7 @@ export class PrinterPage {
       heating,
       view,
       guard,
+      guarded: this.guarding()[name] ?? !!guard?.forAgents,
       watched: status.camera && (this.watched()[view] ?? !!guard?.paused),
       active: works || heatsUp,
       file: modelTitle(status.file),

@@ -79,6 +79,9 @@ export const TIMING: Timing = { replyMs: 5_000, startMs: 30_000, pollMs: 1_000 }
 /** Large files over a weak Wi-Fi connection take minutes. */
 export const UPLOAD_MS = 600_000;
 
+/** The command went out. Whether the printer follows it, nobody knows yet. */
+export class UnconfirmedError extends PrinterError {}
+
 export abstract class Printer {
   constructor(protected readonly timing: Timing) {}
 
@@ -145,7 +148,7 @@ export abstract class Printer {
       ({ state, ready }) => to.includes(state) && (state !== 'idle' || ready),
     );
     if (done) return;
-    throw new PrinterError(
+    throw new UnconfirmedError(
       `The command to ${action} was sent, but the printer does not report it yet. Look at the printer`,
     );
   }

@@ -27,6 +27,8 @@ export class FakePrinter {
   photosTaken = 0;
   /** How long it heats up before it goes on after a pause, and how long the head moves. */
   busyMs = 0;
+  /** How long it still shows the old state after a command to resume. */
+  slowMs = 0;
   /** What goes wrong. */
   fault: 'none' | 'ignores start' | 'ignores control' | 'loses upload' | 'busy after upload' =
     'none';
@@ -112,7 +114,10 @@ export class FakePrinter {
     // The real one takes 0 and 1 here, not true and false.
     if (stop === 1) this.status = { ...this.status, state: 4, deviceState: 0 };
     else if (pause === 1) this.status = { ...this.status, state: 5 };
-    else if (pause === 0) this.work({ state: 1 });
+    else if (pause === 0) {
+      if (this.slowMs) setTimeout(() => this.work({ state: 1 }), this.slowMs);
+      else this.work({ state: 1 });
+    }
   }
 
   /** Shows idle with a job for a while, as the real one does while it heats up. */

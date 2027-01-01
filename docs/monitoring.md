@@ -31,7 +31,8 @@ alone or together with Seal.
 3. The print pauses, the owner gets a notification with the reason, and the Printers page shows the camera and until when
    to answer.
 4. **Resume** goes on with the print, and the emergency pause stays on. **Leave it paused** turns it off, so nothing
-   stops the print. **Stop** ends it.
+   stops the print. **Stop** ends it. Pausing or resuming in Seal is an answer at once, also when the printer does not
+   confirm the command in time. A resume at the display is one when the print runs again, or is paused at a later layer.
 5. After 10 minutes without an answer Seal stops the print, so that no hot nozzle stays alone.
 
 - An agent can never start, resume, stop or move anything with it, or turn it on.

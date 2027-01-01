@@ -1,0 +1,1 @@
+ALTER TABLE `guarded_prints` ADD `paused_layer` integer;

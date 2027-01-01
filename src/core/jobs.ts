@@ -20,7 +20,7 @@ import {
   plateObject,
 } from './plate-objects.ts';
 import type { Printers } from './printers.ts';
-import type { ProfileChoice, Profiles } from './profiles.ts';
+import type { ProfileChoice, Profiles, SliceBase } from './profiles.ts';
 import { RequestError } from './request-error.ts';
 import { type SliceResult, type SliceSetup, slice } from './slice.ts';
 
@@ -97,7 +97,7 @@ export class Jobs {
     const objects = await this.objects(choice);
     const { printer, process, filament } = choice;
     const { settings, ...others } = jobSettings(choice);
-    const profileCommit = await this.profiles.prepareSlice(choice);
+    const base = await this.profiles.prepareSlice(choice);
     const request: JobRequest = {
       ...{ modelId: objects[0]?.modelId ?? '', printer, process, filament, plate },
       ...(!isPlain(objects) && { objects }),
@@ -110,12 +110,12 @@ export class Jobs {
       createdAt: new Date().toISOString(),
       modelName: plateName(objects),
       request,
-      profileCommit,
+      profileCommit: base.profileCommit,
       ...(setup && { setup }),
     };
     this.store(job);
 
-    const run = this.lastRun.then(() => this.run(job));
+    const run = this.lastRun.then(() => this.run(job, base));
     this.lastRun = run.catch((error) => console.error(`Job ${job.id} was not recorded:`, error));
     this.unfinished.set(job.id, this.lastRun);
     this.lastRun.then(() => this.unfinished.delete(job.id));
@@ -198,7 +198,7 @@ export class Jobs {
     );
   }
 
-  private async run(job: Job): Promise<void> {
+  private async run(job: Job, { vendors, vendor }: SliceBase): Promise<void> {
     this.store({ ...job, status: 'running' });
     const profilesDir = await mkdtemp(join(tmpdir(), 'profiles-'));
     try {
@@ -210,8 +210,6 @@ export class Jobs {
         ...object,
         file: await this.models.file(object.modelId),
       }));
-      const vendors = await this.profiles.vendors(choice);
-      const { vendor } = await this.profiles.machine(choice.printer);
       const { gcodeFile: _, ...result } = await slice(
         {
           ...{ ...choice, modelFile, name: job.modelName, setup: job.setup },

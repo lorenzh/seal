@@ -89,7 +89,8 @@ Example: a new `duplicate_profile` tool gets its rule and test in `src/core/`, a
   first, and the core checks it with `requireTool`. What belongs together goes together: `src/core/cleanup.ts` decides. A model stays on the disk while the library or a job needs it.
 - Uploaded files are not trusted. Never serve one so that a browser opens it as a page of this server.
 - Every new route is private unless it is a page of the web interface. `PRIVATE` in `src/http.ts` decides.
-- Write every change by a person or agent to the activity log, with `Audit` in the core.
+- Write every change by a person or agent to the activity log, with `Audit` in the core. [docs/login.md](docs/login.md#activity)
+  names the few exceptions.
 - Never edit a migration that was deployed. Add a new one.
 - Keep profiles, models, documents, G-code, spools, photos and printer addresses in the data volume, never in this
   repository.

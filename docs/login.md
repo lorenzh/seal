@@ -95,6 +95,10 @@ agent. Failed sign-ins in a row are counted in one entry. Entries are deleted af
 
 New actions belong in the log: call `Audit` in the core, not in the API or the MCP tools.
 
+Not in the log are slicing jobs, new calibrations with their photos and suggested values, and the checks of prints with
+their ratings. They change no printer and no profile. Deleting a job or a photo of a calibration is in the log, and so is a
+calibrated value that gets into a profile.
+
 ## Against guessing
 
 - Passwords have at least 12 characters and are checked one after the other. A wrong one costs a second, and

@@ -51,4 +51,7 @@ agent, don't give it a key.
 
 ## See what they did
 
-Settings, then Activity, lists every change with the name of the agent.
+Settings, then Activity, lists what agents did, with their names: what they asked for, and what they changed or deleted.
+
+Not in the list are slicing jobs, new calibrations, and the photos and suggested values for a calibration. A value
+that gets into a profile is in the list, as a change of that profile.

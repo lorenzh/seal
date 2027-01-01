@@ -285,6 +285,10 @@ test('serves the web interface without hiding what is missing', async () => {
   expect(await get(`/jobs/${job('1', '').id}`)).toEqual([200, '<title>Seal</title>']);
   expect(await get('/main-ABCD1234.js')).toEqual([200, 'app']);
   expect((await get('/missing.js'))[0]).toBe(404);
+  const open = { headers: { Accept: 'text/html,application/xhtml+xml,*/*;q=0.8' } };
+  const profile = await server.request('/profiles/filament/My%20PLA%20v1.2', open);
+  expect([profile.status, await profile.text()]).toEqual([200, '<title>Seal</title>']);
+  expect((await server.request('/api/missing.js', open)).status).toBe(404);
   expect((await get('/api/missing'))[0]).toBe(404);
   expect((await get('/%2e%2e/data/printers.json'))[0]).toBe(404);
   expect((await get('/..%2fdata%2fprinters.json'))[0]).toBe(404);

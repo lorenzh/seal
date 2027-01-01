@@ -95,7 +95,9 @@ export function createFetchHandler(
       if (!PRIVATE.test(pathname)) {
         const isPage = webDir && request.method === 'GET';
         if (!isPage) return notFound();
-        return await webFile(webDir, pathname, request.headers.get('Accept-Encoding') ?? '');
+        const { headers } = request;
+        const opensPage = headers.get('Accept')?.includes('text/html');
+        return await webFile(webDir, pathname, headers.get('Accept-Encoding') ?? '', opensPage);
       }
       const actor = await actorOf(login, request, origin);
       if (!actor) return signInFirst();

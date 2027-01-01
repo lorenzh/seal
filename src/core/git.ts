@@ -3,6 +3,8 @@ import { join } from 'node:path';
 
 export type Commit = { revision: string; date: string; reason: string };
 
+const LOCKS = ['index.lock', 'HEAD.lock', 'refs/heads/main.lock'];
+
 /** The Git repository in the data volume that records every profile change. */
 export class GitRepository {
   constructor(readonly path: string) {}
@@ -10,6 +12,8 @@ export class GitRepository {
   /** Creates the repository if needed and commits files that were changed by hand. */
   async open(): Promise<void> {
     await mkdir(this.path, { recursive: true });
+    // Left when the server was cut off in the middle of a commit. Git would refuse every change.
+    for (const lock of LOCKS) await rm(join(this.path, '.git', lock), { force: true });
     if (!(await Bun.file(join(this.path, '.git/HEAD')).exists())) {
       await this.run(['init', '--quiet', '--initial-branch=main']);
       await this.commit('Start profile history', ['--allow-empty']);

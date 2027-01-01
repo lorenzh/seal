@@ -19,9 +19,11 @@ export function stlPoints(stl: Uint8Array): Float32Array {
     return points;
   }
   const text = new TextDecoder().decode(stl);
-  const points = [...text.matchAll(/\bvertex\s+(\S+)\s+(\S+)\s+(\S+)/g)].flatMap((found) =>
-    found.slice(1).map(Number),
-  );
+  const points: number[] = [];
+  // One after the other, because all of them at once take many times the memory of the file.
+  for (const [, x, y, z] of text.matchAll(/\bvertex\s+(\S+)\s+(\S+)\s+(\S+)/g)) {
+    points.push(Number(x), Number(y), Number(z));
+  }
   if (!/^\s*solid/.test(text) || points.length % 9 !== 0) {
     throw new RequestError('The model is not an STL file');
   }

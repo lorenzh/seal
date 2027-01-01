@@ -96,7 +96,9 @@ links and what is chosen, and red only for errors and deleting. The project page
 - PDF.js draws PDFs on canvases, because phones do not show a PDF inside a page. It draws only the pages near the
   screen. Its worker and fonts are copied to `pdfjs/` by `angular.json`. Text in a PDF cannot be selected.
 - The pictures in the job list come from `/models/<id>/preview.png`. The server draws them in grey from
-  the STL and keeps them in memory (`src/core/preview.ts`), the page adds the colour of the filament.
+  the STL and keeps them in memory (`src/core/preview.ts`), the page adds the colour of the filament. It draws in a
+  worker and gives up after 10 seconds, or at once over 100 MB, because a file can be made to take minutes. The page
+  shows a box then.
 - "Edges" in the viewer draws a line along every edge, for models and layers alike. `web/src/app/viewer/outlines.ts`
   finds them in the picture, where the direction or the depth of the surface jumps. The choice stays on the device.
 - The layer preview reads the G-code in a worker (`web/src/app/viewer/gcode.ts`) and draws all lines in

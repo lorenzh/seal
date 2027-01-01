@@ -52,6 +52,35 @@ it('turns the emergency pause on for the print that is shown', async () => {
   expect(request.body).toEqual({ on: true, file: FILE });
 });
 
+it('shows what is saved again when the emergency pause could not be changed', async () => {
+  for (const on of [false, true]) {
+    TestBed.resetTestingModule();
+    const guards = on ? [{ printer: 'Ender', file: FILE, forAgents: true }] : [];
+    const { page, http, settle } = await open('printing', guards);
+    const box = () => page.querySelector('app-guard-choice [role="checkbox"]') as HTMLElement;
+    box().click();
+    await settle();
+    expect(box().getAttribute('aria-checked')).toBe(String(!on));
+    const failed = { status: 502, statusText: 'Bad Gateway' };
+    http.expectOne('/api/printers/Ender/guard').flush({ error: 'Not now' }, failed);
+    await settle();
+    expect(box().getAttribute('aria-checked')).toBe(String(on));
+  }
+});
+
+it('shows the saved build plate again when another one could not be saved', async () => {
+  const { page, http, settle } = await open('idle', []);
+  const select = page.querySelector('select') as HTMLSelectElement;
+  select.value = 'Textured PEI Plate';
+  select.dispatchEvent(new Event('change'));
+  await settle();
+  expect(select.value).toBe('Textured PEI Plate');
+  const failed = { status: 500, statusText: 'Error' };
+  http.expectOne('/api/printers/Ender').flush({ error: 'Not now' }, failed);
+  await settle();
+  expect(select.value).toBe('Cool Plate');
+});
+
 it('shows who used the emergency pause and why, and lets the owner keep the print', async () => {
   const { page, http, button } = await open('paused', [
     { printer: 'Ender', file: FILE, forAgents: true, paused: PAUSED },

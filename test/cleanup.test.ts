@@ -166,6 +166,15 @@ test('a calibration goes with its job, the others stay', async () => {
   expect((await server.core.calibrations.list()).map((entry) => entry.id)).toEqual([id(2)]);
   expect(await exists(data('calibrations', id(1)))).toBe(false);
   expect(await exists(data('calibrations', id(2), 'a.jpg'))).toBe(true);
+
+  // After a backup was restored, the calibrations are there again, but no jobs.
+  server.core.db.delete(jobs).run();
+  await expect(removeProfile('filament', 'My PLA')).rejects.toThrow('inherits');
+  expect(await server.core.calibrations.list()).toHaveLength(1);
+  await removeProfile('filament', 'My white PLA');
+  await removeProfile('filament', 'My PLA');
+  expect(await server.core.calibrations.list()).toEqual([]);
+  expect(await exists(data('calibrations', id(2)))).toBe(false);
 });
 
 const DAY_MS = 24 * 60 * 60_000;

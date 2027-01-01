@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { Login } from '../api/login';
 import type { AskedControl, PrinterStatus } from '../api/types';
 import { goesOn } from '../printer/states';
 import { ControlRequestPage } from './control-request-page';
@@ -11,7 +12,7 @@ const ASKED = {
   ...{ askedAt: '2026-12-29T10:00:00.000Z', expiresAt: '2026-12-29T10:10:00.000Z' },
 };
 
-async function open(asked: Partial<AskedControl>) {
+async function open(asked: Partial<AskedControl>, prove = ['password']) {
   TestBed.configureTestingModule({
     providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
   });
@@ -24,12 +25,21 @@ async function open(asked: Partial<AskedControl>) {
     fixture.detectChanges();
   };
   await settle();
-  http.expectOne('/api/security/controls').flush({ requests: [{ ...ASKED, ...asked }] });
-  http.expectOne('/api/security/prints').flush({ requests: [], prove: ['password'] });
+  http.expectOne('/api/security/controls').flush({
+    requests: [
+      { ...ASKED, ...asked },
+      { ...ASKED, ...asked, id: 'c2' },
+    ],
+  });
+  http.expectOne('/api/security/prints').flush({ requests: [], prove });
   await settle();
   const page = fixture.nativeElement as HTMLElement;
   const button = () => page.querySelector('button[type="submit"]') as HTMLButtonElement;
-  return { page, button, http, settle };
+  const openOther = () => {
+    fixture.componentRef.setInput('id', 'c2');
+    return settle();
+  };
+  return { page, button, http, settle, openOther };
 }
 
 it('stops a print only with the proof of the owner', async () => {
@@ -52,6 +62,33 @@ it('moves the head only over an empty plate', async () => {
   (page.querySelector('[role="checkbox"]') as HTMLElement).click();
   await settle();
   expect(button().disabled).toBe(false);
+});
+
+it('asks again whether the plate is empty for another request', async () => {
+  const { page, button, settle, openOther } = await open({ action: 'move', position: { z: 50 } });
+  (page.querySelector('[role="checkbox"]') as HTMLElement).click();
+  await settle();
+  expect(button().disabled).toBe(false);
+  await openOther();
+  expect(page.querySelector('[role="checkbox"]')?.getAttribute('aria-checked')).toBe('false');
+  expect(button().disabled).toBe(true);
+});
+
+it('does not use a passkey for a request that was opened after it was asked for', async () => {
+  const passkey = Promise.withResolvers<never>();
+  vi.spyOn(Login.prototype, 'askPasskey').mockReturnValue(passkey.promise);
+  const { page, button, http, settle, openOther } = await open(
+    { action: 'stop', file: 'a.gcode' },
+    ['passkey'],
+  );
+  TestBed.inject(Login).passkeysWork.set(true);
+  await settle();
+  button().click();
+  await openOther();
+  passkey.resolve({ id: 'signed' } as never);
+  await settle();
+  http.expectNone('/api/security/controls/confirm');
+  expect(page.querySelector('[role="alert"]')?.textContent).toContain('Nothing was confirmed');
 });
 
 it('shows only the axes and temperatures that an agent asks for', async () => {

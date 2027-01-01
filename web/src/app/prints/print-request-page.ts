@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
@@ -103,6 +110,7 @@ const ANSWERED: Record<Exclude<AskedPrint['state'], 'waiting'>, string> = {
               </div>
               <app-proof-form
                 [action]="{ name: 'Start print', busy: 'Starting', refuse: 'Do not print' }"
+                [request]="asked.id"
                 [allowed]="empty() && loaded()"
                 [confirm]="confirm"
                 [refuse]="refuse"
@@ -165,9 +173,10 @@ export class PrintRequestPage {
     };
   });
 
-  protected readonly empty = signal(false);
-  protected readonly loaded = signal(false);
-  protected readonly guarded = signal(false);
+  /** What was ticked counts for this request only. Another one opens in the same page. */
+  protected readonly empty = linkedSignal({ source: this.id, computation: () => false });
+  protected readonly loaded = linkedSignal({ source: this.id, computation: () => false });
+  protected readonly guarded = linkedSignal({ source: this.id, computation: () => false });
 
   protected time(date: string): string {
     return clock(new Date(date));

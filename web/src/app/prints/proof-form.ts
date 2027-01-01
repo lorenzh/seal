@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
@@ -67,11 +75,14 @@ import { errorText, Seal } from '../api/seal';
 })
 export class ProofForm {
   readonly action = input.required<{ name: string; busy: string; refuse: string }>();
+  /** The id of what is asked. */
+  readonly request = input.required<string>();
   readonly allowed = input(true);
   readonly confirm = input.required<(proof: Proof) => Promise<unknown>>();
   readonly refuse = input.required<() => Promise<unknown>>();
   private readonly seal = inject(Seal);
   private readonly login = inject(Login);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly wrapping = 'h-auto min-h-11 max-w-full whitespace-normal';
   protected readonly WAY_NAMES = {
     passkey: 'Use a passkey instead',
@@ -93,7 +104,15 @@ export class ProofForm {
     event.preventDefault();
     if (!this.allowed() || this.busy()) return;
     const typed = String(new FormData(event.target as HTMLFormElement).get('proof') ?? '');
-    await this.run(async () => this.confirm()(await this.proof(typed)));
+    const asked = this.request();
+    await this.run(async () => {
+      const proof = await this.proof(typed);
+      // A passkey takes a while, and a notification can open another request meanwhile.
+      if (this.destroyRef.destroyed || this.request() !== asked) {
+        throw new Error('Another request was opened meanwhile. Nothing was confirmed');
+      }
+      await this.confirm()(proof);
+    });
   }
 
   protected async run(task: () => Promise<unknown>): Promise<void> {

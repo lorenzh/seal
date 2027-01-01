@@ -48,6 +48,7 @@ links and what is chosen, and red only for errors and deleting. The project page
   page. See [login](login.md).
 - `web/public/sw.js` shows notifications and opens the request on a tap. It keeps no files on purpose: Seal
   needs its server, and an old page would only cause trouble. Browsers run it only on HTTPS or `localhost`.
+- What someone ticks or proves counts only for the request that was open then. Another one opens in the same page.
 - The page of a print request asks for a passkey, code or password. The server decides which one, see
   [login](login.md).
 - A print that waits for an answer shows in the app itself, whether or not notifications work: on top of

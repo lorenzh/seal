@@ -11,7 +11,7 @@ const PAUSED = {
   ...{ by: 'Claude', reason: 'Strands everywhere' },
 };
 
-async function open(state: string, guards: Guard[], heaters: Heated[] = []) {
+async function open(state: string, guards: Guard[], heaters: Heated[] = [], temperatures = {}) {
   TestBed.configureTestingModule({
     providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
   });
@@ -28,6 +28,7 @@ async function open(state: string, guards: Guard[], heaters: Heated[] = []) {
     ...{ layer: 1, totalLayers: 9, secondsLeft: 600 },
     nozzle: { temperature: 210, target: 210 },
     bed: { temperature: 60, target: 60 },
+    ...temperatures,
   };
   const printer = { name: 'Ender', profile: 'KE', plate: 'Cool Plate', online: true, status };
   http.expectOne('/api/printers').flush([printer]);
@@ -149,4 +150,12 @@ it('says nothing about heat while it prints', async () => {
     [{ printer: 'Ender', heater: 'nozzle', target: 220, offAt }],
   );
   expect(page.textContent).not.toContain('Seal heats');
+});
+
+it('always shows the target of a heater, or that it is off', async () => {
+  const { page } = await open('printing', [], [], { bed: { temperature: 31.4, target: 0 } });
+  const shown = [...page.querySelectorAll('dd')].map((dd) =>
+    dd.textContent?.replace(/\s+/g, ' ').trim(),
+  );
+  expect(shown.slice(0, 2)).toEqual(['210 °C Target 210 °C', '31 °C Off']);
 });

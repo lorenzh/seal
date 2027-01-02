@@ -219,14 +219,17 @@ import { goesOn, problemOf, STATES } from './states';
             <dl
               class="flex flex-wrap gap-x-6 gap-y-2 border-t px-4 py-3 [&_dd]:font-medium [&_dd]:tabular-nums [&_dt]:text-sm [&_dt]:text-muted-foreground"
             >
-              <div>
-                <dt>Nozzle</dt>
-                <dd>{{ heat(status.nozzle) }}</dd>
-              </div>
-              <div>
-                <dt>Bed</dt>
-                <dd>{{ heat(status.bed) }}</dd>
-              </div>
+              @for (heater of [{ name: 'Nozzle', heat: status.nozzle }, { name: 'Bed', heat: status.bed }]; track heater.name) {
+                <div>
+                  <dt>{{ heater.name }}</dt>
+                  <dd>
+                    {{ degrees(heater.heat.temperature) }}
+                    <span class="block text-sm font-normal text-muted-foreground">
+                      {{ heater.heat.target ? 'Target ' + degrees(heater.heat.target) : 'Off' }}
+                    </span>
+                  </dd>
+                </div>
+              }
               @if (printer.active && status.totalLayers) {
                 <div>
                   <dt>Layer</dt>
@@ -302,9 +305,8 @@ export class PrinterPage {
     this.seal.printers().map((printer) => this.describe(printer)),
   );
 
-  protected heat({ temperature, target }: { temperature: number; target: number }): string {
-    const now = Math.round(temperature);
-    return target && Math.abs(target - temperature) > 3 ? `${now} of ${target} °C` : `${now} °C`;
+  protected degrees(temperature: number): string {
+    return `${Math.round(temperature)} °C`;
   }
 
   protected time(date: string): string {
